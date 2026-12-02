@@ -5,18 +5,15 @@ import { v2 as cloudinary } from "cloudinary";
 export const storageRouter = Router();
 
 // Configure Cloudinary if credentials are present
-if (process.env.CLOUDINARY_URL) {
-  cloudinary.config({
-    cloudinary_url: process.env.CLOUDINARY_URL,
-    secure: true,
-  });
-} else if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY) {
+if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
   cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
     secure: true,
   });
+} else if (process.env.CLOUDINARY_URL) {
+  cloudinary.config({ secure: true });
 }
 
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://alenvqljzoobubcpsuxa.supabase.co";

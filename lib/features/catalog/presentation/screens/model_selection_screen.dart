@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -279,20 +280,9 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                                 ),
                                                 child: Row(
                                                   children: [
-                                                    Container(
-                                                      width: 48,
-                                                      height: 48,
-                                                      decoration: BoxDecoration(
-                                                        color: isSelected ? AppColors.primary : context.qfSubtle,
-                                                        borderRadius: BorderRadius.circular(14),
-                                                      ),
-                                                      child: Center(
-                                                        child: Icon(
-                                                          Icons.phone_iphone_rounded,
-                                                          color: isSelected ? AppColors.accent : context.qfBrandHighlight,
-                                                          size: 24,
-                                                        ),
-                                                      ),
+                                                    _DeviceModelThumbnail(
+                                                      imageUrl: model.imageUrl,
+                                                      isSelected: isSelected,
                                                     ),
                                                     const SizedBox(width: 14),
                                                     Expanded(
@@ -377,6 +367,70 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DeviceModelThumbnail extends StatelessWidget {
+  final String? imageUrl;
+  final bool isSelected;
+
+  const _DeviceModelThumbnail({
+    required this.imageUrl,
+    required this.isSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fallbackIcon = Container(
+      decoration: BoxDecoration(
+        color: isSelected ? AppColors.primary : context.qfSubtle,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.smartphone_rounded,
+          color: isSelected ? AppColors.accent : context.qfBrandHighlight,
+          size: 24,
+        ),
+      ),
+    );
+
+    final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+
+    return Container(
+      width: 56,
+      height: 56,
+      padding: EdgeInsets.all(hasImage ? 4 : 0),
+      decoration: BoxDecoration(
+        color: hasImage
+            ? Colors.white
+            : (isSelected ? AppColors.primary : context.qfSubtle),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isSelected
+              ? AppColors.accent
+              : context.qfBorder.withValues(alpha: 0.7),
+          width: isSelected ? 1.5 : 1,
+        ),
+      ),
+      child: hasImage
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: CachedNetworkImage(
+                imageUrl: imageUrl!,
+                fit: BoxFit.contain,
+                placeholder: (_, __) => Center(
+                  child: Icon(
+                    Icons.smartphone_rounded,
+                    color: AppColors.primary.withValues(alpha: 0.35),
+                    size: 22,
+                  ),
+                ),
+                errorWidget: (_, __, ___) => fallbackIcon,
+              ),
+            )
+          : fallbackIcon,
     );
   }
 }

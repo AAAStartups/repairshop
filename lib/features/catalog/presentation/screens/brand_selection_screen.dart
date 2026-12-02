@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -221,52 +222,62 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                         Semantics(
                           header: true,
                           liveRegion: _search.isNotEmpty,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  ExcludeSemantics(
-                                    child: Container(
-                                      width: 4,
-                                      height: 14,
-                                      decoration: BoxDecoration(
-                                        color: context.qfBrandHighlight,
-                                        borderRadius: BorderRadius.circular(2),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: Container(
+                                        width: 4,
+                                        height: 14,
+                                        decoration: BoxDecoration(
+                                          color: context.qfBrandHighlight,
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _search.isEmpty ? 'ALL SUPPORTED BRANDS' : 'SEARCH RESULTS (${filtered.length})',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: context.qfTextSecondary,
-                                      letterSpacing: 0.6,
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        _search.isEmpty ? 'ALL SUPPORTED BRANDS' : 'SEARCH RESULTS (${filtered.length})',
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: context.qfTextSecondary,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  ExcludeSemantics(
-                                    child: Icon(Icons.shield_outlined, size: 13, color: context.qfSuccessText),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '100% Genuine Tech',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: context.qfSuccessText,
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: Icon(Icons.shield_outlined, size: 13, color: context.qfSuccessText),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '100% Genuine Tech',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: context.qfSuccessText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -420,15 +431,39 @@ class _BrandLogoContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fallbackLetter = Center(
+      child: Text(
+        brand.name.isNotEmpty ? brand.name[0].toUpperCase() : 'D',
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: imageSize * 0.52,
+          fontWeight: FontWeight.w900,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+
+    final networkFallback = (brand.logoUrl != null && brand.logoUrl!.isNotEmpty)
+        ? CachedNetworkImage(
+            imageUrl: brand.logoUrl!,
+            width: imageSize,
+            height: imageSize,
+            fit: BoxFit.contain,
+            placeholder: (_, __) => fallbackLetter,
+            errorWidget: (_, __, ___) => fallbackLetter,
+          )
+        : fallbackLetter;
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: isSelected ? Colors.white : context.qfSubtle,
+        // Bright backing ensures dark transparent brand marks stay readable in Dark mode.
+        color: Colors.white,
         shape: BoxShape.circle,
         border: Border.all(
-          color: isSelected ? AppColors.accent.withValues(alpha: 0.8) : context.qfBorder,
-          width: 1,
+          color: isSelected ? AppColors.accent.withValues(alpha: 0.9) : context.qfBorder,
+          width: isSelected ? 1.5 : 1,
         ),
       ),
       child: Center(
@@ -439,17 +474,7 @@ class _BrandLogoContainer extends StatelessWidget {
             width: imageSize,
             height: imageSize,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => Center(
-              child: Text(
-                brand.name.isNotEmpty ? brand.name[0].toUpperCase() : 'D',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: imageSize * 0.52,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
+            errorBuilder: (_, __, ___) => networkFallback,
           ),
         ),
       ),

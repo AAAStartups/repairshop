@@ -13,6 +13,11 @@ import 'package:quickfix/core/widgets/qf_text_field.dart';
 import 'package:quickfix/features/auth/presentation/screens/login_screen.dart';
 import 'package:quickfix/features/booking/presentation/screens/pickup_address_screen.dart';
 import 'package:quickfix/features/booking/presentation/screens/problem_description_screen.dart';
+import 'package:quickfix/features/catalog/data/catalog_repository.dart';
+import 'package:quickfix/features/catalog/domain/models/brand_model.dart';
+import 'package:quickfix/features/catalog/domain/models/device_model.dart';
+import 'package:quickfix/features/catalog/presentation/screens/brand_selection_screen.dart';
+import 'package:quickfix/features/catalog/presentation/screens/model_selection_screen.dart';
 import 'package:quickfix/features/orders/presentation/screens/orders_screen.dart';
 
 void main() {
@@ -164,8 +169,9 @@ void main() {
   group('Screen Accessibility & Flow Smoke Tests', () {
     Future<void> pumpAndVerifyScreenA11y(
       WidgetTester tester,
-      Widget screen,
-    ) async {
+      Widget screen, {
+      List<Override> overrides = const [],
+    }) async {
       tester.view.physicalSize = const Size(1170, 2532);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(() {
@@ -177,6 +183,7 @@ void main() {
         final SemanticsHandle handle = tester.ensureSemantics();
         await tester.pumpWidget(
           ProviderScope(
+            overrides: overrides,
             child: MaterialApp(
               theme: theme,
               home: screen,
@@ -229,6 +236,57 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('Screen cracked after drop'), findsWidgets);
+    });
+
+    testWidgets('BrandSelectionScreen renders India brands including POCO/iQOO/Redmi and passes WCAG guidelines', (tester) async {
+      const mockBrands = [
+        BrandModel(id: 'apple', name: 'Apple', isPopular: true),
+        BrandModel(id: 'poco', name: 'POCO', subtitle: 'F, X, M & C Series', isPopular: true),
+        BrandModel(id: 'iqoo', name: 'iQOO', subtitle: 'Flagship, Neo & Z'),
+        BrandModel(id: 'redmi', name: 'Redmi', subtitle: 'Note, Number & A Series'),
+      ];
+
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const BrandSelectionScreen(),
+        overrides: [
+          brandsListProvider.overrideWith((ref) async => mockBrands),
+        ],
+      );
+
+      expect(find.text('POCO'), findsWidgets);
+      expect(find.text('iQOO'), findsOneWidget);
+      expect(find.text('Redmi'), findsOneWidget);
+    });
+
+    testWidgets('ModelSelectionScreen renders grouped series models and passes WCAG guidelines', (tester) async {
+      const mockModels = [
+        DeviceModel(
+          id: 'm1',
+          brandId: 'apple',
+          name: 'iPhone 16 Pro Max',
+          series: 'iPhone Pro Series',
+          releaseYear: 2024,
+        ),
+        DeviceModel(
+          id: 'm2',
+          brandId: 'apple',
+          name: 'iPhone 16',
+          series: 'iPhone Standard & Plus',
+          releaseYear: 2024,
+        ),
+      ];
+
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const ModelSelectionScreen(),
+        overrides: [
+          deviceModelsListProvider('apple').overrideWith((ref) async => mockModels),
+        ],
+      );
+
+      expect(find.text('iPhone 16 Pro Max'), findsOneWidget);
+      expect(find.text('iPhone 16'), findsOneWidget);
     });
   });
 }

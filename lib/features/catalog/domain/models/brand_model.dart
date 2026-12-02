@@ -3,6 +3,7 @@ class BrandModel {
   final String name;
   final String? subtitle;
   final String? logoAsset;
+  final String? logoUrl;
   final String logoEmoji;
   final bool isPopular;
 
@@ -11,6 +12,7 @@ class BrandModel {
     required this.name,
     this.subtitle,
     this.logoAsset,
+    this.logoUrl,
     this.logoEmoji = '',
     this.isPopular = false,
   });

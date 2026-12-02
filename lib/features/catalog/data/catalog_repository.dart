@@ -43,12 +43,33 @@ class CatalogRepository {
         return list.map((b) {
           final slug = (b['slug'] ?? '').toString().toLowerCase();
           final name = b['name'] ?? '';
-          final isXiaomi = slug == 'xiaomi' || name.toLowerCase().contains('xiaomi');
+          String? subtitle;
+          switch (slug) {
+            case 'xiaomi':
+              subtitle = 'Xiaomi Flagships & Civi';
+              break;
+            case 'redmi':
+              subtitle = 'Note, Number & A Series';
+              break;
+            case 'poco':
+              subtitle = 'F, X, M & C Series';
+              break;
+            case 'iqoo':
+              subtitle = 'Flagship, Neo & Z';
+              break;
+            case 'nothing':
+              subtitle = 'Nothing & CMF';
+              break;
+            case 'nokia':
+              subtitle = 'Nokia & HMD Smartphones';
+              break;
+          }
           return BrandModel(
             id: slug.isNotEmpty ? slug : b['id'].toString(),
             name: name,
-            subtitle: isXiaomi ? 'Redmi / Mi' : null,
+            subtitle: subtitle,
             logoAsset: 'assets/brands/$slug.png',
+            logoUrl: b['logoUrl']?.toString(),
             isPopular: (b['popularity'] ?? 0) >= 80,
           );
         }).toList();

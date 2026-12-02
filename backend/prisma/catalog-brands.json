@@ -1,0 +1,23 @@
+{
+  "apple": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/apple?_a=BAMAROZY0",
+  "samsung": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/samsung?_a=BAMAROZY0",
+  "xiaomi": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/xiaomi?_a=BAMAROZY0",
+  "redmi": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/redmi?_a=BAMAROZY0",
+  "poco": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/poco?_a=BAMAROZY0",
+  "vivo": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/vivo?_a=BAMAROZY0",
+  "iqoo": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/iqoo?_a=BAMAROZY0",
+  "oppo": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/oppo?_a=BAMAROZY0",
+  "realme": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/realme?_a=BAMAROZY0",
+  "oneplus": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/oneplus?_a=BAMAROZY0",
+  "motorola": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/motorola?_a=BAMAROZY0",
+  "nothing": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/nothing?_a=BAMAROZY0",
+  "pixel": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/pixel?_a=BAMAROZY0",
+  "infinix": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/infinix?_a=BAMAROZY0",
+  "tecno": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/tecno?_a=BAMAROZY0",
+  "lava": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/lava?_a=BAMAROZY0",
+  "honor": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/honor?_a=BAMAROZY0",
+  "nokia": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/nokia?_a=BAMAROZY0",
+  "asus": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/asus?_a=BAMAROZY0",
+  "huawei": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/huawei?_a=BAMAROZY0",
+  "other": "https://res.cloudinary.com/spwrrpw5/image/upload/c_fit,f_auto,h_240,q_auto,w_240/v1/quickfix/brands/other?_a=BAMAROZY0"
+}
