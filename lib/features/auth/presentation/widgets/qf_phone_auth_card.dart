@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/qf_button.dart';
@@ -244,33 +245,21 @@ class _QFPhoneAuthCardState extends ConsumerState<QFPhoneAuthCard> {
             ],
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: _otpCtrl,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            maxLength: 6,
-            textAlign: TextAlign.center,
-            onSubmitted: (_) => auth.isLoading ? null : _handleVerifyOtp(),
+          Text(
+            '6-Digit Verification Code',
             style: TextStyle(
               fontFamily: 'SpaceMono',
-              fontSize: 22,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 12,
-              color: context.qfTextPrimary,
+              letterSpacing: 0.6,
+              color: context.qfTextSecondary,
             ),
-            decoration: InputDecoration(
-              labelText: '6-Digit Verification Code',
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-              hintText: 'Enter code',
-              hintStyle: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15,
-                letterSpacing: 0,
-                color: context.qfTextSecondary,
-              ),
-              counterText: '',
-            ),
+          ),
+          const SizedBox(height: 8),
+          _SegmentedOtpPinField(
+            controller: _otpCtrl,
+            enabled: !auth.isLoading,
+            onCompleted: (_) => _handleVerifyOtp(),
           ),
           const SizedBox(height: 4),
           Align(
@@ -315,6 +304,134 @@ class _QFPhoneAuthCardState extends ConsumerState<QFPhoneAuthCard> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _SegmentedOtpPinField extends StatefulWidget {
+  final TextEditingController controller;
+  final bool enabled;
+  final ValueChanged<String> onCompleted;
+
+  const _SegmentedOtpPinField({
+    required this.controller,
+    required this.enabled,
+    required this.onCompleted,
+  });
+
+  @override
+  State<_SegmentedOtpPinField> createState() => _SegmentedOtpPinFieldState();
+}
+
+class _SegmentedOtpPinFieldState extends State<_SegmentedOtpPinField> {
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onUpdate);
+    _focusNode.addListener(_onUpdate);
+  }
+
+  void _onUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onUpdate);
+    _focusNode.removeListener(_onUpdate);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final code = widget.controller.text;
+    final hasFocus = _focusNode.hasFocus;
+    final activeIdx = code.length.clamp(0, 5);
+
+    return GestureDetector(
+      onTap: () {
+        if (widget.enabled) _focusNode.requestFocus();
+      },
+      child: SizedBox(
+        height: 58,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ExcludeSemantics(
+              child: Row(
+                children: List.generate(6, (i) {
+                  final hasChar = i < code.length;
+                  final isCurrent = hasFocus && i == activeIdx;
+                  final ch = hasChar ? code[i] : '';
+                  return Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      height: 56,
+                      margin: EdgeInsets.only(right: i < 5 ? 8 : 0),
+                      decoration: BoxDecoration(
+                        color: hasChar ? context.qfCard : context.qfSubtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isCurrent
+                              ? AppColors.accent
+                              : (hasChar ? context.qfTextPrimary : context.qfBorder),
+                          width: isCurrent ? 2 : 1,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          hasChar ? ch : (isCurrent ? '—' : '·'),
+                          style: TextStyle(
+                            fontFamily: 'SpaceMono',
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: hasChar
+                                ? context.qfTextPrimary
+                                : (isCurrent ? context.qfAccentText : context.qfTextSecondary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            Opacity(
+              opacity: 0.01,
+              child: TextField(
+                focusNode: _focusNode,
+                controller: widget.controller,
+                enabled: widget.enabled,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (v) {
+                  if (v.length == 6 && widget.enabled) {
+                    widget.onCompleted(v);
+                  }
+                },
+                onSubmitted: (v) {
+                  if (v.length == 6 && widget.enabled) {
+                    widget.onCompleted(v);
+                  }
+                },
+                decoration: const InputDecoration(
+                  labelText: '6-Digit Verification Code',
+                  counterText: '',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

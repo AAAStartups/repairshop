@@ -62,6 +62,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
     // Pre-fetch catalog while splash shows (uses cached responses immediately when warm)
     ref.read(popularRepairsProvider);
     ref.read(brandsListProvider);
+    ref.read(flagshipModelsProvider);
 
     if (kIsWeb) {
       _logoController.forward();

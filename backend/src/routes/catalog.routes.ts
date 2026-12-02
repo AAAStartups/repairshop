@@ -314,3 +314,128 @@ catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response
     return res.status(500).json({ success: false, message: error.message });
   }
 });
+
+// GET /api/catalog/search?q=iphone&limit=20 - Global model & brand search across 1,619 phones
+catalogRouter.get("/search", async (req: Request, res: Response) => {
+  try {
+    const q = String(req.query.q || "").trim();
+    const limit = Math.min(25, Math.max(1, Number(req.query.limit) || 20));
+    if (!q) {
+      return res.json({ success: true, query: "", models: [] });
+    }
+
+    const models = await prisma.deviceModel.findMany({
+      where: {
+        isActive: true,
+        brand: { isActive: true },
+        OR: [
+          { name: { contains: q, mode: "insensitive" } },
+          { series: { contains: q, mode: "insensitive" } },
+          { brand: { name: { contains: q, mode: "insensitive" } } },
+        ],
+      },
+      orderBy: [{ releaseYear: "desc" }, { brand: { popularity: "desc" } }, { name: "asc" }],
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        series: true,
+        releaseYear: true,
+        imageUrl: true,
+        brand: { select: { slug: true, name: true } },
+        repairs: {
+          where: { isActive: true, price: { gt: 0 } },
+          orderBy: { price: "asc" },
+          take: 1,
+          select: { price: true },
+        },
+      },
+    });
+
+    res.setHeader("Cache-Control", CATALOG_CACHE_HEADER);
+    return res.json({
+      success: true,
+      query: q,
+      models: models.map((m) => ({
+        id: m.id,
+        brandId: m.brand.slug,
+        brandName: m.brand.name,
+        name: m.name,
+        slug: m.slug,
+        series: m.series,
+        releaseYear: m.releaseYear,
+        imageUrl: m.imageUrl,
+        startingPrice: m.repairs[0]?.price ?? null,
+      })),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// GET /api/catalog/flagships - Curated multi-brand recent flagship cutouts for Home strip
+catalogRouter.get("/flagships", async (_req: Request, res: Response) => {
+  try {
+    const flagshipSlugs = [
+      "apple",
+      "samsung",
+      "oneplus",
+      "nothing",
+      "google",
+      "xiaomi",
+      "redmi",
+      "poco",
+      "vivo",
+      "realme",
+    ];
+
+    const rows = await Promise.all(
+      flagshipSlugs.map((slug) =>
+        prisma.deviceModel.findFirst({
+          where: {
+            isActive: true,
+            imageUrl: { not: null },
+            brand: { isActive: true, slug },
+          },
+          orderBy: [{ releaseYear: "desc" }, { id: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            series: true,
+            releaseYear: true,
+            imageUrl: true,
+            brand: { select: { slug: true, name: true } },
+            repairs: {
+              where: { isActive: true, price: { gt: 0 } },
+              orderBy: { price: "asc" },
+              take: 1,
+              select: { price: true },
+            },
+          },
+        })
+      )
+    );
+
+    const picked = rows.filter((r): r is NonNullable<typeof r> => r !== null);
+
+    res.setHeader("Cache-Control", CATALOG_CACHE_HEADER);
+    return res.json({
+      success: true,
+      models: picked.map((m) => ({
+        id: m.id,
+        brandId: m.brand.slug,
+        brandName: m.brand.name,
+        name: m.name,
+        slug: m.slug,
+        series: m.series,
+        releaseYear: m.releaseYear,
+        imageUrl: m.imageUrl,
+        startingPrice: m.repairs[0]?.price ?? null,
+      })),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});

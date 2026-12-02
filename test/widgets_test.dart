@@ -23,6 +23,10 @@ import 'package:quickfix/features/catalog/presentation/screens/model_selection_s
 import 'package:quickfix/features/catalog/presentation/screens/repair_selection_screen.dart';
 import 'package:quickfix/features/home/presentation/screens/home_screen.dart';
 import 'package:quickfix/features/orders/presentation/screens/orders_screen.dart';
+import 'package:quickfix/features/orders/presentation/screens/warranty_certificate_screen.dart';
+import 'package:quickfix/features/support/presentation/screens/support_screen.dart';
+import 'package:quickfix/features/tracking/data/tracking_repository.dart';
+import 'package:quickfix/features/tracking/presentation/screens/repair_tracking_screen.dart';
 
 void main() {
   group('QFButton Tests', () {
@@ -311,17 +315,31 @@ void main() {
         ),
       ];
 
+      const mockFlagships = [
+        DeviceModel(
+          id: 'f1',
+          brandId: 'apple',
+          brandName: 'Apple',
+          name: 'iPhone 16 Pro',
+          series: 'iPhone Pro Series',
+          releaseYear: 2024,
+          startingPrice: 4999,
+        ),
+      ];
+
       await pumpAndVerifyScreenA11y(
         tester,
         const HomeScreen(),
         overrides: [
           brandsListProvider.overrideWith((ref) async => mockBrands),
           popularRepairsProvider.overrideWith((ref) async => mockRepairs),
+          flagshipModelsProvider.overrideWith((ref) async => mockFlagships),
         ],
       );
 
       expect(find.text('REPAIR MODULES'), findsOneWidget);
       expect(find.text('Display & OLED'), findsOneWidget);
+      expect(find.text('iPhone 16 Pro'), findsOneWidget);
     });
 
     testWidgets('RepairSelectionScreen configurator passes WCAG guidelines in Light & Dark mode', (tester) async {
@@ -368,6 +386,54 @@ void main() {
       await tester.pump();
       expect(find.text('Estimated Breakdown'), findsOneWidget);
       expect(find.text('Confirm Booking'), findsWidgets);
+    });
+
+    testWidgets('ProblemDescriptionScreen tags interactive hardware zone', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const ProblemDescriptionScreen());
+
+      final zoneChip = find.text('Front Display');
+      expect(zoneChip, findsOneWidget);
+      await tester.tap(zoneChip);
+      await tester.pump();
+
+      expect(find.text('1 TAGGED'), findsOneWidget);
+      expect(find.textContaining('Front Display'), findsWidgets);
+    });
+
+    testWidgets('SupportScreen passes WCAG guidelines in Light & Dark mode', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const SupportScreen());
+      expect(find.text('Direct Concierge Support'), findsOneWidget);
+    });
+
+    testWidgets('WarrantyCertificateScreen passes WCAG guidelines in Light & Dark mode', (tester) async {
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const WarrantyCertificateScreen(orderId: 'QF-89421', deviceName: 'iPhone 16 Pro', amount: 4999),
+      );
+      expect(find.text('quickfix. Hardware Pass'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Copy Pass ID'), 200);
+      expect(find.text('Copy Pass ID'), findsOneWidget);
+    });
+
+    testWidgets('RepairTrackingScreen 4-phase lifecycle passes WCAG guidelines', (tester) async {
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const RepairTrackingScreen(orderId: 'QF-89421'),
+        overrides: [
+          orderTrackingProvider('QF-89421').overrideWith(
+            (ref) async => {
+              'orderId': 'QF-89421',
+              'deviceName': 'iPhone 16 Pro',
+              'totalAmount': 4999,
+              'currentStage': 3,
+              'technicianName': 'Arjun K.',
+            },
+          ),
+        ],
+      );
+
+      expect(find.text('Hardware Lifecycle (4 Phases)'), findsOneWidget);
+      expect(find.text('Dispatch & Pickup'), findsOneWidget);
     });
   });
 }

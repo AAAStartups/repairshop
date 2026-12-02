@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
 import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_error_view.dart';
@@ -22,6 +23,14 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
   late final AnimationController _pulseCtrl;
   bool _isAdvancing = false;
   bool _reduceMotion = false;
+  final Map<int, bool> _phaseExpandedOverride = {};
+
+  static const List<Map<String, dynamic>> _phases = [
+    {'id': 0, 'code': 'PHASE 01', 'title': 'Dispatch & Pickup', 'start': 0, 'end': 3},
+    {'id': 1, 'code': 'PHASE 02', 'title': 'Cleanroom Diagnostic', 'start': 3, 'end': 7},
+    {'id': 2, 'code': 'PHASE 03', 'title': 'Precision Bench Lab', 'start': 7, 'end': 10},
+    {'id': 3, 'code': 'PHASE 04', 'title': 'QA & Handover', 'start': 10, 'end': 12},
+  ];
 
   static final List<Map<String, dynamic>> _defaultStages = [
     {
@@ -517,7 +526,17 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: (currentStageIndex / 12).clamp(0.05, 1.0),
+                          minHeight: 5,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
@@ -534,29 +553,40 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                             Expanded(
                               child: Text(
                                 device,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
                                 ),
                               ),
                             ),
-                            const Text(
-                              'ZERO ADVANCE • ',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.accent,
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.accent.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+                              ),
+                              child: Text(
+                                'OTP ${(widget.orderId.hashCode.abs() % 9000) + 1000}',
+                                style: const TextStyle(
+                                  fontFamily: 'SpaceMono',
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.accent,
+                                ),
                               ),
                             ),
                             Text(
                               totalAmount,
                               style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
+                                fontFamily: 'SpaceMono',
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
                             ),
@@ -700,22 +730,17 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                     children: [
                       Expanded(
                         child: Text(
-                          'Complete 12-Stage Lifecycle',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: context.qfTextPrimary,
-                          ),
+                          'Hardware Lifecycle (4 Phases)',
+                          style: AppTypography.title(dark: context.qfIsDark),
                         ),
                       ),
                       Text(
-                        'Live Updates',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        'TAP TO EXPAND',
+                        style: AppTypography.mono(
+                          dark: context.qfIsDark,
                           color: context.qfTextSecondary,
+                          size: 10,
+                          letterSpacing: 0.6,
                         ),
                       ),
                     ],
@@ -725,151 +750,293 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
 
               const SizedBox(height: 12),
 
-              // Timeline Card with IntrinsicHeight connectors
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                decoration: BoxDecoration(
-                  color: context.qfCard,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: context.qfBorder),
-                ),
-                child: Column(
-                  children: _defaultStages.asMap().entries.map((entry) {
-                    final i = entry.key;
-                    final stageIndex = i + 1;
-                    final stage = entry.value;
-                    final isLast = i == _defaultStages.length - 1;
-                    final isDone = stageIndex < currentStageIndex;
-                    final isActive = stageIndex == currentStageIndex;
-                    final statusLabel = isDone ? 'Completed' : (isActive ? 'In progress' : 'Upcoming');
+              // 4 Collapsible Hardware Phase Accordions
+              ..._phases.map((phase) {
+                final phaseId = phase['id'] as int;
+                final start = phase['start'] as int;
+                final end = phase['end'] as int;
+                final phaseStages = _defaultStages.sublist(start, end);
+                final activeOneBased = currentStageIndex;
+                final isPhaseDone = activeOneBased > end;
+                final isPhaseActive = activeOneBased >= (start + 1) && activeOneBased <= end;
+                final isExpanded = _phaseExpandedOverride[phaseId] ?? isPhaseActive;
+                final completedCount = (activeOneBased - 1 - start).clamp(0, phaseStages.length);
 
-                    return MergeSemantics(
-                      child: Semantics(
-                        label: 'Stage $stageIndex: ${stage['title']}, $statusLabel. ${stage['sub']}',
-                        excludeSemantics: true,
-                        child: IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Column(
-                                children: [
-                                  if (isActive && !_reduceMotion)
-                                    AnimatedBuilder(
-                                      animation: _pulseCtrl,
-                                      builder: (_, __) => Container(
-                                        width: 34,
-                                        height: 34,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.accent,
-                                          shape: BoxShape.circle,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: AppColors.accent.withValues(alpha: 0.3 + (_pulseCtrl.value * 0.35)),
-                                              blurRadius: 8 + (4 * _pulseCtrl.value),
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Icon(Icons.sync_rounded, color: AppColors.primary, size: 18),
-                                      ),
-                                    )
-                                  else
-                                    Container(
-                                      width: 32,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        color: isActive
-                                            ? AppColors.accent
-                                            : (isDone ? AppColors.primary : context.qfSubtle),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: isActive
-                                              ? AppColors.accent
-                                              : (isDone ? AppColors.primary : context.qfAccessibleBorder),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: isActive
-                                            ? const Icon(Icons.sync_rounded, color: AppColors.primary, size: 17)
-                                            : (isDone
-                                                ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
-                                                : Text(
-                                                    '$stageIndex',
-                                                    style: TextStyle(
-                                                      fontFamily: 'Inter',
-                                                      fontSize: 11,
-                                                      fontWeight: FontWeight.w700,
-                                                      color: context.qfTextSecondary,
-                                                    ),
-                                                  )),
-                                      ),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: context.qfCard,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isPhaseActive ? AppColors.accent : context.qfBorder,
+                        width: isPhaseActive ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        QFPressable(
+                          onTap: () => setState(() => _phaseExpandedOverride[phaseId] = !isExpanded),
+                          semanticLabel:
+                              '${phase['code']}: ${phase['title']}, ${isPhaseDone ? 'Completed' : (isPhaseActive ? 'Active' : 'Upcoming')}',
+                          excludeChildSemantics: true,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 58),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: isPhaseDone
+                                        ? context.qfSuccessText.withValues(alpha: 0.14)
+                                        : (isPhaseActive
+                                            ? AppColors.accent.withValues(alpha: 0.16)
+                                            : context.qfSubtle),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isPhaseDone
+                                          ? context.qfSuccessText
+                                          : (isPhaseActive ? AppColors.accent : context.qfBorder),
                                     ),
-                                  if (!isLast)
-                                    Expanded(
-                                      child: Container(
-                                        width: 2,
-                                        margin: const EdgeInsets.symmetric(vertical: 2),
-                                        color: isDone ? AppColors.primary : context.qfBorder,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.only(bottom: isLast ? 0 : 18, top: 4),
+                                  ),
+                                  child: Icon(
+                                    isPhaseDone
+                                        ? Icons.check_rounded
+                                        : (isPhaseActive ? Icons.sync_rounded : Icons.schedule_rounded),
+                                    size: 16,
+                                    color: isPhaseDone
+                                        ? context.qfSuccessText
+                                        : (isPhaseActive ? context.qfAccentText : context.qfTextSecondary),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              '$stageIndex. ${stage['title']}',
-                                              style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 13.5,
-                                                fontWeight: (isDone || isActive) ? FontWeight.w800 : FontWeight.w600,
-                                                color: (isDone || isActive)
-                                                    ? context.qfTextPrimary
-                                                    : context.qfTextSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                          if (isActive)
-                                            Text(
-                                              'Live Now',
-                                              style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                                color: context.qfSuccessText,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
                                       Text(
-                                        stage['sub'] as String,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 12,
-                                          color: isActive ? context.qfTextPrimary : context.qfTextSecondary,
-                                          height: 1.35,
+                                        phase['code'] as String,
+                                        style: AppTypography.mono(
+                                          dark: context.qfIsDark,
+                                          color: isPhaseActive
+                                              ? context.qfAccentText
+                                              : context.qfTextSecondary,
+                                          size: 9.5,
+                                        ),
+                                      ),
+                                      Text(
+                                        phase['title'] as String,
+                                        style: AppTypography.subtitle(dark: context.qfIsDark).copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14.5,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                            ],
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: context.qfSubtle,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: context.qfBorder),
+                                  ),
+                                  child: Text(
+                                    isPhaseDone
+                                        ? 'DONE'
+                                        : (isPhaseActive ? '$completedCount/${phaseStages.length}' : 'NEXT'),
+                                    style: AppTypography.mono(
+                                      dark: context.qfIsDark,
+                                      color: isPhaseDone
+                                          ? context.qfSuccessText
+                                          : context.qfTextPrimary,
+                                      size: 10,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  isExpanded
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  color: context.qfTextSecondary,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
+                        if (isExpanded) ...[
+                          Divider(height: 1, color: context.qfDivider),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                            child: Column(
+                              children: phaseStages.asMap().entries.map((entry) {
+                                final localIdx = entry.key;
+                                final globalIdx = start + localIdx;
+                                final stageIndex = globalIdx + 1;
+                                final stage = entry.value;
+                                final isLast = localIdx == phaseStages.length - 1;
+                                final isDone = stageIndex < currentStageIndex;
+                                final isActive = stageIndex == currentStageIndex;
+                                final statusLabel =
+                                    isDone ? 'Completed' : (isActive ? 'In progress' : 'Upcoming');
+
+                                return MergeSemantics(
+                                  child: Semantics(
+                                    label:
+                                        'Stage $stageIndex: ${stage['title']}, $statusLabel. ${stage['sub']}',
+                                    excludeSemantics: true,
+                                    child: IntrinsicHeight(
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          Column(
+                                            children: [
+                                              if (isActive && !_reduceMotion)
+                                                AnimatedBuilder(
+                                                  animation: _pulseCtrl,
+                                                  builder: (_, __) => Container(
+                                                    width: 30,
+                                                    height: 30,
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors.accent,
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: AppColors.accent.withValues(
+                                                          alpha: 0.35 + (_pulseCtrl.value * 0.45),
+                                                        ),
+                                                        width: 2,
+                                                      ),
+                                                    ),
+                                                    child: const Icon(
+                                                      Icons.sync_rounded,
+                                                      color: AppColors.black,
+                                                      size: 16,
+                                                    ),
+                                                  ),
+                                                )
+                                              else
+                                                Container(
+                                                  width: 28,
+                                                  height: 28,
+                                                  decoration: BoxDecoration(
+                                                    color: isActive
+                                                        ? AppColors.accent
+                                                        : (isDone
+                                                            ? context.qfPrimaryCtaBg
+                                                            : context.qfSubtle),
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                      color: isActive
+                                                          ? AppColors.accent
+                                                          : (isDone
+                                                              ? context.qfPrimaryCtaBg
+                                                              : context.qfAccessibleBorder),
+                                                      width: 1.5,
+                                                    ),
+                                                  ),
+                                                  child: Center(
+                                                    child: isActive
+                                                        ? const Icon(
+                                                            Icons.sync_rounded,
+                                                            color: AppColors.black,
+                                                            size: 15,
+                                                          )
+                                                        : (isDone
+                                                            ? Icon(
+                                                                Icons.check_rounded,
+                                                                color: context.qfPrimaryCtaFg,
+                                                                size: 14,
+                                                              )
+                                                            : Text(
+                                                                '$stageIndex',
+                                                                style: AppTypography.mono(
+                                                                  dark: context.qfIsDark,
+                                                                  color: context.qfTextSecondary,
+                                                                  size: 10,
+                                                                ),
+                                                              )),
+                                                  ),
+                                                ),
+                                              if (!isLast)
+                                                Expanded(
+                                                  child: Container(
+                                                    width: 1.5,
+                                                    margin: const EdgeInsets.symmetric(vertical: 2),
+                                                    color: isDone
+                                                        ? context.qfTextPrimary
+                                                        : context.qfBorder,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Padding(
+                                              padding: EdgeInsets.only(bottom: isLast ? 0 : 14, top: 2),
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          '$stageIndex. ${stage['title']}',
+                                                          style: TextStyle(
+                                                            fontFamily: 'SpaceGrotesk',
+                                                            fontSize: 13.5,
+                                                            fontWeight: (isDone || isActive)
+                                                                ? FontWeight.w700
+                                                                : FontWeight.w500,
+                                                            color: (isDone || isActive)
+                                                                ? context.qfTextPrimary
+                                                                : context.qfTextSecondary,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (isActive)
+                                                        Text(
+                                                          'LIVE',
+                                                          style: AppTypography.mono(
+                                                            dark: context.qfIsDark,
+                                                            color: context.qfAccentText,
+                                                            size: 10,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    stage['sub'] as String,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 12,
+                                                      color: isActive
+                                                          ? context.qfTextPrimary
+                                                          : context.qfTextSecondary,
+                                                      height: 1.35,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }),
 
               const SizedBox(height: 16),
 

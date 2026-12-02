@@ -15,6 +15,8 @@ class ApiEndpoints {
   // Catalog
   static const String brands = '/catalog/brands';
   static const String popularRepairs = '/catalog/repairs/popular';
+  static const String searchModels = '/catalog/search';
+  static const String flagshipModels = '/catalog/flagships';
   static String brandModels(String brandId) => '/catalog/brands/$brandId/models';
   static String modelRepairs(String modelId) => '/catalog/models/$modelId/repairs';
 

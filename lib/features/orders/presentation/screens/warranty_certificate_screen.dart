@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
 import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_responsive.dart';
@@ -154,11 +156,12 @@ class WarrantyCertificateScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Certificate ID: QF-WAR-${orderId.replaceAll("QF-", "")}',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11.5,
-                              color: Colors.white.withValues(alpha: 0.8),
+                            'SERIAL: QF-WAR-${orderId.replaceAll("QF-", "")}',
+                            style: const TextStyle(
+                              fontFamily: 'SpaceMono',
+                              fontSize: 11,
+                              color: AppColors.darkTextSecondary,
+                              letterSpacing: 0.6,
                             ),
                           ),
                         ],
@@ -188,11 +191,10 @@ class WarrantyCertificateScreen extends StatelessWidget {
                             header: true,
                             child: Text(
                               'COVERED COMPONENTS & WORKMANSHIP',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                              style: AppTypography.mono(
+                                dark: context.qfIsDark,
                                 color: context.qfTextSecondary,
+                                size: 10.5,
                                 letterSpacing: 0.6,
                               ),
                             ),
@@ -211,11 +213,10 @@ class WarrantyCertificateScreen extends StatelessWidget {
                             header: true,
                             child: Text(
                               'TAX INVOICE BREAKDOWN (ZERO-ADVANCE FULFILLED)',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                              style: AppTypography.mono(
+                                dark: context.qfIsDark,
                                 color: context.qfTextSecondary,
+                                size: 10.5,
                                 letterSpacing: 0.6,
                               ),
                             ),
@@ -264,44 +265,52 @@ class WarrantyCertificateScreen extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.success.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.verified_rounded, size: 12, color: context.qfSuccessText),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'DIGITALLY SIGNED',
-                                          style: TextStyle(
-                                            fontFamily: 'Inter',
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                            color: context.qfSuccessText,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.success.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.verified_rounded, size: 12, color: context.qfSuccessText),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              'DIGITALLY SIGNED',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTypography.mono(
+                                                dark: context.qfIsDark,
+                                                color: context.qfSuccessText,
+                                                size: 10,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'QuickFix Lab QA Manager',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: context.qfTextPrimary,
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'QuickFix Lab QA Manager',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'SpaceGrotesk',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: context.qfTextPrimary,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 10),
                               ExcludeSemantics(
                                 child: Container(
                                   width: 60,
@@ -339,15 +348,17 @@ class WarrantyCertificateScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: QFButton(
-                      label: 'Share Certificate',
+                      label: 'Copy Pass ID',
                       variant: QFButtonVariant.outlined,
-                      prefixIcon: Icons.share_outlined,
+                      prefixIcon: Icons.copy_rounded,
                       height: 50,
                       fontSize: 13.5,
                       onPressed: () {
+                        final serial = 'QF-WAR-${orderId.replaceAll("QF-", "")}';
+                        Clipboard.setData(ClipboardData(text: serial));
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Certificate link copied to clipboard for sharing.'),
+                          SnackBar(
+                            content: Text('Warranty Pass $serial copied to clipboard.'),
                             backgroundColor: AppColors.primary,
                           ),
                         );
@@ -388,11 +399,10 @@ class WarrantyCertificateScreen extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
+          style: AppTypography.mono(
+            dark: context.qfIsDark,
             color: context.qfTextSecondary,
+            size: 10,
             letterSpacing: 0.5,
           ),
         ),
@@ -400,9 +410,9 @@ class WarrantyCertificateScreen extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 13.5,
-            fontWeight: FontWeight.w800,
+            fontFamily: 'SpaceGrotesk',
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
             color: isHighlight ? context.qfSuccessText : context.qfTextPrimary,
           ),
         ),

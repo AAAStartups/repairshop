@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
 import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
@@ -48,35 +49,52 @@ class SupportScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // 24/7 Availability Banner
+              // Studio Concierge Banner
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: AppColors.darkCard,
                   borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.darkBorder),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     ExcludeSemantics(
-                      child: Icon(Icons.headset_mic_rounded, color: AppColors.accent, size: 24),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+                        ),
+                        child: const Icon(Icons.headset_mic_rounded, color: AppColors.accent, size: 22),
+                      ),
                     ),
-                    SizedBox(width: 12),
-                    Expanded(
+                    const SizedBox(width: 12),
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Direct Support Available',
+                            'Direct Concierge Support',
                             style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
+                              fontFamily: 'SpaceGrotesk',
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
+                          SizedBox(height: 2),
                           Text(
-                            'Average callback response time under 3 minutes',
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.white70),
+                            'CALLBACK RESPONSE < 3 MIN',
+                            style: TextStyle(
+                              fontFamily: 'SpaceMono',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.accent,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ],
                       ),
@@ -161,41 +179,44 @@ class SupportScreen extends StatelessWidget {
               const SizedBox(height: 12),
 
               ..._faqs.map(
-                (faq) => Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
+                (faq) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
                     color: context.qfCard,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: context.qfBorder),
-                  ),
-                  child: Theme(
-                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      iconColor: context.qfBrandHighlight,
-                      collapsedIconColor: context.qfTextSecondary,
-                      title: Text(
-                        faq['q']!,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: context.qfTextPrimary,
-                        ),
-                      ),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: Text(
-                            faq['a']!,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12.5,
-                              color: context.qfTextSecondary,
-                              height: 1.45,
-                            ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: context.qfBorder),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Theme(
+                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        iconColor: context.qfBrandHighlight,
+                        collapsedIconColor: context.qfTextSecondary,
+                        title: Text(
+                          faq['q']!,
+                          style: TextStyle(
+                            fontFamily: 'SpaceGrotesk',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: context.qfTextPrimary,
                           ),
                         ),
-                      ],
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            child: Text(
+                              faq['a']!,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12.5,
+                                color: context.qfTextSecondary,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -214,17 +235,17 @@ class SupportScreen extends StatelessWidget {
                   children: [
                     Text(
                       'Ready to get your device repaired?',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: context.qfTextPrimary,
-                      ),
+                      style: AppTypography.title(dark: context.qfIsDark),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '30-minute doorstep pickup available today',
-                      style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: context.qfTextSecondary),
+                      '30-MIN DOORSTEP DISPATCH AVAILABLE TODAY',
+                      style: AppTypography.mono(
+                        dark: context.qfIsDark,
+                        color: context.qfTextSecondary,
+                        size: 10.5,
+                        letterSpacing: 0.4,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     QFPressable(
@@ -237,18 +258,13 @@ class SupportScreen extends StatelessWidget {
                         constraints: const BoxConstraints(minHeight: 48),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: context.qfPrimaryCtaBg,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
                             'Start Repair Booking',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
+                            style: AppTypography.button(color: context.qfPrimaryCtaFg),
                           ),
                         ),
                       ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
@@ -23,7 +24,17 @@ class ProblemDescriptionScreen extends ConsumerStatefulWidget {
 class _ProblemDescriptionScreenState extends ConsumerState<ProblemDescriptionScreen> {
   final _controller = TextEditingController();
   final List<String> _photos = [];
+  final Set<String> _selectedZones = {};
   bool _isUploadingPhoto = false;
+
+  static const List<Map<String, dynamic>> _hardwareZones = [
+    {'id': 'Front Display', 'icon': Icons.smartphone_rounded},
+    {'id': 'Rear Glass', 'icon': Icons.flip_to_back_rounded},
+    {'id': 'Camera Module', 'icon': Icons.camera_alt_outlined},
+    {'id': 'USB-C Port', 'icon': Icons.usb_rounded},
+    {'id': 'Side Frame', 'icon': Icons.tablet_android_rounded},
+    {'id': 'Speaker / Mic', 'icon': Icons.graphic_eq_rounded},
+  ];
 
   static const List<Map<String, dynamic>> _quickTips = [
     {'icon': Icons.smartphone_rounded, 'text': 'Screen cracked after drop'},
@@ -136,6 +147,111 @@ class _ProblemDescriptionScreenState extends ConsumerState<ProblemDescriptionScr
                   padding: const EdgeInsets.all(16),
                   physics: const BouncingScrollPhysics(),
                   children: [
+                    // Interactive Hardware Zone Selector Card
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: context.qfCard,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: context.qfBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Semantics(
+                                  header: true,
+                                  child: Text(
+                                    'Affected Hardware Zones',
+                                    style: AppTypography.subtitle(dark: context.qfIsDark).copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${_selectedZones.length} TAGGED',
+                                style: AppTypography.mono(
+                                  dark: context.qfIsDark,
+                                  color: _selectedZones.isNotEmpty
+                                      ? context.qfAccentText
+                                      : context.qfTextSecondary,
+                                  size: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _hardwareZones.map((z) {
+                              final label = z['id'] as String;
+                              final icon = z['icon'] as IconData;
+                              final active = _selectedZones.contains(label);
+                              return QFPressable(
+                                onTap: () {
+                                  setState(() {
+                                    if (active) {
+                                      _selectedZones.remove(label);
+                                    } else {
+                                      _selectedZones.add(label);
+                                      if (!_controller.text.contains(label)) {
+                                        _controller.text = _controller.text.isEmpty
+                                            ? 'Issue on $label'
+                                            : '${_controller.text}, $label';
+                                      }
+                                    }
+                                  });
+                                },
+                                selected: active,
+                                semanticLabel: '$label zone, ${active ? 'tagged' : 'not tagged'}',
+                                excludeChildSemantics: true,
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 48),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: active ? context.qfPrimaryCtaBg : context.qfSubtle,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: active ? AppColors.accent : context.qfBorder,
+                                      width: active ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        icon,
+                                        size: 16,
+                                        color: active ? AppColors.accent : context.qfTextPrimary,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        label,
+                                        style: TextStyle(
+                                          fontFamily: 'SpaceGrotesk',
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: active
+                                              ? context.qfPrimaryCtaFg
+                                              : context.qfTextPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
                     // Symptoms & Notes Card
                     Container(
                       padding: const EdgeInsets.all(18),

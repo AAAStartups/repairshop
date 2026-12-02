@@ -30,6 +30,18 @@ final popularRepairsProvider = FutureProvider<List<RepairServiceModel>>((ref) as
   return repo.fetchPopularRepairs(throwOnError: true);
 });
 
+final flagshipModelsProvider = FutureProvider<List<DeviceModel>>((ref) async {
+  final repo = ref.watch(catalogRepositoryProvider);
+  return repo.fetchFlagships();
+});
+
+final modelSearchProvider = FutureProvider.family<List<DeviceModel>, String>((ref, query) async {
+  final trimmed = query.trim();
+  if (trimmed.isEmpty) return [];
+  final repo = ref.watch(catalogRepositoryProvider);
+  return repo.searchModels(trimmed);
+});
+
 class _CatalogCacheEntry<T> {
   final T value;
   final DateTime fetchedAt;
@@ -45,7 +57,9 @@ class CatalogRepository {
 
   _CatalogCacheEntry<List<BrandModel>>? _brandsCache;
   _CatalogCacheEntry<List<RepairServiceModel>>? _popularCache;
+  _CatalogCacheEntry<List<DeviceModel>>? _flagshipsCache;
   final Map<String, _CatalogCacheEntry<List<DeviceModel>>> _modelsCache = {};
+  final Map<String, _CatalogCacheEntry<List<DeviceModel>>> _searchCache = {};
   final Map<String, _CatalogCacheEntry<List<RepairServiceModel>>> _repairsCache = {};
 
   CatalogRepository(this._client);
@@ -207,6 +221,57 @@ class CatalogRepository {
     } catch (e) {
       if (throwOnError) rethrow;
     }
+    return [];
+  }
+
+  List<DeviceModel> _mapDeviceList(List<dynamic> list) {
+    return list.map((m) {
+      return DeviceModel(
+        id: m['id'].toString(),
+        brandId: (m['brandId'] ?? '').toString(),
+        brandName: m['brandName']?.toString(),
+        name: m['name'] ?? '',
+        series: m['series'],
+        imageUrl: m['imageUrl'],
+        releaseYear: m['releaseYear'],
+        startingPrice: (m['startingPrice'] as num?)?.toDouble(),
+      );
+    }).toList();
+  }
+
+  Future<List<DeviceModel>> fetchFlagships() async {
+    if (_flagshipsCache != null && _flagshipsCache!.isFresh(_cacheTtl)) {
+      return _flagshipsCache!.value;
+    }
+    try {
+      final res = await _client.get(ApiEndpoints.flagshipModels);
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        final models = _mapDeviceList(res.data['models'] ?? []);
+        _flagshipsCache = _CatalogCacheEntry(models, DateTime.now());
+        return models;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<List<DeviceModel>> searchModels(String query, {int limit = 20}) async {
+    final key = query.trim().toLowerCase();
+    if (key.isEmpty) return [];
+    final cached = _searchCache[key];
+    if (cached != null && cached.isFresh(const Duration(minutes: 3))) {
+      return cached.value;
+    }
+    try {
+      final res = await _client.get(
+        ApiEndpoints.searchModels,
+        queryParameters: {'q': query.trim(), 'limit': limit},
+      );
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        final models = _mapDeviceList(res.data['models'] ?? []);
+        _searchCache[key] = _CatalogCacheEntry(models, DateTime.now());
+        return models;
+      }
+    } catch (_) {}
     return [];
   }
 }
