@@ -1,16 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../catalog/data/catalog_repository.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProviderStateMixin {
   late final AnimationController _logoController;
   late final AnimationController _textController;
   late final Animation<double> _logoScale;
@@ -26,23 +29,23 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     _logoController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: kIsWeb ? 220 : 450),
     );
     _textController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: kIsWeb ? 180 : 350),
     );
-    _logoScale = Tween<double>(begin: 0.5, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: Curves.elasticOut),
+    _logoScale = Tween<double>(begin: 0.72, end: 1.0).animate(
+      CurvedAnimation(parent: _logoController, curve: Curves.easeOutBack),
     );
     _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: const Interval(0, 0.5)),
+      CurvedAnimation(parent: _logoController, curve: const Interval(0, 0.6)),
     );
     _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOut),
     );
     _textSlide = Tween<Offset>(
-      begin: const Offset(0, 0.3),
+      begin: const Offset(0, 0.2),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOut),
@@ -55,24 +58,26 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     if (_started) return;
     _started = true;
 
+    // Warm catalog & popular services immediately during splash transition.
+    ref.read(popularRepairsProvider);
+    ref.read(brandsListProvider);
+
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final accessibleNav = MediaQuery.accessibleNavigationOf(context);
     _runSequence(reduceMotion: reduceMotion, accessibleNav: accessibleNav);
   }
 
   Future<void> _runSequence({required bool reduceMotion, required bool accessibleNav}) async {
-    if (reduceMotion) {
+    if (reduceMotion || kIsWeb) {
       _logoController.value = 1.0;
       _textController.value = 1.0;
-      await Future.delayed(const Duration(milliseconds: 900));
+      await Future.delayed(const Duration(milliseconds: kIsWeb ? 180 : 400));
     } else {
-      await Future.delayed(const Duration(milliseconds: 250));
-      if (!mounted) return;
       _logoController.forward();
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 220));
       if (!mounted) return;
       _textController.forward();
-      await Future.delayed(Duration(milliseconds: accessibleNav ? 1000 : 1400));
+      await Future.delayed(Duration(milliseconds: accessibleNav ? 450 : 520));
     }
     if (mounted) {
       context.go('/home');

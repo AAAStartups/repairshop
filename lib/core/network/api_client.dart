@@ -10,6 +10,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 class ApiClient {
   late final Dio _dio;
+  static SharedPreferences? _cachedPrefs;
 
   ApiClient({String? customBaseUrl}) {
     String baseUrl = customBaseUrl ?? ApiEndpoints.defaultBaseUrl;
@@ -38,8 +39,8 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final prefs = await SharedPreferences.getInstance();
-          final token = prefs.getString('quickfix_jwt_token');
+          _cachedPrefs ??= await SharedPreferences.getInstance();
+          final token = _cachedPrefs?.getString('quickfix_jwt_token');
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }

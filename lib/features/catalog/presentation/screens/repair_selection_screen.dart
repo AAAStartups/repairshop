@@ -113,30 +113,30 @@ class RepairSelectionScreen extends ConsumerWidget {
 
                     return ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                      physics: const BouncingScrollPhysics(),
+                      physics: qfScrollPhysics,
                       itemCount: services.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final service = services[index];
                         final isSelected = selectedIds.contains(service.id);
 
-                        return QFPressable(
-                          onTap: () {
-                            ref.read(bookingFlowProvider.notifier).toggleService(
-                                  service.id,
-                                  service.name,
-                                  service.estimatedPrice ?? 0,
-                                );
-                          },
-                          checked: isSelected,
-                          semanticLabel:
-                              '${service.name}, ${service.priceDisplay}, ${service.estimatedTime ?? ''}, ${service.warrantyPeriod ?? ''} warranty',
-                          excludeChildSemantics: true,
-                          pressedScale: 0.985,
-                          focusBorderRadius: 20,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.all(15),
+                        return RepaintBoundary(
+                          child: QFPressable(
+                            onTap: () {
+                              ref.read(bookingFlowProvider.notifier).toggleService(
+                                    service.id,
+                                    service.name,
+                                    service.estimatedPrice ?? 0,
+                                  );
+                            },
+                            checked: isSelected,
+                            semanticLabel:
+                                '${service.name}, ${service.priceDisplay}, ${service.estimatedTime ?? ''}, ${service.warrantyPeriod ?? ''} warranty',
+                            excludeChildSemantics: true,
+                            pressedScale: 0.985,
+                            focusBorderRadius: 20,
+                            child: Container(
+                              padding: const EdgeInsets.all(15),
                             decoration: BoxDecoration(
                               color: context.qfCard,
                               borderRadius: BorderRadius.circular(20),
@@ -290,6 +290,7 @@ class RepairSelectionScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
+                        ),
                         );
                       },
                     );

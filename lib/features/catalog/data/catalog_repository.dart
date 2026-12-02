@@ -30,17 +30,35 @@ final popularRepairsProvider = FutureProvider<List<RepairServiceModel>>((ref) as
   return repo.fetchPopularRepairs(throwOnError: true);
 });
 
+class _CatalogCacheEntry<T> {
+  final T value;
+  final DateTime fetchedAt;
+
+  _CatalogCacheEntry(this.value, this.fetchedAt);
+
+  bool isFresh(Duration ttl) => DateTime.now().difference(fetchedAt) < ttl;
+}
+
 class CatalogRepository {
   final ApiClient _client;
+  static const Duration _cacheTtl = Duration(minutes: 10);
+
+  _CatalogCacheEntry<List<BrandModel>>? _brandsCache;
+  _CatalogCacheEntry<List<RepairServiceModel>>? _popularCache;
+  final Map<String, _CatalogCacheEntry<List<DeviceModel>>> _modelsCache = {};
+  final Map<String, _CatalogCacheEntry<List<RepairServiceModel>>> _repairsCache = {};
 
   CatalogRepository(this._client);
 
   Future<List<BrandModel>> fetchBrands({bool throwOnError = false}) async {
+    if (_brandsCache != null && _brandsCache!.isFresh(_cacheTtl)) {
+      return _brandsCache!.value;
+    }
     try {
       final res = await _client.get(ApiEndpoints.brands);
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['brands'] ?? [];
-        return list.map((b) {
+        final brands = list.map((b) {
           final slug = (b['slug'] ?? '').toString().toLowerCase();
           final name = b['name'] ?? '';
           String? subtitle;
@@ -73,6 +91,8 @@ class CatalogRepository {
             isPopular: (b['popularity'] ?? 0) >= 80,
           );
         }).toList();
+        _brandsCache = _CatalogCacheEntry(brands, DateTime.now());
+        return brands;
       }
       if (throwOnError) {
         throw Exception(res.data?['message'] ?? 'Unable to load supported brands.');
@@ -84,6 +104,11 @@ class CatalogRepository {
   }
 
   Future<List<DeviceModel>> fetchModels(String brandId, {String? series, bool throwOnError = false}) async {
+    final cacheKey = '$brandId:${series ?? 'All'}';
+    final cached = _modelsCache[cacheKey];
+    if (cached != null && cached.isFresh(_cacheTtl)) {
+      return cached.value;
+    }
     try {
       final res = await _client.get(
         ApiEndpoints.brandModels(brandId),
@@ -91,7 +116,7 @@ class CatalogRepository {
       );
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['models'] ?? [];
-        return list.map((m) {
+        final models = list.map((m) {
           return DeviceModel(
             id: m['id'].toString(),
             brandId: brandId,
@@ -101,6 +126,8 @@ class CatalogRepository {
             releaseYear: m['releaseYear'],
           );
         }).toList();
+        _modelsCache[cacheKey] = _CatalogCacheEntry(models, DateTime.now());
+        return models;
       }
       if (throwOnError) {
         throw Exception(res.data?['message'] ?? 'Unable to load device models.');
@@ -112,11 +139,15 @@ class CatalogRepository {
   }
 
   Future<List<RepairServiceModel>> fetchRepairs(String modelId, {bool throwOnError = false}) async {
+    final cached = _repairsCache[modelId];
+    if (cached != null && cached.isFresh(_cacheTtl)) {
+      return cached.value;
+    }
     try {
       final res = await _client.get(ApiEndpoints.modelRepairs(modelId));
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['repairs'] ?? [];
-        return list.map((r) {
+        final repairs = list.map((r) {
           final mins = (r['turnaroundMinutes'] as num?)?.toInt() ?? 120;
           final timeStr = mins < 60 ? '$mins mins' : '${(mins / 60).round()} hrs';
           return RepairServiceModel(
@@ -130,6 +161,8 @@ class CatalogRepository {
             warrantyPeriod: '${((r['warrantyDays'] as num?)?.toInt() ?? 180) ~/ 30} months',
           );
         }).toList();
+        _repairsCache[modelId] = _CatalogCacheEntry(repairs, DateTime.now());
+        return repairs;
       }
       if (throwOnError) {
         throw Exception(res.data?['message'] ?? 'Unable to load repair services.');
@@ -141,11 +174,14 @@ class CatalogRepository {
   }
 
   Future<List<RepairServiceModel>> fetchPopularRepairs({bool throwOnError = false}) async {
+    if (_popularCache != null && _popularCache!.isFresh(_cacheTtl)) {
+      return _popularCache!.value;
+    }
     try {
       final res = await _client.get(ApiEndpoints.popularRepairs);
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['repairs'] ?? [];
-        return list.map((r) {
+        final popular = list.map((r) {
           final mins = (r['turnaroundMinutes'] as num?)?.toInt() ?? 120;
           final timeStr = mins < 60 ? '$mins mins' : '${(mins / 60).round()} hrs';
           return RepairServiceModel(
@@ -162,6 +198,8 @@ class CatalogRepository {
             deviceName: r['device'],
           );
         }).toList();
+        _popularCache = _CatalogCacheEntry(popular, DateTime.now());
+        return popular;
       }
       if (throwOnError) {
         throw Exception(res.data?['message'] ?? 'Unable to load popular services.');

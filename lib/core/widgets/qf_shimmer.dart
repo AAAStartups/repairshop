@@ -32,10 +32,12 @@ class QFShimmer extends StatelessWidget {
 
     if (reduceMotion) return box;
 
-    return Shimmer.fromColors(
-      baseColor: baseColor,
-      highlightColor: highlightColor,
-      child: box,
+    return RepaintBoundary(
+      child: Shimmer.fromColors(
+        baseColor: baseColor,
+        highlightColor: highlightColor,
+        child: box,
+      ),
     );
   }
 }

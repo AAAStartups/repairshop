@@ -1,9 +1,23 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+
+class _QFScrollBehavior extends MaterialScrollBehavior {
+  const _QFScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.unknown,
+      };
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +38,7 @@ class QuickFixApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'QuickFix',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _QFScrollBehavior(),
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,

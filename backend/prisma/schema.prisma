@@ -54,6 +54,8 @@ model Brand {
   updatedAt    DateTime    @updatedAt
 
   models       DeviceModel[]
+
+  @@index([isActive, popularity])
 }
 
 model DeviceModel {
@@ -72,6 +74,8 @@ model DeviceModel {
 
   repairs      RepairService[]
   bookings     Booking[]
+
+  @@index([brandId, isActive, releaseYear, name])
 }
 
 model RepairService {
@@ -91,6 +95,9 @@ model RepairService {
   updatedAt         DateTime    @updatedAt
 
   bookingItems      BookingRepairItem[]
+
+  @@index([modelId, isActive, price])
+  @@index([isActive, category, price])
 }
 
 model Booking {
@@ -136,6 +143,8 @@ model Booking {
 
   repairItems      BookingRepairItem[]
   timelineEvents   OrderTimelineEvent[]
+
+  @@index([userId, createdAt])
 }
 
 model BookingRepairItem {
@@ -159,6 +168,8 @@ model OrderTimelineEvent {
   isCompleted Boolean  @default(false)
   isCurrent   Boolean  @default(false)
   timestamp   DateTime @default(now())
+
+  @@index([bookingId, stageIndex])
 }
 
 model Technician {

@@ -133,22 +133,24 @@ class _QFAnimatedPulseState extends State<QFAnimatedPulse>
           alignment: Alignment.center,
           children: [
             if (widget.isActive && !_reduceMotion)
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  return CustomPaint(
-                    size: Size(boxSize, boxSize),
-                    painter: _PulseRingsPainter(
-                      progress: _controller.value,
-                      color: widget.color,
-                      ringCount: widget.ringCount,
-                      coreRadius: widget.size / 2,
+              RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) {
+                    return CustomPaint(
+                      size: Size(boxSize, boxSize),
+                      painter: _PulseRingsPainter(
+                        progress: _controller.value,
+                        color: widget.color,
+                        ringCount: widget.ringCount,
+                        coreRadius: widget.size / 2,
                       maxRadius: widget.glowRadius,
                       curve: widget.curve,
                     ),
                   );
                 },
               ),
+            ),
             if (widget.child != null)
               widget.child!
             else

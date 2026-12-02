@@ -3,19 +3,103 @@ import { prisma } from "../db.js";
 
 export const catalogRouter = Router();
 
+const CATALOG_CACHE_HEADER = "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+
+const CATEGORY_ORDER = [
+  "SCREEN",
+  "BATTERY",
+  "CHARGING",
+  "WATER_DAMAGE",
+  "CAMERA",
+  "BACK_GLASS",
+  "MOTHERBOARD",
+  "DIAGNOSTICS",
+] as const;
+
+const CATEGORY_TEMPLATES: Record<
+  string,
+  { title: string; desc: string; badge: string; defaultPrice: number; discount: string }
+> = {
+  SCREEN: {
+    title: "Screen Replacement",
+    desc: "Original OEM grade glass & 120Hz display with TrueTone calibration",
+    badge: "OEM Grade",
+    defaultPrice: 1499,
+    discount: "50% OFF",
+  },
+  BATTERY: {
+    title: "Battery Replacement",
+    desc: "Restore 100% health & backup with fresh 0-cycle OEM cell",
+    badge: "Original Part",
+    defaultPrice: 999,
+    discount: "50% OFF",
+  },
+  CHARGING: {
+    title: "Charging Port Fix",
+    desc: "Type-C & Lightning pin fix, sub-board restore & rapid charge",
+    badge: "OEM Grade",
+    defaultPrice: 699,
+    discount: "46% OFF",
+  },
+  WATER_DAMAGE: {
+    title: "Water Damage Repair",
+    desc: "Deep ultrasonic diagnostics, chemical wash & short-circuit fix",
+    badge: "Express 60m",
+    defaultPrice: 799,
+    discount: "46% OFF",
+  },
+  CAMERA: {
+    title: "Camera & Lens Repair",
+    desc: "Rear camera module replacement with optical image stabilization",
+    badge: "Original Lens",
+    defaultPrice: 1299,
+    discount: "45% OFF",
+  },
+  BACK_GLASS: {
+    title: "Back Glass Replacement",
+    desc: "Precision laser back panel restoration and factory seal",
+    badge: "Laser Precision",
+    defaultPrice: 899,
+    discount: "50% OFF",
+  },
+  MOTHERBOARD: {
+    title: "Motherboard & IC Fix",
+    desc: "Micro-soldering, audio IC, power circuit & short detection",
+    badge: "Expert Lab",
+    defaultPrice: 2499,
+    discount: "35% OFF",
+  },
+  DIAGNOSTICS: {
+    title: "Complete Device Diagnostic",
+    desc: "Comprehensive 32-point hardware, sensor, and battery health audit",
+    badge: "Free Diagnostic",
+    defaultPrice: 0,
+    discount: "100% FREE",
+  },
+};
+
 // GET /api/catalog/brands
 catalogRouter.get("/brands", async (_req: Request, res: Response) => {
   try {
     const brands = await prisma.brand.findMany({
       where: { isActive: true },
       orderBy: { popularity: "desc" },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        logoUrl: true,
+        country: true,
+        popularity: true,
         _count: {
-          select: { models: true },
+          select: {
+            models: { where: { isActive: true } },
+          },
         },
       },
     });
 
+    res.setHeader("Cache-Control", CATALOG_CACHE_HEADER);
     return res.json({
       success: true,
       count: brands.length,
@@ -34,103 +118,43 @@ catalogRouter.get("/brands", async (_req: Request, res: Response) => {
   }
 });
 
-// GET /api/catalog/repairs/popular - Live popular repairs across distinct categories
+// GET /api/catalog/repairs/popular - Single indexed LIMIT-1 lookup per category
 catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
   try {
-    const allRepairs = await prisma.repairService.findMany({
-      where: { isActive: true },
-      orderBy: [{ price: "asc" }],
-      include: {
-        model: {
-          include: { brand: true },
-        },
-      },
-    });
+    const categoryRows = await Promise.all(
+      CATEGORY_ORDER.map((cat) =>
+        prisma.repairService.findFirst({
+          where: {
+            isActive: true,
+            category: cat,
+            model: { isActive: true },
+          },
+          orderBy: { price: "asc" },
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            description: true,
+            price: true,
+            turnaroundMinutes: true,
+            warrantyDays: true,
+            badge: true,
+            model: {
+              select: {
+                name: true,
+                brand: { select: { name: true } },
+              },
+            },
+          },
+        })
+      )
+    );
 
-    const categoryMap = new Map<string, typeof allRepairs[0]>();
-    for (const r of allRepairs) {
-      const cat = (r.category || "").toUpperCase();
-      if (!categoryMap.has(cat)) {
-        categoryMap.set(cat, r);
-      }
-    }
-
-    const categoryOrder = [
-      "SCREEN",
-      "BATTERY",
-      "CHARGING",
-      "WATER_DAMAGE",
-      "CAMERA",
-      "BACK_GLASS",
-      "MOTHERBOARD",
-      "DIAGNOSTICS",
-    ];
-
-    const categoryTemplates: Record<string, { title: string; desc: string; badge: string; defaultPrice: number; discount: string }> = {
-      SCREEN: {
-        title: "Screen Replacement",
-        desc: "Original OEM grade glass & 120Hz display with TrueTone calibration",
-        badge: "OEM Grade",
-        defaultPrice: 1499,
-        discount: "50% OFF",
-      },
-      BATTERY: {
-        title: "Battery Replacement",
-        desc: "Restore 100% health & backup with fresh 0-cycle OEM cell",
-        badge: "Original Part",
-        defaultPrice: 999,
-        discount: "50% OFF",
-      },
-      CHARGING: {
-        title: "Charging Port Fix",
-        desc: "Type-C & Lightning pin fix, sub-board restore & rapid charge",
-        badge: "OEM Grade",
-        defaultPrice: 699,
-        discount: "46% OFF",
-      },
-      WATER_DAMAGE: {
-        title: "Water Damage Repair",
-        desc: "Deep ultrasonic diagnostics, chemical wash & short-circuit fix",
-        badge: "Express 60m",
-        defaultPrice: 799,
-        discount: "46% OFF",
-      },
-      CAMERA: {
-        title: "Camera & Lens Repair",
-        desc: "Rear camera module replacement with optical image stabilization",
-        badge: "Original Lens",
-        defaultPrice: 1299,
-        discount: "45% OFF",
-      },
-      BACK_GLASS: {
-        title: "Back Glass Replacement",
-        desc: "Precision laser back panel restoration and factory seal",
-        badge: "Laser Precision",
-        defaultPrice: 899,
-        discount: "50% OFF",
-      },
-      MOTHERBOARD: {
-        title: "Motherboard & IC Fix",
-        desc: "Micro-soldering, audio IC, power circuit & short detection",
-        badge: "Expert Lab",
-        defaultPrice: 2499,
-        discount: "35% OFF",
-      },
-      DIAGNOSTICS: {
-        title: "Complete Device Diagnostic",
-        desc: "Comprehensive 32-point hardware, sensor, and battery health audit",
-        badge: "Free Diagnostic",
-        defaultPrice: 0,
-        discount: "100% FREE",
-      },
-    };
-
-    const repairs: any[] = [];
-    for (const cat of categoryOrder) {
-      const r = categoryMap.get(cat);
-      const template = categoryTemplates[cat];
+    const repairs = CATEGORY_ORDER.map((cat, idx) => {
+      const r = categoryRows[idx];
+      const template = CATEGORY_TEMPLATES[cat];
       if (r) {
-        repairs.push({
+        return {
           id: r.id,
           title: template ? template.title : r.title,
           category: r.category,
@@ -143,25 +167,25 @@ catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
           badge: template ? template.badge : (r.badge || "OEM Grade"),
           isPopular: true,
           device: `${r.model.brand.name} ${r.model.name}`,
-        });
-      } else if (template) {
-        repairs.push({
-          id: `template-${cat.toLowerCase()}`,
-          title: template.title,
-          category: cat,
-          description: template.desc,
-          price: template.defaultPrice,
-          mrp: template.defaultPrice > 0 ? Math.round(template.defaultPrice * 1.8) : null,
-          discount: template.discount,
-          turnaroundMinutes: 120,
-          warrantyDays: 180,
-          badge: template.badge,
-          isPopular: true,
-          device: "All Smartphones",
-        });
+        };
       }
-    }
+      return {
+        id: `template-${cat.toLowerCase()}`,
+        title: template.title,
+        category: cat,
+        description: template.desc,
+        price: template.defaultPrice,
+        mrp: template.defaultPrice > 0 ? Math.round(template.defaultPrice * 1.8) : null,
+        discount: template.discount,
+        turnaroundMinutes: 120,
+        warrantyDays: 180,
+        badge: template.badge,
+        isPopular: true,
+        device: "All Smartphones",
+      };
+    });
 
+    res.setHeader("Cache-Control", CATALOG_CACHE_HEADER);
     return res.json({
       success: true,
       repairs,
@@ -171,7 +195,7 @@ catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
   }
 });
 
-// GET /api/catalog/brands/:brandId/models
+// GET /api/catalog/brands/:brandId/models - Single-roundtrip indexed lookup
 catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response) => {
   try {
     const { brandId } = req.params;
@@ -179,7 +203,26 @@ catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response)
 
     const brand = await prisma.brand.findFirst({
       where: {
+        isActive: true,
         OR: [{ id: brandId }, { slug: brandId.toLowerCase() }],
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        models: {
+          where: { isActive: true },
+          orderBy: [{ releaseYear: "desc" }, { name: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            series: true,
+            releaseYear: true,
+            imageUrl: true,
+            hasOemParts: true,
+          },
+        },
       },
     });
 
@@ -187,37 +230,22 @@ catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response)
       return res.status(404).json({ success: false, message: "Brand not found" });
     }
 
-    const whereClause: any = {
-      brandId: brand.id,
-      isActive: true,
-    };
-
-    if (series && series !== "All") {
-      whereClause.series = series as string;
+    const seriesSet = new Set<string>();
+    for (const m of brand.models) {
+      if (m.series) seriesSet.add(m.series);
     }
 
-    const models = await prisma.deviceModel.findMany({
-      where: whereClause,
-      orderBy: [{ releaseYear: "desc" }, { name: "asc" }],
-      include: {
-        _count: {
-          select: { repairs: true },
-        },
-      },
-    });
+    const filteredModels =
+      series && series !== "All"
+        ? brand.models.filter((m) => m.series === series)
+        : brand.models;
 
-    // Extract unique series
-    const allSeries = await prisma.deviceModel.findMany({
-      where: { brandId: brand.id, isActive: true },
-      select: { series: true },
-      distinct: ["series"],
-    });
-
+    res.setHeader("Cache-Control", CATALOG_CACHE_HEADER);
     return res.json({
       success: true,
       brand: { id: brand.id, name: brand.name, slug: brand.slug },
-      series: ["All", ...allSeries.map((s) => s.series)],
-      models: models.map((m) => ({
+      series: ["All", ...seriesSet],
+      models: filteredModels.map((m) => ({
         id: m.id,
         name: m.name,
         slug: m.slug,
@@ -225,7 +253,6 @@ catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response)
         releaseYear: m.releaseYear,
         imageUrl: m.imageUrl,
         hasOemParts: m.hasOemParts,
-        repairCount: m._count.repairs,
       })),
     });
   } catch (error: any) {
@@ -240,23 +267,38 @@ catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response
 
     const model = await prisma.deviceModel.findFirst({
       where: {
+        isActive: true,
         OR: [{ id: modelId }, { slug: modelId.toLowerCase() }],
       },
-      include: { brand: true },
+      select: {
+        id: true,
+        name: true,
+        releaseYear: true,
+        hasOemParts: true,
+        brand: { select: { name: true } },
+        repairs: {
+          where: { isActive: true },
+          orderBy: [{ isPopular: "desc" }, { price: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            description: true,
+            price: true,
+            turnaroundMinutes: true,
+            warrantyDays: true,
+            badge: true,
+            isPopular: true,
+          },
+        },
+      },
     });
 
     if (!model) {
       return res.status(404).json({ success: false, message: "Device model not found" });
     }
 
-    const repairs = await prisma.repairService.findMany({
-      where: {
-        modelId: model.id,
-        isActive: true,
-      },
-      orderBy: [{ isPopular: "desc" }, { price: "asc" }],
-    });
-
+    res.setHeader("Cache-Control", CATALOG_CACHE_HEADER);
     return res.json({
       success: true,
       device: {
@@ -266,17 +308,7 @@ catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response
         releaseYear: model.releaseYear,
         hasOemParts: model.hasOemParts,
       },
-      repairs: repairs.map((r) => ({
-        id: r.id,
-        title: r.title,
-        category: r.category,
-        description: r.description,
-        price: r.price,
-        turnaroundMinutes: r.turnaroundMinutes,
-        warrantyDays: r.warrantyDays,
-        badge: r.badge,
-        isPopular: r.isPopular,
-      })),
+      repairs: model.repairs,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });

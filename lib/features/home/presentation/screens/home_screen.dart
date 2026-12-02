@@ -258,7 +258,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       backgroundColor: context.qfBg,
       body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
+        physics: qfScrollPhysics,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -544,7 +544,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 PageView.builder(
                   controller: _heroController,
-                  physics: const BouncingScrollPhysics(),
+                  physics: qfScrollPhysics,
                   onPageChanged: (virtualIndex) {
                     setState(() => _currentHeroIndex = virtualIndex % _heroSlides.length);
                   },
@@ -963,7 +963,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 height: listHeight,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
+                  physics: qfScrollPhysics,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   itemCount: repairs.length,
                   itemBuilder: (context, index) => _buildServiceCard(context, repairs[index]),
