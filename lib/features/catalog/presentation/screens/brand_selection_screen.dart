@@ -183,7 +183,7 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                   focusBorderRadius: 18,
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 200),
-                                    width: 96,
+                                    width: 102,
                                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                                     decoration: BoxDecoration(
                                       color: isSelected ? AppColors.primary : context.qfCard,
@@ -196,7 +196,7 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
-                                        _BrandLogoContainer(brand: brand, size: 42, imageSize: 28, isSelected: isSelected),
+                                        _BrandLogoContainer(brand: brand, width: 74, height: 40, isSelected: isSelected),
                                         const SizedBox(height: 6),
                                         Text(
                                           brand.name,
@@ -355,16 +355,18 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                               ),
                                             ),
                                           Center(
-                                            child: Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                _BrandLogoContainer(
-                                                  brand: brand,
-                                                  size: 52,
-                                                  imageSize: 34,
-                                                  isSelected: isSelected,
-                                                ),
-                                                const SizedBox(height: 8),
+                                            child: Padding(
+                                              padding: EdgeInsets.only(top: brand.isPopular ? 10 : 0),
+                                              child: Column(
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                children: [
+                                                  _BrandLogoContainer(
+                                                    brand: brand,
+                                                    width: 92,
+                                                    height: 46,
+                                                    isSelected: isSelected,
+                                                  ),
+                                                  const SizedBox(height: 8),
                                                 Text(
                                                   brand.name,
                                                   style: TextStyle(
@@ -387,11 +389,12 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                                       fontWeight: FontWeight.w600,
                                                       color: isSelected ? Colors.white70 : context.qfTextSecondary,
                                                     ),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                  ),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ],
                                                 ],
-                                              ],
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -418,25 +421,28 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
 
 class _BrandLogoContainer extends StatelessWidget {
   final BrandModel brand;
-  final double size;
-  final double imageSize;
+  final double width;
+  final double height;
   final bool isSelected;
 
   const _BrandLogoContainer({
     required this.brand,
-    required this.size,
-    required this.imageSize,
+    required this.width,
+    required this.height,
     this.isSelected = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final imageWidth = width - 16;
+    final imageHeight = height - 10;
+
     final fallbackLetter = Center(
       child: Text(
         brand.name.isNotEmpty ? brand.name[0].toUpperCase() : 'D',
         style: TextStyle(
           fontFamily: 'Inter',
-          fontSize: imageSize * 0.52,
+          fontSize: height * 0.44,
           fontWeight: FontWeight.w900,
           color: AppColors.primary,
         ),
@@ -446,8 +452,8 @@ class _BrandLogoContainer extends StatelessWidget {
     final networkFallback = (brand.logoUrl != null && brand.logoUrl!.isNotEmpty)
         ? CachedNetworkImage(
             imageUrl: brand.logoUrl!,
-            width: imageSize,
-            height: imageSize,
+            width: imageWidth,
+            height: imageHeight,
             fit: BoxFit.contain,
             placeholder: (_, __) => fallbackLetter,
             errorWidget: (_, __, ___) => fallbackLetter,
@@ -455,27 +461,25 @@ class _BrandLogoContainer extends StatelessWidget {
         : fallbackLetter;
 
     return Container(
-      width: size,
-      height: size,
+      width: width,
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        // Bright backing ensures dark transparent brand marks stay readable in Dark mode.
+        // Crisp white pill ensures both monochrome dark marks and colored wordmarks remain sharp in Light & Dark mode.
         color: Colors.white,
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isSelected ? AppColors.accent.withValues(alpha: 0.9) : context.qfBorder,
+          color: isSelected ? AppColors.accent.withValues(alpha: 0.95) : context.qfBorder,
           width: isSelected ? 1.5 : 1,
         ),
       ),
       child: Center(
-        child: Padding(
-          padding: EdgeInsets.all(size * 0.16),
-          child: Image.asset(
-            brand.assetPath,
-            width: imageSize,
-            height: imageSize,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => networkFallback,
-          ),
+        child: Image.asset(
+          brand.assetPath,
+          width: imageWidth,
+          height: imageHeight,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => networkFallback,
         ),
       ),
     );

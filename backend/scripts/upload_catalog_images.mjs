@@ -92,13 +92,14 @@ async function uploadToSupabase(localPath, objectPath, contentType) {
   throw new Error(`Supabase upload exhausted retries for ${objectPath}`);
 }
 
-async function uploadToCloudinary(localPath, folder, publicId) {
+async function uploadToCloudinary(localPath, folder, publicId, overwrite = false) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       const res = await cloudinary.uploader.upload(localPath, {
         folder,
         public_id: publicId,
-        overwrite: false,
+        overwrite,
+        invalidate: overwrite,
         resource_type: 'image',
       });
       return cloudinary.url(res.public_id, {
@@ -132,11 +133,14 @@ for (const slug of brandSlugs) {
   const logoPath = path.join('assets/brands', `${slug}.png`);
   if (!fs.existsSync(logoPath)) continue;
   brandLogos[slug] = target === 'cloudinary'
-    ? await uploadToCloudinary(logoPath, 'quickfix/brands', slug)
+    ? await uploadToCloudinary(logoPath, 'quickfix/brands', slug, true)
     : await uploadToSupabase(logoPath, `brands/${slug}.png`, 'image/png');
 }
 fs.writeFileSync('backend/prisma/catalog-brands.json', JSON.stringify(brandLogos, null, 2));
 console.log(`Uploaded ${Object.keys(brandLogos).length} brand logos.`);
+if (args.includes('--brands-only')) {
+  process.exit(0);
+}
 
 // 2. Upload verified phone model photos
 const catalogPath = 'backend/prisma/catalog-india.json';
