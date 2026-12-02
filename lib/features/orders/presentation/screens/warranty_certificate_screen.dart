@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_button.dart';
+import '../../../../core/widgets/qf_responsive.dart';
 
 class WarrantyCertificateScreen extends StatelessWidget {
   final String orderId;
@@ -20,432 +22,376 @@ class WarrantyCertificateScreen extends StatelessWidget {
     final now = DateTime.now();
     final issueDate = DateFormat('dd MMM yyyy').format(now);
     final expiryDate = DateFormat('dd MMM yyyy').format(now.add(const Duration(days: 180)));
-    final device = deviceName ?? 'Apple iPhone 15 Pro';
+    final device = deviceName ?? 'Smartphone Device';
     final total = amount != null ? '₹${amount!.toInt()}' : '₹3,899';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F4),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: QFPressable(
-          onTap: () => context.pop(),
-          child: Container(
-            margin: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8ECEA),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Color(0xFF003A26)),
-          ),
-        ),
-        title: const Text(
-          'Warranty & Tax Invoice',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF003A26),
-          ),
-        ),
+      backgroundColor: context.qfBg,
+      appBar: QFAppBar(
+        title: 'Warranty & Tax Invoice',
+        subtitle: 'Order #$orderId',
         actions: [
           IconButton(
+            tooltip: 'Download tax invoice PDF',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('📄 Generating official tax invoice PDF with GST compliance...'),
-                  backgroundColor: Color(0xFF003A26),
+                  content: Text('Generating official tax invoice PDF with GST compliance...'),
+                  backgroundColor: AppColors.primary,
                 ),
               );
             },
-            icon: const Icon(Icons.download_rounded, color: Color(0xFF003A26)),
+            icon: Icon(Icons.download_rounded, color: context.qfTextPrimary),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        physics: const BouncingScrollPhysics(),
-        children: [
-          // CERTIFICATE CONTAINER
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFEDB000), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF003A26).withValues(alpha: 0.08),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
+      body: SafeArea(
+        top: false,
+        child: QFResponsiveContainer(
+          maxWidth: 720,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              // Certificate Container
+              Container(
+                decoration: BoxDecoration(
+                  color: context.qfCard,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.accent, width: 1.5),
                 ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Top Gold Foil Header
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF003A26), Color(0xFF080C0A)],
-                    ),
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [AppColors.primary, Color(0xFF080C0A)],
+                        ),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                      ),
+                      child: Column(
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEDB000).withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: const Color(0xFFEDB000)),
+                              ExcludeSemantics(
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accent.withValues(alpha: 0.16),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: AppColors.accent),
+                                  ),
+                                  child: const Icon(Icons.verified_user_rounded, color: AppColors.accent, size: 20),
                                 ),
-                                child: const Icon(Icons.verified_user_rounded, color: Color(0xFFEDB000), size: 20),
                               ),
                               const SizedBox(width: 10),
-                              const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'QuickFix Care',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                      letterSpacing: -0.3,
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'QuickFix Care',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    'CLASS-100 CLEANROOM LAB CERTIFIED',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFFEDB000),
-                                      letterSpacing: 0.8,
+                                    Text(
+                                      'CLASS-100 CLEANROOM CERTIFIED',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.accent,
+                                        letterSpacing: 0.6,
+                                      ),
                                     ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Text(
+                                  '180 DAYS',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.primary,
                                   ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEDB000),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                          const SizedBox(height: 18),
+                          Semantics(
+                            header: true,
                             child: const Text(
-                              '180 DAYS',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF003A26),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'DIAMOND SERVICE WARRANTY CERTIFICATE',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFEDB000),
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Certificate ID: QF-WAR-${orderId.replaceAll("QF-", "")}',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.7),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Certificate Body Details
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoRow('SERVICED DEVICE', device),
-                      const SizedBox(height: 14),
-                      _buildInfoRow('SERVICE ORDER ID', orderId),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(child: _buildInfoRow('ISSUED DATE', issueDate)),
-                          Expanded(child: _buildInfoRow('VALID UNTIL', expiryDate, isHighlight: true)),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(color: Color(0xFFE8ECEA)),
-                      const SizedBox(height: 12),
-
-                      // Covered Components
-                      const Text(
-                        'COVERED COMPONENTS & WORKMANSHIP',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF5F6F67),
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _buildCoverageItem('OEM Grade Display & Touch Digitizer Panel'),
-                      _buildCoverageItem('Waterproofing Acoustic Gasket & Frame Adhesive'),
-                      _buildCoverageItem('Zero Touch Sensitivity Loss Guarantee'),
-                      _buildCoverageItem('Free Doorstep Re-Inspection if defects occur'),
-
-                      const SizedBox(height: 16),
-                      const Divider(color: Color(0xFFE8ECEA)),
-                      const SizedBox(height: 12),
-
-                      // Tax Invoice Summary
-                      const Text(
-                        'TAX INVOICE BREAKDOWN (ZERO-ADVANCE FULFILLED)',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF5F6F67),
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _buildInvoiceRow('OEM Component & Replacement Fee', total),
-                      _buildInvoiceRow('Class-100 Cleanroom Diagnostics', '₹0 (Free)'),
-                      _buildInvoiceRow('Doorstep Pickup & Return Dispatch', '₹0 (Free)'),
-                      _buildInvoiceRow('GST (18% inclusive)', 'Included'),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3F6F4),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Total Paid Post-Verification',
+                              'DIAMOND SERVICE WARRANTY CERTIFICATE',
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF003A26),
+                                color: AppColors.accent,
+                                letterSpacing: 1.1,
                               ),
                             ),
-                            Text(
-                              total,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF003A26),
-                              ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Certificate ID: QF-WAR-${orderId.replaceAll("QF-", "")}',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11.5,
+                              color: Colors.white.withValues(alpha: 0.8),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
+                    ),
 
-                      const SizedBox(height: 20),
-
-                      // Seal & Signature
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    // Details
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          _buildInfoRow(context, 'SERVICED DEVICE', device),
+                          const SizedBox(height: 14),
+                          _buildInfoRow(context, 'SERVICE ORDER ID', orderId),
+                          const SizedBox(height: 14),
+                          Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  '✓ DIGITALLY SIGNED',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF10B981),
+                              Expanded(child: _buildInfoRow(context, 'ISSUED DATE', issueDate)),
+                              Expanded(child: _buildInfoRow(context, 'VALID UNTIL', expiryDate, isHighlight: true)),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Divider(color: context.qfDivider),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'COVERED COMPONENTS & WORKMANSHIP',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: context.qfTextSecondary,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _buildCoverageItem(context, 'OEM Grade Display & Touch Digitizer Panel'),
+                          _buildCoverageItem(context, 'Waterproofing Acoustic Gasket & Frame Adhesive'),
+                          _buildCoverageItem(context, 'Zero Touch Sensitivity Loss Guarantee'),
+                          _buildCoverageItem(context, 'Free Doorstep Re-Inspection if defects occur'),
+
+                          const SizedBox(height: 16),
+                          Divider(color: context.qfDivider),
+                          const SizedBox(height: 12),
+
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'TAX INVOICE BREAKDOWN (ZERO-ADVANCE FULFILLED)',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: context.qfTextSecondary,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _buildInvoiceRow(context, 'OEM Component & Replacement Fee', total),
+                          _buildInvoiceRow(context, 'Class-100 Cleanroom Diagnostics', '₹0 (Free)'),
+                          _buildInvoiceRow(context, 'Doorstep Pickup & Return Dispatch', '₹0 (Free)'),
+                          _buildInvoiceRow(context, 'GST (18% inclusive)', 'Included'),
+                          const SizedBox(height: 10),
+
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: context.qfSubtle,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Total Paid Post-Verification',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: context.qfTextPrimary,
+                                    ),
                                   ),
                                 ),
+                                Text(
+                                  total,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                    color: context.qfBrandHighlight,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.success.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.verified_rounded, size: 12, color: context.qfSuccessText),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'DIGITALLY SIGNED',
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: context.qfSuccessText,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'QuickFix Lab QA Manager',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: context.qfTextPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'QuickFix Lab QA Manager',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF003A26),
+                              ExcludeSemantics(
+                                child: Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: context.qfBrandHighlight, width: 1.5),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'QUICKFIX\nSEAL',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w900,
+                                        color: context.qfBrandHighlight,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          Container(
-                            width: 60,
-                            height: 60,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF003A26), width: 1.5),
-                            ),
-                            child: const Center(
-                              child: Text(
-                                'QUICKFIX\nSEAL\n★',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFF003A26),
-                                  height: 1.1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: QFPressable(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('📲 Certificate link copied to clipboard for sharing!'),
-                        backgroundColor: Color(0xFF003A26),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF003A26)),
-                    ),
-                    child: const Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.share_outlined, size: 18, color: Color(0xFF003A26)),
-                          SizedBox(width: 8),
-                          Text(
-                            'Share Certificate',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF003A26),
-                            ),
-                          ),
                         ],
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: QFPressable(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('🛡️ Need warranty service? A technician will be assigned immediately.'),
-                        backgroundColor: Color(0xFF003A26),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEDB000),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFEDB000).withValues(alpha: 0.35),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.verified_rounded, size: 18, color: Color(0xFF003A26)),
-                          SizedBox(width: 8),
-                          Text(
-                            'Claim Guarantee',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF003A26),
-                            ),
+
+              const SizedBox(height: 18),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: QFButton(
+                      label: 'Share Certificate',
+                      variant: QFButtonVariant.outlined,
+                      prefixIcon: Icons.share_outlined,
+                      height: 50,
+                      fontSize: 13.5,
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Certificate link copied to clipboard for sharing.'),
+                            backgroundColor: AppColors.primary,
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: QFButton(
+                      label: 'Claim Guarantee',
+                      variant: QFButtonVariant.accent,
+                      prefixIcon: Icons.verified_rounded,
+                      height: 50,
+                      fontSize: 13.5,
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Warranty claim initiated. Technician will be assigned immediately.'),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 24),
             ],
           ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
 
-  static Widget _buildInfoRow(String label, String value, {bool isHighlight = false}) {
+  static Widget _buildInfoRow(BuildContext context, String label, String value, {bool isHighlight = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10,
+            fontSize: 10.5,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF5F6F67),
+            color: context.qfTextSecondary,
             letterSpacing: 0.5,
           ),
         ),
@@ -456,28 +402,28 @@ class WarrantyCertificateScreen extends StatelessWidget {
             fontFamily: 'Inter',
             fontSize: 13.5,
             fontWeight: FontWeight.w800,
-            color: isHighlight ? const Color(0xFF10B981) : const Color(0xFF003A26),
+            color: isHighlight ? context.qfSuccessText : context.qfTextPrimary,
           ),
         ),
       ],
     );
   }
 
-  static Widget _buildCoverageItem(String text) {
+  static Widget _buildCoverageItem(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 16),
+          ExcludeSemantics(child: Icon(Icons.check_circle_rounded, color: context.qfSuccessText, size: 16)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12,
-                color: Color(0xFF1F2D27),
+                fontSize: 12.5,
+                color: context.qfTextInk,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -487,27 +433,30 @@ class WarrantyCertificateScreen extends StatelessWidget {
     );
   }
 
-  static Widget _buildInvoiceRow(String item, String price) {
+  static Widget _buildInvoiceRow(BuildContext context, String item, String price) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            item,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              color: Color(0xFF5F6F67),
+          Expanded(
+            child: Text(
+              item,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12.5,
+                color: context.qfTextSecondary,
+              ),
             ),
           ),
+          const SizedBox(width: 12),
           Text(
             price,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12,
+              fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF003A26),
+              color: context.qfTextPrimary,
             ),
           ),
         ],

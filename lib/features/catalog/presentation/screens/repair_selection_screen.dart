@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../booking/presentation/controllers/booking_flow_controller.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_button.dart';
+import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/widgets/qf_responsive.dart';
+import '../../../../core/widgets/qf_shimmer.dart';
 import '../../../../core/widgets/qf_step_indicator.dart';
+import '../../../booking/presentation/controllers/booking_flow_controller.dart';
 import '../../data/catalog_repository.dart';
 
 class RepairSelectionScreen extends ConsumerWidget {
@@ -15,394 +21,336 @@ class RepairSelectionScreen extends ConsumerWidget {
     final selectedIds = draft.selectedServiceIds;
     final brandName = draft.brandName ?? 'Apple';
     final modelName = draft.modelName ?? 'Device';
-    final repairsAsync = ref.watch(repairServicesListProvider(draft.modelId ?? 'default'));
-    final services = repairsAsync.valueOrNull ?? [];
+    final modelId = draft.modelId ?? 'default';
+    final repairsAsync = ref.watch(repairServicesListProvider(modelId));
+
+    // Apply preselected category from HomeScreen once repairs resolve
+    ref.listen(repairServicesListProvider(modelId), (_, next) {
+      final list = next.valueOrNull;
+      final targetCat = ref.read(bookingFlowProvider).preselectedCategory?.toUpperCase();
+      if (list != null && list.isNotEmpty && targetCat != null) {
+        final match = list.where(
+          (s) => (s.category ?? '').toUpperCase().contains(targetCat),
+        );
+        if (match.isNotEmpty) {
+          final svc = match.first;
+          ref.read(bookingFlowProvider.notifier).preselectServiceOnce(
+                svc.id,
+                svc.name,
+                svc.estimatedPrice ?? 0,
+              );
+        }
+      }
+    });
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F5),
+      backgroundColor: context.qfBg,
+      appBar: QFAppBar(
+        title: 'Select Required Service(s)',
+        subtitle: '$brandName $modelName',
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            // --- TOP APP BAR ---
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  QFPressable(
-                    onTap: () => context.pop(),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8ECEA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 16,
-                          color: Color(0xFF003A26),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Select Required Service(s)',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF003A26),
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF003A26).withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '$brandName $modelName',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF003A26),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Step Indicator
             const QFStepIndicator(
               currentStep: 3,
-              totalSteps: 5,
+              totalSteps: 7,
               title: 'Select Issues',
-              subtitle: 'Select one or more repairs',
+              subtitle: 'Pick one or more repairs',
             ),
 
-            // Informational Notice Banner
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              color: const Color(0xFF003A26).withValues(alpha: 0.06),
-              child: const Row(
-                children: [
-                  Icon(Icons.touch_app_rounded, size: 15, color: Color(0xFF003A26)),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Multi-select allowed. Free doorstep diagnosis is always included.',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF003A26),
+              color: context.qfBrandHighlight.withValues(alpha: 0.08),
+              child: QFResponsiveContainer(
+                maxWidth: 840,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(Icons.touch_app_rounded, size: 15, color: context.qfBrandHighlight),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Multi-select supported. Free doorstep diagnosis is included with every repair.',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.qfTextPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
 
-            // --- REPAIR SERVICES LIST ---
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                physics: const BouncingScrollPhysics(),
-                itemCount: services.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final service = services[index];
-                  final isSelected = selectedIds.contains(service.id);
+              child: QFResponsiveContainer(
+                maxWidth: 840,
+                child: repairsAsync.when(
+                  loading: () => const SingleChildScrollView(
+                    padding: EdgeInsets.all(16),
+                    child: QFShimmerList(count: 6, itemHeight: 110),
+                  ),
+                  error: (_, __) => QFErrorView(
+                    title: 'Unable to load repair prices',
+                    message: 'Please check your connection and retry.',
+                    onRetry: () => ref.invalidate(repairServicesListProvider(modelId)),
+                  ),
+                  data: (services) {
+                    if (services.isEmpty) {
+                      return QFEmptyView(
+                        title: 'No repair services listed',
+                        message: 'Try selecting another model or proceed with custom symptoms.',
+                        buttonLabel: 'Change Model',
+                        onAction: () => context.pop(),
+                      );
+                    }
 
-                  return QFPressable(
-                    onTap: () {
-                      ref.read(bookingFlowProvider.notifier).toggleService(
-                            service.id,
-                            service.name,
-                            service.estimatedPrice ?? 0,
-                          );
-                    },
-                    pressedScale: 0.98,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.all(15),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFF003A26)
-                              : const Color(0xFFE8ECEA),
-                          width: isSelected ? 2 : 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isSelected
-                                ? const Color(0xFF003A26).withValues(alpha: 0.1)
-                                : Colors.black.withValues(alpha: 0.02),
-                            blurRadius: isSelected ? 12 : 5,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Emoji / Service Icon Badge
-                          Container(
-                            width: 50,
-                            height: 50,
+                    return ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: services.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final service = services[index];
+                        final isSelected = selectedIds.contains(service.id);
+
+                        return QFPressable(
+                          onTap: () {
+                            ref.read(bookingFlowProvider.notifier).toggleService(
+                                  service.id,
+                                  service.name,
+                                  service.estimatedPrice ?? 0,
+                                );
+                          },
+                          checked: isSelected,
+                          semanticLabel:
+                              '${service.name}, ${service.priceDisplay}, ${service.estimatedTime ?? ''}, ${service.warrantyPeriod ?? ''} warranty',
+                          excludeChildSemantics: true,
+                          pressedScale: 0.985,
+                          focusBorderRadius: 20,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.all(15),
                             decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFF003A26)
-                                  : const Color(0xFFF3F6F4),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Center(
-                              child: Text(
-                                service.iconEmoji,
-                                style: const TextStyle(fontSize: 24),
+                              color: context.qfCard,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected
+                                    ? context.qfBrandHighlight
+                                    : context.qfAccessibleBorder.withValues(alpha: 0.55),
+                                width: isSelected ? 2 : 1,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-
-                          // Service Info
-                          Expanded(
-                            child: Column(
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        service.name,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: isSelected
-                                              ? const Color(0xFF003A26)
-                                              : const Color(0xFF1F2D27),
-                                        ),
-                                      ),
+                                Container(
+                                  width: 50,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: isSelected ? AppColors.primary : context.qfSubtle,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      service.iconData,
+                                      size: 24,
+                                      color: isSelected ? AppColors.accent : context.qfBrandHighlight,
                                     ),
-                                    // Custom Animated Checkbox
-                                    AnimatedContainer(
-                                      duration: const Duration(milliseconds: 200),
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? const Color(0xFFEDB000) : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? const Color(0xFFEDB000)
-                                              : const Color(0xFFD1D9D6),
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: isSelected
-                                          ? const Icon(Icons.check_rounded, color: Color(0xFF003A26), size: 16)
-                                          : null,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  service.description,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 11.5,
-                                    color: Color(0xFF5F6F67),
-                                    height: 1.3,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-
-                                // Badges Row: Price + Turnaround + Warranty
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                      decoration: BoxDecoration(
-                                        color: service.isPriceOnInspection
-                                            ? const Color(0xFFE8ECEA)
-                                            : const Color(0xFFEDB000).withValues(alpha: 0.18),
-                                        borderRadius: BorderRadius.circular(8),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              service.name,
+                                              style: TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: context.qfTextPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            width: 24,
+                                            height: 24,
+                                            decoration: BoxDecoration(
+                                              color: isSelected ? AppColors.accent : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: isSelected ? AppColors.accent : context.qfAccessibleBorder,
+                                                width: 1.8,
+                                              ),
+                                            ),
+                                            child: isSelected
+                                                ? const Icon(Icons.check_rounded, size: 16, color: AppColors.primary)
+                                                : null,
+                                          ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        service.priceDisplay,
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        service.description,
                                         style: TextStyle(
                                           fontFamily: 'Inter',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: service.isPriceOnInspection
-                                              ? const Color(0xFF5F6F67)
-                                              : const Color(0xFF003A26),
+                                          fontSize: 12.5,
+                                          color: context.qfTextSecondary,
+                                          height: 1.35,
                                         ),
                                       ),
-                                    ),
-                                    if (service.estimatedTime != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF3F6F4),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: const Color(0xFFE8ECEA)),
-                                        ),
-                                        child: Text(
-                                          '⏱ ${service.estimatedTime}',
-                                          style: const TextStyle(
-                                            fontFamily: 'Inter',
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF5F6F67),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: context.qfSubtle,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              service.priceDisplay,
+                                              style: TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w900,
+                                                color: context.qfTextPrimary,
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          if (service.estimatedTime != null)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: context.qfSubtle,
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.schedule_rounded, size: 12, color: context.qfTextSecondary),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    service.estimatedTime!,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: context.qfTextSecondary,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          if (service.warrantyPeriod != null)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.success.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.verified_user_rounded, size: 12, color: context.qfSuccessText),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    service.warrantyPeriod!,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: context.qfSuccessText,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
                                       ),
-                                    if (service.warrantyPeriod != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          '🛡 ${service.warrantyPeriod}',
-                                          style: const TextStyle(
-                                            fontFamily: 'Inter',
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF065F46),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
 
-            // --- STICKY FLOATING SUMMARY BAR ---
             if (selectedIds.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 18,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-                ),
+              QFFlowBottomBar(
+                maxWidth: 840,
                 child: Row(
                   children: [
                     Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF003A26),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  '${selectedIds.length} SELECTED',
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    letterSpacing: 0.4,
-                                  ),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${selectedIds.length} SELECTED',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: 0.4,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            draft.estimatedCost > 0
-                                ? '₹${draft.estimatedCost.toInt()} est.'
-                                : 'Price on diagnosis',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF003A26),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    QFPressable(
-                      onTap: () => context.push('/describe-problem'),
-                      pressedScale: 0.94,
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEDB000),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFEDB000).withValues(alpha: 0.35),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Row(
-                          children: [
+                            const SizedBox(height: 3),
                             Text(
-                              'Next: Details',
+                              draft.estimatedCost > 0
+                                  ? '₹${draft.estimatedCost.toInt()} est.'
+                                  : 'Price on diagnosis',
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 14.5,
+                                fontSize: 19,
                                 fontWeight: FontWeight.w900,
-                                color: Color(0xFF003A26),
+                                color: context.qfTextPrimary,
                               ),
                             ),
-                            SizedBox(width: 8),
-                            Icon(Icons.arrow_forward_rounded, color: Color(0xFF003A26), size: 18),
                           ],
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 12),
+                    QFButton(
+                      label: 'Next: Details',
+                      variant: QFButtonVariant.accent,
+                      suffixIcon: Icons.arrow_forward_rounded,
+                      width: 175,
+                      height: 50,
+                      onPressed: () => context.push('/describe-problem'),
                     ),
                   ],
                 ),

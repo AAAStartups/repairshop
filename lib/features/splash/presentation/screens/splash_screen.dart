@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/constants/app_colors.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -9,14 +10,14 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _logoController;
-  late AnimationController _textController;
-  late Animation<double> _logoScale;
-  late Animation<double> _logoOpacity;
-  late Animation<double> _textOpacity;
-  late Animation<Offset> _textSlide;
+class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+  late final AnimationController _logoController;
+  late final AnimationController _textController;
+  late final Animation<double> _logoScale;
+  late final Animation<double> _logoOpacity;
+  late final Animation<double> _textOpacity;
+  late final Animation<Offset> _textSlide;
+  bool _started = false;
 
   @override
   void initState() {
@@ -27,40 +28,52 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-
     _textController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
-
     _logoScale = Tween<double>(begin: 0.5, end: 1.0).animate(
       CurvedAnimation(parent: _logoController, curve: Curves.elasticOut),
     );
-
     _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _logoController, curve: const Interval(0, 0.5)),
     );
-
     _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOut),
     );
-
     _textSlide = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOut),
     );
-
-    _startAnimation();
   }
 
-  Future<void> _startAnimation() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    _logoController.forward();
-    await Future.delayed(const Duration(milliseconds: 600));
-    _textController.forward();
-    await Future.delayed(const Duration(milliseconds: 1500));
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final accessibleNav = MediaQuery.accessibleNavigationOf(context);
+    _runSequence(reduceMotion: reduceMotion, accessibleNav: accessibleNav);
+  }
+
+  Future<void> _runSequence({required bool reduceMotion, required bool accessibleNav}) async {
+    if (reduceMotion) {
+      _logoController.value = 1.0;
+      _textController.value = 1.0;
+      await Future.delayed(const Duration(milliseconds: 900));
+    } else {
+      await Future.delayed(const Duration(milliseconds: 250));
+      if (!mounted) return;
+      _logoController.forward();
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      _textController.forward();
+      await Future.delayed(Duration(milliseconds: accessibleNav ? 1000 : 1400));
+    }
     if (mounted) {
       context.go('/home');
     }
@@ -76,108 +89,106 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF003A26),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo container
-            AnimatedBuilder(
-              animation: _logoController,
-              builder: (context, child) {
-                return Transform.scale(
-                  scale: _logoScale.value,
-                  child: Opacity(
-                    opacity: _logoOpacity.value,
-                    child: child,
+      backgroundColor: AppColors.primary,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedBuilder(
+                  animation: _logoController,
+                  builder: (context, child) => Transform.scale(
+                    scale: _logoScale.value,
+                    child: Opacity(opacity: _logoOpacity.value, child: child),
                   ),
-                );
-              },
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDB000),
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEDB000).withValues(alpha: 0.4),
-                      blurRadius: 30,
-                      spreadRadius: 5,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        color: AppColors.accent,
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.accent.withValues(alpha: 0.4),
+                            blurRadius: 30,
+                            spreadRadius: 5,
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'QF',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 36,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.primary,
+                            letterSpacing: -1,
+                          ),
+                        ),
+                      ),
                     ),
-                  ],
+                  ),
                 ),
-                child: const Center(
-                  child: Text(
-                    'QF',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 36,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF003A26),
-                      letterSpacing: -1,
-                    ),
+                const SizedBox(height: 28),
+                AnimatedBuilder(
+                  animation: _textController,
+                  builder: (context, child) => SlideTransition(
+                    position: _textSlide,
+                    child: Opacity(opacity: _textOpacity.value, child: child),
+                  ),
+                  child: Column(
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: const Text(
+                          'QuickFix',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Your Device, Our Priority',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(height: 28),
-            // Brand text
-            AnimatedBuilder(
-              animation: _textController,
-              builder: (context, child) {
-                return SlideTransition(
-                  position: _textSlide,
-                  child: Opacity(
-                    opacity: _textOpacity.value,
-                    child: child,
-                  ),
-                );
-              },
-              child: Column(
-                children: [
-                  const Text(
-                    'QuickFix',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Your Device, Our Priority',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w400,
-                      color: Colors.white.withValues(alpha: 0.65),
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-      bottomNavigationBar: AnimatedBuilder(
-        animation: _textController,
-        builder: (context, child) => Opacity(
-          opacity: _textOpacity.value,
-          child: child,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 40),
-          child: Center(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: AnimatedBuilder(
+          animation: _textController,
+          builder: (context, child) => Opacity(opacity: _textOpacity.value, child: child),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 28),
             child: Text(
               'Powered by QuickFix Technologies',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
-                color: Colors.white.withValues(alpha: 0.35),
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.78),
               ),
             ),
           ),

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_button.dart';
+import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/widgets/qf_responsive.dart';
 import '../../data/tracking_repository.dart';
 
 class RepairTrackingScreen extends ConsumerStatefulWidget {
@@ -12,26 +17,28 @@ class RepairTrackingScreen extends ConsumerStatefulWidget {
   ConsumerState<RepairTrackingScreen> createState() => _RepairTrackingScreenState();
 }
 
-class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _pulseCtrl;
+class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseCtrl;
   bool _isAdvancing = false;
+  bool _reduceMotion = false;
 
   static final List<Map<String, dynamic>> _defaultStages = [
     {
       'title': 'Booking Confirmed',
       'sub': 'Your doorstep repair ticket has been registered',
       'icon': Icons.check_circle_rounded,
-      'time': '10:15 AM',
+      'time': 'Stage 1',
     },
     {
       'title': 'Technician Assigned',
       'sub': 'Certified Technician assigned with ESD mobile toolkit',
       'icon': Icons.badge_rounded,
-      'time': '10:30 AM',
+      'time': 'Stage 2',
     },
     {
       'title': 'Device Picked Up & Sealed',
-      'sub': 'En route to authorized repair lab in tamper-proof pouch #TP-992',
+      'sub': 'En route to authorized repair lab in tamper-proof pouch',
       'icon': Icons.local_shipping_rounded,
       'time': 'Live Now',
     },
@@ -52,7 +59,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
     },
     {
       'title': 'Awaiting Customer Approval',
-      'sub': '1-tap approval in app before technician proceeds',
+      'sub': '1-tap approval before technician proceeds',
       'icon': Icons.thumb_up_alt_rounded,
     },
     {
@@ -88,7 +95,18 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _pulseCtrl.stop();
+    } else if (!_pulseCtrl.isAnimating) {
+      _pulseCtrl.repeat(reverse: true);
+    }
   }
 
   @override
@@ -106,8 +124,8 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('⏩ Order advanced to the next milestone in real-time!'),
-            backgroundColor: Color(0xFF003A26),
+            content: Text('Order advanced to the next milestone in real-time.'),
+            backgroundColor: AppColors.primary,
             duration: Duration(seconds: 2),
           ),
         );
@@ -117,215 +135,193 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
 
   void _showDoorstepPaymentModal(BuildContext context, Map<String, dynamic>? order) {
     final total = order?['totalAmount'] != null ? '₹${(order!['totalAmount'] as num).toInt()}' : '₹3,899';
-    final device = order?['device'] ?? 'Apple iPhone 15 Pro';
+    final device = order?['device'] ?? 'Smartphone';
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+        decoration: BoxDecoration(
+          color: ctx.qfSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 48,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8ECEA),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Doorstep Post-Service Payment',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF003A26),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Zero Advance • Verify phone first before paying',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        color: const Color(0xFF5F6F67),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'VERIFIED',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF10B981),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // Amount Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F6F4),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE8ECEA)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: SafeArea(
+          top: false,
+          child: QFResponsiveContainer(
+            maxWidth: 520,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Center(
+                    child: Container(
+                      width: 48,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: ctx.qfBorder,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Total Payable Amount',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: Color(0xFF5F6F67),
-                          fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Doorstep Post-Service Payment',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: ctx.qfTextPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Zero Advance • Verify phone first before paying',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                color: ctx.qfTextSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        device,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: Color(0xFF003A26),
-                          fontWeight: FontWeight.w700,
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'VERIFIED',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: ctx.qfSuccessText,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  Text(
-                    total,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF003A26),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                  const SizedBox(height: 20),
 
-            const SizedBox(height: 20),
-
-            // Dynamic UPI QR Visual
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFEDB000), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 12,
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: ctx.qfSubtle,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: ctx.qfBorder),
                     ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    const Icon(Icons.qr_code_2_rounded, size: 140, color: Color(0xFF003A26)),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Image.network(
-                          'https://upload.wikimedia.org/wikipedia/commons/e/e1/UPI-Logo-vector.svg',
-                          height: 14,
-                          errorBuilder: (_, __, ___) => const Text('UPI', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Total Payable Amount',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12,
+                                  color: ctx.qfTextSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                device,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13.5,
+                                  color: ctx.qfTextPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Scan with any UPI App (GPay, PhonePe, Paytm)',
+                        Text(
+                          total,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF5F6F67),
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: ctx.qfBrandHighlight,
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Pay & Claim Warranty Button
-            QFPressable(
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push('/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=${total.replaceAll("₹", "")}');
-              },
-              child: Container(
-                height: 52,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDB000),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEDB000).withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_rounded, color: Color(0xFF003A26)),
-                      SizedBox(width: 8),
-                      Text(
-                        'Simulate Payment & View 180-Day Guarantee',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF003A26),
-                        ),
-                      ),
-                    ],
                   ),
-                ),
+                  const SizedBox(height: 20),
+
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.accent, width: 1.5),
+                      ),
+                      child: Column(
+                        children: [
+                          Semantics(
+                            image: true,
+                            label: 'UPI Payment QR code for doorstep checkout',
+                            child: const Icon(Icons.qr_code_2_rounded, size: 140, color: AppColors.primary),
+                          ),
+                          const SizedBox(height: 8),
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.qr_code_scanner_rounded, size: 15, color: AppColors.primary),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Scan with GPay, PhonePe, or Paytm',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondaryAccessibleLight,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  QFButton(
+                    label: 'Complete Payment & View Warranty',
+                    variant: QFButtonVariant.accent,
+                    prefixIcon: Icons.check_circle_rounded,
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push(
+                        '/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=${total.replaceAll("₹", "")}',
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -338,91 +334,27 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
 
     if (orderAsync.isLoading && order == null) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF3F6F4),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          leading: QFPressable(
-            onTap: () => context.go('/home'),
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8ECEA),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Color(0xFF003A26)),
-            ),
-          ),
-          title: Text(
-            'Order #${widget.orderId}',
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF003A26)),
-          ),
-        ),
-        body: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: Color(0xFF003A26)),
-              SizedBox(height: 16),
-              Text(
-                'Retrieving live lab telemetry...',
-                style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF5F6F67), fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (order == null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFF3F6F4),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          leading: QFPressable(
-            onTap: () => context.go('/home'),
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8ECEA),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Color(0xFF003A26)),
-            ),
-          ),
-          title: Text(
-            'Order #${widget.orderId}',
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF003A26)),
-          ),
+        backgroundColor: context.qfBg,
+        appBar: QFAppBar(
+          title: 'Order #${widget.orderId}',
+          onBack: () => context.go('/home'),
         ),
         body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: Semantics(
+            liveRegion: true,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.search_off_rounded, size: 64, color: Color(0xFF5F6F67)),
+                CircularProgressIndicator(color: context.qfBrandHighlight),
                 const SizedBox(height: 16),
                 Text(
-                  'Order #${widget.orderId} Not Found',
-                  style: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF003A26)),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'No active booking found with this tracking ID. Please verify the booking reference number.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF5F6F67)),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: () => context.go('/home'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF003A26),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  'Retrieving live lab telemetry...',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: context.qfTextSecondary,
+                    fontWeight: FontWeight.w600,
                   ),
-                  child: const Text('Back to Home'),
                 ),
               ],
             ),
@@ -431,130 +363,104 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
       );
     }
 
+    if (order == null) {
+      return Scaffold(
+        backgroundColor: context.qfBg,
+        appBar: QFAppBar(
+          title: 'Order #${widget.orderId}',
+          onBack: () => context.go('/home'),
+        ),
+        body: QFEmptyView(
+          icon: Icons.search_off_rounded,
+          title: 'Order #${widget.orderId} Not Found',
+          message: 'No active booking found with this tracking ID. Please verify the reference number.',
+          buttonLabel: 'Back to Home',
+          onAction: () => context.go('/home'),
+        ),
+      );
+    }
+
     final currentStageIndex = (order['currentStageIndex'] as int?) ?? 1;
     final totalAmount = '₹${(order['totalAmount'] as num? ?? 0).toInt()}';
     final device = (order['device'] as String?) ?? 'Device';
     final tech = order['technician'];
-    final techName = tech?['name'] ?? 'Assigned Specialist';
-    final techVehicle = tech?['vehicle'] ?? 'QuickFix Express Unit';
+    final techName = (tech?['name'] ?? 'Assigned Specialist').toString();
+    final techVehicle = (tech?['vehicle'] ?? 'QuickFix Express Unit').toString();
     final techRating = (tech?['rating'] as num?)?.toDouble() ?? 4.9;
-
     final activeStage = _defaultStages[(currentStageIndex - 1).clamp(0, _defaultStages.length - 1)];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F4),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: QFPressable(
-          onTap: () => context.go('/home'),
-          child: Container(
-            margin: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8ECEA),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Color(0xFF003A26)),
-          ),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Live Repair Tracker',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF003A26),
-              ),
-            ),
-            Text(
-              'Tracking #${widget.orderId}',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
-                color: Color(0xFF5F6F67),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: context.qfBg,
+      appBar: QFAppBar(
+        title: 'Live Repair Tracker',
+        subtitle: 'Tracking #${widget.orderId}',
+        onBack: () => context.canPop() ? context.pop() : context.go('/home'),
         actions: [
           IconButton(
+            tooltip: 'Refresh status telemetry',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () {
               ref.invalidate(orderTrackingProvider(widget.orderId));
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Status refreshed: Pulling latest lab telemetry...'),
-                  backgroundColor: Color(0xFF003A26),
+                  content: Text('Refreshing live lab telemetry...'),
+                  backgroundColor: AppColors.primary,
                   duration: Duration(seconds: 1),
                 ),
               );
             },
-            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF003A26)),
+            icon: Icon(Icons.refresh_rounded, color: context.qfTextPrimary),
           ),
         ],
       ),
       body: RefreshIndicator(
-        color: const Color(0xFF003A26),
-        onRefresh: () async {
-          ref.invalidate(orderTrackingProvider(widget.orderId));
-        },
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // 1. Live Hero Status Card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF003A26), Color(0xFF080C0A)],
-                ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF003A26).withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 8),
+        color: context.qfBrandHighlight,
+        onRefresh: () async => ref.invalidate(orderTrackingProvider(widget.orderId)),
+        child: QFResponsiveContainer(
+          maxWidth: 820,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // Hero Status Card
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.primary, Color(0xFF080C0A)],
+                    ),
+                    borderRadius: BorderRadius.circular(22),
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Live Radar Pulse Pill
-                      AnimatedBuilder(
-                        animation: _pulseCtrl,
-                        builder: (_, __) {
-                          return Container(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15 + (_pulseCtrl.value * 0.15)),
+                              color: AppColors.successTextDark.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFF10B981)),
+                              border: Border.all(color: AppColors.successTextDark),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF10B981).withValues(alpha: 0.8),
-                                        blurRadius: 6 * _pulseCtrl.value,
-                                      ),
-                                    ],
+                                ExcludeSemantics(
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.successTextDark,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -564,95 +470,84 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
                                     fontFamily: 'Inter',
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF10B981),
+                                    color: AppColors.successTextDark,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
                               ],
                             ),
-                          );
-                        },
-                      ),
-                      const Row(
-                        children: [
-                          Icon(Icons.shield_outlined, color: Color(0xFFEDB000), size: 16),
-                          SizedBox(width: 4),
-                          Text(
-                            '₹50K Insured',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFEDB000),
-                            ),
+                          ),
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ExcludeSemantics(child: Icon(Icons.shield_outlined, color: AppColors.accent, size: 16)),
+                              SizedBox(width: 4),
+                              Text(
+                                '₹50K Insured',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.accent,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  Text(
-                    activeStage['title'] as String,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Text(
-                    activeStage['sub'] as String,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12.5,
-                      color: Colors.white.withValues(alpha: 0.8),
-                      height: 1.4,
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Device & Total Estimate Strip
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
+                      const SizedBox(height: 16),
+                      Text(
+                        activeStage['title'] as String,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        activeStage['sub'] as String,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          color: Colors.white.withValues(alpha: 0.85),
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                        ),
+                        child: Row(
                           children: [
-                            const Icon(Icons.phone_iphone_rounded, color: Color(0xFFEDB000), size: 18),
+                            const ExcludeSemantics(
+                              child: Icon(Icons.phone_iphone_rounded, color: AppColors.accent, size: 18),
+                            ),
                             const SizedBox(width: 8),
-                            Text(
-                              device,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                            Expanded(
+                              child: Text(
+                                device,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                          ],
-                        ),
-                        Row(
-                          children: [
                             const Text(
                               'ZERO ADVANCE • ',
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 9.5,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFEDB000),
+                                color: AppColors.accent,
                               ),
                             ),
                             Text(
@@ -666,399 +561,375 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen> wit
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // 2. Doorstep Executive Card
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFD1D9D6)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF003A26),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Center(
-                      child: Icon(Icons.engineering_rounded, color: Color(0xFFEDB000), size: 24),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              techName,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF003A26),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text(
-                                '✓ CERTIFIED',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$techVehicle • $techRating ★',
-                          style: const TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Color(0xFF5F6F67)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  QFPressable(
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Calling $techName (+91 99887 76655)...'),
-                          backgroundColor: const Color(0xFF003A26),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF003A26),
-                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.phone_rounded, color: Colors.white, size: 18),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // Interactive Actions Bar (Advance Stage & View Warranty Certificate)
-            Row(
-              children: [
-                Expanded(
-                  child: QFPressable(
-                    onTap: _isAdvancing ? null : _handleAdvanceStage,
-                    child: Container(
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFF003A26)),
-                      ),
-                      child: Center(
-                        child: _isAdvancing
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF003A26)),
-                              )
-                            : const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.fast_forward_rounded, color: Color(0xFF003A26), size: 18),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Advance Milestone ⏩',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF003A26),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: QFPressable(
-                    onTap: () => _showDoorstepPaymentModal(context, order),
-                    child: Container(
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDB000),
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFEDB000).withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
+              ),
+
+              const SizedBox(height: 14),
+
+              // Technician Card
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: context.qfCard,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: context.qfBorder),
+                ),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.engineering_rounded, color: AppColors.accent, size: 24),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                techName,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: context.qfTextPrimary,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.success.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'CERTIFIED',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: context.qfSuccessText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$techVehicle • Rating $techRating / 5.0',
+                            style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: context.qfTextSecondary),
                           ),
                         ],
                       ),
-                      child: const Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.payments_rounded, color: Color(0xFF003A26), size: 18),
-                            SizedBox(width: 6),
-                            Text(
-                              'Pay & Warranty',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF003A26),
-                              ),
-                            ),
-                          ],
-                        ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Call technician $techName',
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Calling $techName...'),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.phone_rounded, size: 20),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
 
-            const SizedBox(height: 18),
+              const SizedBox(height: 14),
 
-            // 3. 12-Stage Visual Stepper Timeline
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // Action Bar
+              Row(
                 children: [
-                  Text(
-                    'Complete 12-Stage Lifecycle',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF003A26),
+                  Expanded(
+                    child: QFButton(
+                      label: 'Advance Stage',
+                      variant: QFButtonVariant.outlined,
+                      prefixIcon: Icons.fast_forward_rounded,
+                      height: 48,
+                      fontSize: 13,
+                      isLoading: _isAdvancing,
+                      onPressed: _isAdvancing ? null : _handleAdvanceStage,
                     ),
                   ),
-                  Text(
-                    'Live Updates',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF5F6F67),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: QFButton(
+                      label: 'Pay & Warranty',
+                      variant: QFButtonVariant.accent,
+                      prefixIcon: Icons.payments_rounded,
+                      height: 48,
+                      fontSize: 13,
+                      onPressed: () => _showDoorstepPaymentModal(context, order),
                     ),
                   ),
                 ],
               ),
-            ),
 
-            const SizedBox(height: 12),
+              const SizedBox(height: 18),
 
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFD1D9D6)),
-              ),
-              child: Column(
-                children: _defaultStages.asMap().entries.map((entry) {
-                  final i = entry.key;
-                  final stageIndex = i + 1;
-                  final stage = entry.value;
-                  final isLast = i == _defaultStages.length - 1;
-
-                  final isDone = stageIndex < currentStageIndex;
-                  final isActive = stageIndex == currentStageIndex;
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              Semantics(
+                header: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Node with line
-                      Column(
-                        children: [
-                          if (isActive)
-                            AnimatedBuilder(
-                              animation: _pulseCtrl,
-                              builder: (_, __) {
-                                return Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEDB000),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFFEDB000).withValues(alpha: 0.3 + (_pulseCtrl.value * 0.4)),
-                                        blurRadius: 10 + (4 * _pulseCtrl.value),
-                                        spreadRadius: 2 * _pulseCtrl.value,
+                      Expanded(
+                        child: Text(
+                          'Complete 12-Stage Lifecycle',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: context.qfTextPrimary,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Live Updates',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.qfTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Timeline Card with IntrinsicHeight connectors
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                decoration: BoxDecoration(
+                  color: context.qfCard,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: context.qfBorder),
+                ),
+                child: Column(
+                  children: _defaultStages.asMap().entries.map((entry) {
+                    final i = entry.key;
+                    final stageIndex = i + 1;
+                    final stage = entry.value;
+                    final isLast = i == _defaultStages.length - 1;
+                    final isDone = stageIndex < currentStageIndex;
+                    final isActive = stageIndex == currentStageIndex;
+                    final statusLabel = isDone ? 'Completed' : (isActive ? 'In progress' : 'Upcoming');
+
+                    return MergeSemantics(
+                      child: Semantics(
+                        label: 'Stage $stageIndex: ${stage['title']}, $statusLabel. ${stage['sub']}',
+                        excludeSemantics: true,
+                        child: IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Column(
+                                children: [
+                                  if (isActive && !_reduceMotion)
+                                    AnimatedBuilder(
+                                      animation: _pulseCtrl,
+                                      builder: (_, __) => Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.accent,
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppColors.accent.withValues(alpha: 0.3 + (_pulseCtrl.value * 0.35)),
+                                              blurRadius: 8 + (4 * _pulseCtrl.value),
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Icon(Icons.sync_rounded, color: AppColors.primary, size: 18),
                                       ),
-                                    ],
-                                  ),
-                                  child: const Center(
-                                    child: Icon(Icons.sync_rounded, color: Color(0xFF003A26), size: 18),
-                                  ),
-                                );
-                              },
-                            )
-                          else
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: isDone ? const Color(0xFF003A26) : const Color(0xFFF3F6F4),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isDone ? const Color(0xFF003A26) : const Color(0xFFD1D9D6),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Center(
-                                child: isDone
-                                    ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
-                                    : Text(
-                                        '$stageIndex',
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF5F6F67),
+                                    )
+                                  else
+                                    Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        color: isActive
+                                            ? AppColors.accent
+                                            : (isDone ? AppColors.primary : context.qfSubtle),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: isActive
+                                              ? AppColors.accent
+                                              : (isDone ? AppColors.primary : context.qfAccessibleBorder),
+                                          width: 1.5,
                                         ),
                                       ),
-                              ),
-                            ),
-                          if (!isLast)
-                            Container(
-                              width: 2,
-                              height: isActive ? 46 : 38,
-                              color: isDone ? const Color(0xFF003A26) : const Color(0xFFE8ECEA),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(width: 14),
-
-                      // Stage Text Content
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(bottom: isLast ? 0 : 16, top: 2),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '$stageIndex. ${stage['title']}',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 13.5,
-                                        fontWeight: (isDone || isActive) ? FontWeight.w800 : FontWeight.w600,
-                                        color: isActive
-                                            ? const Color(0xFF003A26)
-                                            : (isDone ? const Color(0xFF003A26) : const Color(0xFF5F6F67)),
+                                      child: Center(
+                                        child: isActive
+                                            ? const Icon(Icons.sync_rounded, color: AppColors.primary, size: 17)
+                                            : (isDone
+                                                ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
+                                                : Text(
+                                                    '$stageIndex',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: context.qfTextSecondary,
+                                                    ),
+                                                  )),
                                       ),
                                     ),
-                                  ),
-                                  if (stage['time'] != null)
-                                    Text(
-                                      stage['time'] as String,
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 11,
-                                        fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-                                        color: isActive ? const Color(0xFF10B981) : const Color(0xFF5F6F67),
+                                  if (!isLast)
+                                    Expanded(
+                                      child: Container(
+                                        width: 2,
+                                        margin: const EdgeInsets.symmetric(vertical: 2),
+                                        color: isDone ? AppColors.primary : context.qfBorder,
                                       ),
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                stage['sub'] as String,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11.5,
-                                  color: isActive ? const Color(0xFF003A26) : const Color(0xFF5F6F67),
-                                  fontWeight: isActive ? FontWeight.w500 : FontWeight.w400,
-                                  height: 1.3,
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(bottom: isLast ? 0 : 18, top: 4),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '$stageIndex. ${stage['title']}',
+                                              style: TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 13.5,
+                                                fontWeight: (isDone || isActive) ? FontWeight.w800 : FontWeight.w600,
+                                                color: (isDone || isActive)
+                                                    ? context.qfTextPrimary
+                                                    : context.qfTextSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isActive)
+                                            Text(
+                                              'Live Now',
+                                              style: TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: context.qfSuccessText,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        stage['sub'] as String,
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 12,
+                                          color: isActive ? context.qfTextPrimary : context.qfTextSecondary,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 4. Support & Warranty Guarantee Strip
-            QFPressable(
-              onTap: () => context.push('/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=${totalAmount.replaceAll("₹", "")}'),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFEDB000), width: 1.2),
+                    );
+                  }).toList(),
                 ),
-                child: const Row(
-                  children: [
-                    Text('🛡️', style: TextStyle(fontSize: 24)),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '180-Day QuickFix Diamond Warranty',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF003A26),
-                            ),
-                          ),
-                          Text(
-                            'Tap to view your active warranty certificate & cleanroom seal',
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF5F6F67)),
-                          ),
-                        ],
+              ),
+
+              const SizedBox(height: 16),
+
+              QFPressable(
+                onTap: () => context.push(
+                  '/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=${totalAmount.replaceAll("₹", "")}',
+                ),
+                semanticLabel: '180-Day QuickFix Diamond Warranty, view certificate and seal',
+                excludeChildSemantics: true,
+                focusBorderRadius: 16,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: context.qfCard,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.accent, width: 1.4),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(Icons.verified_user_rounded, color: context.qfAccentText, size: 22),
                       ),
-                    ),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF003A26)),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '180-Day QuickFix Diamond Warranty',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: context.qfTextPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Tap to view your active warranty certificate & seal',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                color: context.qfTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.arrow_forward_ios_rounded, size: 14, color: context.qfTextPrimary),
+                    ],
+                  ),
                 ),
               ),
-            ),
-
-            const SizedBox(height: 24),
-          ],
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import '../constants/app_colors.dart';
 
 class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
+  final String? subtitle;
   final Widget? titleWidget;
   final List<Widget>? actions;
   final bool showBack;
@@ -13,6 +16,7 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
   const QFAppBar({
     super.key,
     this.title,
+    this.subtitle,
     this.titleWidget,
     this.actions,
     this.showBack = true,
@@ -23,44 +27,83 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = context.qfIsDark;
     final bg = transparent
         ? Colors.transparent
-        : backgroundColor ?? (isDark ? const Color(0xFF0A0F0D) : Colors.white);
+        : backgroundColor ?? context.qfSurface;
+    final backTooltip = MaterialLocalizations.of(context).backButtonTooltip;
 
     return AppBar(
       backgroundColor: bg,
       elevation: 0,
       scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       systemOverlayStyle: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      leadingWidth: showBack ? 64 : null,
       leading: showBack
-          ? IconButton(
-              icon: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1F2D27) : const Color(0xFFE8ECEA),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 16,
-                  color: isDark ? Colors.white : const Color(0xFF003A26),
+          ? Center(
+              child: IconButton(
+                tooltip: backTooltip,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: onBack ??
+                    () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/home');
+                      }
+                    },
+                icon: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: context.qfSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: context.qfBorder),
+                  ),
+                  child: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: 16,
+                    color: context.qfTextPrimary,
+                  ),
                 ),
               ),
-              onPressed: onBack ?? () => Navigator.of(context).pop(),
             )
           : null,
       automaticallyImplyLeading: false,
       title: titleWidget ??
           (title != null
-              ? Text(
-                  title!,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF003A26),
+              ? Semantics(
+                  header: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: context.qfTextPrimary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: context.qfTextSecondary,
+                          ),
+                        ),
+                    ],
                   ),
                 )
               : null),
@@ -69,5 +112,5 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 4);
 }

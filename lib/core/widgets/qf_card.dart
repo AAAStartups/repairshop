@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../constants/app_colors.dart';
 
-/// A modern interactive card component featuring subtle spring press feedback,
-/// soft elevation glow shadows, and dark/light adaptive styling.
 class QFCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -13,6 +12,7 @@ class QFCard extends StatefulWidget {
   final double elevation;
   final Gradient? gradient;
   final bool enableSpring;
+  final String? semanticLabel;
 
   const QFCard({
     super.key,
@@ -25,6 +25,7 @@ class QFCard extends StatefulWidget {
     this.elevation = 0,
     this.gradient,
     this.enableSpring = true,
+    this.semanticLabel,
   });
 
   @override
@@ -54,29 +55,29 @@ class _QFCardState extends State<QFCard> with SingleTickerProviderStateMixin {
   }
 
   void _onTapDown(TapDownDetails details) {
-    if (widget.onTap != null && widget.enableSpring) {
+    if (widget.onTap != null && widget.enableSpring && !MediaQuery.disableAnimationsOf(context)) {
       HapticFeedback.selectionClick();
       _pressController.forward();
     }
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (widget.onTap != null && widget.enableSpring) {
+    if (widget.onTap != null && widget.enableSpring && !MediaQuery.disableAnimationsOf(context)) {
       _pressController.reverse();
     }
   }
 
   void _onTapCancel() {
-    if (widget.onTap != null && widget.enableSpring) {
+    if (widget.onTap != null && widget.enableSpring && !MediaQuery.disableAnimationsOf(context)) {
       _pressController.reverse();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = widget.backgroundColor ?? (isDark ? const Color(0xFF1F2D27) : Colors.white);
-    final border = widget.borderColor ?? (isDark ? const Color(0xFF2E3D37) : const Color(0xFFD1D9D6).withValues(alpha: 0.8));
+    final bg = widget.backgroundColor ?? context.qfCard;
+    final border = widget.borderColor ?? context.qfBorder;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final cardContent = Container(
       padding: widget.padding ?? const EdgeInsets.all(16),
@@ -89,27 +90,41 @@ class _QFCardState extends State<QFCard> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
 
-    return AnimatedBuilder(
-      animation: _pressController,
-      builder: (context, child) => Transform.scale(
-        scale: widget.onTap != null && widget.enableSpring ? _scaleAnimation.value : 1.0,
-        child: child,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(widget.borderRadius),
-        elevation: widget.elevation,
-        child: InkWell(
-          onTap: widget.onTap,
-          onTapDown: _onTapDown,
-          onTapUp: _onTapUp,
-          onTapCancel: _onTapCancel,
-          borderRadius: BorderRadius.circular(widget.borderRadius),
-          splashColor: const Color(0xFF003A26).withValues(alpha: 0.05),
-          highlightColor: Colors.transparent,
-          child: cardContent,
-        ),
-      ),
+    final interactive = Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(widget.borderRadius),
+      elevation: widget.elevation,
+      child: widget.onTap != null
+          ? InkWell(
+              onTap: widget.onTap,
+              onTapDown: _onTapDown,
+              onTapUp: _onTapUp,
+              onTapCancel: _onTapCancel,
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              splashColor: context.qfBrandHighlight.withValues(alpha: 0.08),
+              highlightColor: Colors.transparent,
+              child: cardContent,
+            )
+          : cardContent,
+    );
+
+    final animated = reduceMotion
+        ? interactive
+        : AnimatedBuilder(
+            animation: _pressController,
+            builder: (context, child) => Transform.scale(
+              scale: widget.onTap != null && widget.enableSpring ? _scaleAnimation.value : 1.0,
+              child: child,
+            ),
+            child: interactive,
+          );
+
+    if (widget.onTap == null) return animated;
+
+    return Semantics(
+      button: true,
+      label: widget.semanticLabel,
+      child: MergeSemantics(child: animated),
     );
   }
 }

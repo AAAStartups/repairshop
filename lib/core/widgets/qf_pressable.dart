@@ -6,6 +6,12 @@ class QFPressable extends StatefulWidget {
   final VoidCallback? onTap;
   final double pressedScale;
   final Duration duration;
+  final String? semanticLabel;
+  final bool? selected;
+  final bool? checked;
+  final bool excludeChildSemantics;
+  final bool enforceMinTapTarget;
+  final double focusBorderRadius;
 
   const QFPressable({
     super.key,
@@ -13,6 +19,12 @@ class QFPressable extends StatefulWidget {
     this.onTap,
     this.pressedScale = 0.96,
     this.duration = const Duration(milliseconds: 90),
+    this.semanticLabel,
+    this.selected,
+    this.checked,
+    this.excludeChildSemantics = false,
+    this.enforceMinTapTarget = true,
+    this.focusBorderRadius = 16,
   });
 
   @override
@@ -22,6 +34,7 @@ class QFPressable extends StatefulWidget {
 class _QFPressableState extends State<QFPressable> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
+  bool _isFocused = false;
 
   @override
   void initState() {
@@ -45,41 +58,97 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
   }
 
   void _onTapDown(TapDownDetails details) {
-    if (widget.onTap != null) {
+    if (widget.onTap != null && !MediaQuery.disableAnimationsOf(context)) {
       HapticFeedback.lightImpact();
       _controller.forward();
+    } else if (widget.onTap != null) {
+      HapticFeedback.lightImpact();
     }
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (widget.onTap != null) {
+    if (widget.onTap != null && !MediaQuery.disableAnimationsOf(context)) {
       _controller.reverse();
     }
   }
 
   void _onTapCancel() {
-    if (widget.onTap != null) {
+    if (widget.onTap != null && !MediaQuery.disableAnimationsOf(context)) {
       _controller.reverse();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      onTap: widget.onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) => Transform.scale(
-          scale: _scaleAnimation.value,
-          child: child,
+    final bool isEnabled = widget.onTap != null;
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final focusColor = isDark ? const Color(0xFFEDB000) : const Color(0xFF003A26);
+
+    Widget interactive = ConstrainedBox(
+      constraints: widget.enforceMinTapTarget
+          ? const BoxConstraints(minWidth: 48, minHeight: 48)
+          : const BoxConstraints(),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.focusBorderRadius),
+          border: _isFocused
+              ? Border.all(color: focusColor, width: 2)
+              : null,
         ),
-        child: widget.child,
+        child: GestureDetector(
+          onTapDown: _onTapDown,
+          onTapUp: _onTapUp,
+          onTapCancel: _onTapCancel,
+          onTap: widget.onTap,
+          behavior: HitTestBehavior.opaque,
+          child: reduceMotion
+              ? widget.child
+              : AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) => Transform.scale(
+                    scale: _scaleAnimation.value,
+                    child: child,
+                  ),
+                  child: widget.child,
+                ),
+        ),
+      ),
+    );
+
+    if (widget.excludeChildSemantics) {
+      interactive = ExcludeSemantics(child: interactive);
+    }
+
+    return Semantics(
+      button: isEnabled,
+      enabled: isEnabled,
+      selected: widget.selected,
+      checked: widget.checked,
+      label: widget.semanticLabel,
+      child: FocusableActionDetector(
+        enabled: isEnabled,
+        mouseCursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        shortcuts: const <ShortcutActivator, Intent>{
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        },
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap?.call();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: (focused) {
+          if (mounted && _isFocused != focused) {
+            setState(() => _isFocused = focused);
+          }
+        },
+        child: interactive,
       ),
     );
   }
 }
-

@@ -1,41 +1,22 @@
 import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
 
-/// A reusable looping pulse and glow ring widget designed for live status
-/// indicators, radar dots, and active real-time badges (e.g. live tracking,
-/// active technician status, and diagnostics).
 class QFAnimatedPulse extends StatefulWidget {
-  /// The base diameter of the central core dot or content.
   final double size;
-
-  /// The maximum outer radius the glowing rings expand to.
   final double glowRadius;
-
-  /// The primary color of the pulse rings and core dot.
   final Color color;
-
-  /// Number of concentric expanding rings.
   final int ringCount;
-
-  /// Animation cycle duration.
   final Duration duration;
-
-  /// Easing curve for ring expansion and fade-out.
   final Curve curve;
-
-  /// Whether the pulse animation is actively running.
   final bool isActive;
-
-  /// Whether to render an ambient soft glow behind the central core.
   final bool showCoreGlow;
-
-  /// Optional widget to display at the center instead of a solid dot.
   final Widget? child;
 
   const QFAnimatedPulse({
     super.key,
     this.size = 10.0,
     this.glowRadius = 24.0,
-    this.color = const Color(0xFF00C853),
+    this.color = AppColors.successTextLight,
     this.ringCount = 2,
     this.duration = const Duration(milliseconds: 1800),
     this.curve = Curves.easeOutCubic,
@@ -44,7 +25,6 @@ class QFAnimatedPulse extends StatefulWidget {
     this.child,
   });
 
-  /// Factory preset for an active online / live status dot (green).
   factory QFAnimatedPulse.live({
     Key? key,
     double size = 10.0,
@@ -55,12 +35,11 @@ class QFAnimatedPulse extends StatefulWidget {
       key: key,
       size: size,
       glowRadius: glowRadius,
-      color: const Color(0xFF00C853),
+      color: AppColors.success,
       isActive: isActive,
     );
   }
 
-  /// Factory preset for in-progress / warning / technician working dot (amber).
   factory QFAnimatedPulse.warning({
     Key? key,
     double size = 10.0,
@@ -71,12 +50,11 @@ class QFAnimatedPulse extends StatefulWidget {
       key: key,
       size: size,
       glowRadius: glowRadius,
-      color: const Color(0xFFEDB000),
+      color: AppColors.accent,
       isActive: isActive,
     );
   }
 
-  /// Factory preset for brand deep forest green pulse.
   factory QFAnimatedPulse.primary({
     Key? key,
     double size = 10.0,
@@ -87,7 +65,7 @@ class QFAnimatedPulse extends StatefulWidget {
       key: key,
       size: size,
       glowRadius: glowRadius,
-      color: const Color(0xFF005A3C),
+      color: AppColors.primaryLight,
       isActive: isActive,
     );
   }
@@ -99,6 +77,7 @@ class QFAnimatedPulse extends StatefulWidget {
 class _QFAnimatedPulseState extends State<QFAnimatedPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -107,9 +86,21 @@ class _QFAnimatedPulseState extends State<QFAnimatedPulse>
       vsync: this,
       duration: widget.duration,
     );
+  }
 
-    if (widget.isActive) {
-      _controller.repeat();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    if (widget.isActive && !_reduceMotion) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+      _controller.reset();
     }
   }
 
@@ -120,12 +111,7 @@ class _QFAnimatedPulseState extends State<QFAnimatedPulse>
       _controller.duration = widget.duration;
     }
     if (widget.isActive != oldWidget.isActive) {
-      if (widget.isActive) {
-        if (!_controller.isAnimating) _controller.repeat();
-      } else {
-        _controller.stop();
-        _controller.reset();
-      }
+      _syncAnimation();
     }
   }
 
@@ -139,59 +125,57 @@ class _QFAnimatedPulseState extends State<QFAnimatedPulse>
   Widget build(BuildContext context) {
     final double boxSize = (widget.glowRadius * 2).clamp(widget.size, 200.0);
 
-    return SizedBox(
-      width: boxSize,
-      height: boxSize,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Concentric animated pulse rings
-          if (widget.isActive)
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                return CustomPaint(
-                  size: Size(boxSize, boxSize),
-                  painter: _PulseRingsPainter(
-                    progress: _controller.value,
-                    color: widget.color,
-                    ringCount: widget.ringCount,
-                    coreRadius: widget.size / 2,
-                    maxRadius: widget.glowRadius,
-                    curve: widget.curve,
-                  ),
-                );
-              },
-            ),
-
-          // Central core dot or custom child
-          if (widget.child != null)
-            widget.child!
-          else
-            Container(
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.color,
-                boxShadow: widget.showCoreGlow
-                    ? [
-                        BoxShadow(
-                          color: widget.color.withValues(alpha: 0.6),
-                          blurRadius: widget.size * 0.8,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: boxSize,
+        height: boxSize,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (widget.isActive && !_reduceMotion)
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  return CustomPaint(
+                    size: Size(boxSize, boxSize),
+                    painter: _PulseRingsPainter(
+                      progress: _controller.value,
+                      color: widget.color,
+                      ringCount: widget.ringCount,
+                      coreRadius: widget.size / 2,
+                      maxRadius: widget.glowRadius,
+                      curve: widget.curve,
+                    ),
+                  );
+                },
               ),
-            ),
-        ],
+            if (widget.child != null)
+              widget.child!
+            else
+              Container(
+                width: widget.size,
+                height: widget.size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color,
+                  boxShadow: widget.showCoreGlow
+                      ? [
+                          BoxShadow(
+                            color: widget.color.withValues(alpha: 0.45),
+                            blurRadius: widget.size * 0.8,
+                            spreadRadius: 1,
+                          ),
+                        ]
+                      : null,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Custom painter for phased expanding ripple rings.
 class _PulseRingsPainter extends CustomPainter {
   final double progress;
   final Color color;
@@ -217,23 +201,24 @@ class _PulseRingsPainter extends CustomPainter {
     for (int i = 0; i < ringCount; i++) {
       final ringOffset = (progress + (i / ringCount)) % 1.0;
       final curvedProgress = curve.transform(ringOffset);
-
       final currentRadius = coreRadius + (totalDistance * curvedProgress);
-      // Smooth fade-out towards outer edge
       final alpha = (1.0 - curvedProgress).clamp(0.0, 1.0) * 0.45;
 
-      // Soft filled disc
-      final fillPaint = Paint()
-        ..color = color.withValues(alpha: alpha * 0.4)
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(center, currentRadius, fillPaint);
-
-      // Fine outer glow stroke
-      final strokePaint = Paint()
-        ..color = color.withValues(alpha: alpha)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2;
-      canvas.drawCircle(center, currentRadius, strokePaint);
+      canvas.drawCircle(
+        center,
+        currentRadius,
+        Paint()
+          ..color = color.withValues(alpha: alpha * 0.4)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawCircle(
+        center,
+        currentRadius,
+        Paint()
+          ..color = color.withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
     }
   }
 
@@ -247,8 +232,6 @@ class _PulseRingsPainter extends CustomPainter {
   }
 }
 
-/// A ready-to-use badge that pairs [QFAnimatedPulse] with an active status label
-/// (e.g. "LIVE TRACKING", "TECHNICIAN ASSIGNED", "IN DIAGNOSTICS").
 class QFAnimatedPulseBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -264,61 +247,82 @@ class QFAnimatedPulseBadge extends StatelessWidget {
   const QFAnimatedPulseBadge({
     super.key,
     required this.label,
-    this.color = const Color(0xFF00C853),
+    this.color = AppColors.successTextLight,
     this.backgroundColor,
     this.textColor,
     this.dotSize = 8.0,
     this.glowRadius = 14.0,
     this.textStyle,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     this.borderRadius,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBg = backgroundColor ?? color.withValues(alpha: 0.12);
-    final effectiveText = textColor ?? color;
+    final isDark = context.qfIsDark;
+    final effectiveColor = color;
+    final effectiveBg = backgroundColor ?? effectiveColor.withValues(alpha: 0.12);
+    final effectiveText = textColor ?? (isDark ? AppColors.successTextDark : effectiveColor);
     final radius = borderRadius ?? BorderRadius.circular(999);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    final badgeChild = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: effectiveBg,
         borderRadius: radius,
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: effectiveBg,
-            borderRadius: radius,
-            border: Border.all(
-              color: color.withValues(alpha: 0.25),
-              width: 1,
+        border: Border.all(
+          color: effectiveColor.withValues(alpha: 0.3),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          QFAnimatedPulse(
+            size: dotSize,
+            glowRadius: glowRadius,
+            color: effectiveText,
+            showCoreGlow: true,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textStyle ??
+                  TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: effectiveText,
+                    letterSpacing: 0.4,
+                  ),
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              QFAnimatedPulse(
-                size: dotSize,
-                glowRadius: glowRadius,
-                color: color,
-                showCoreGlow: true,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: textStyle ??
-                    TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: effectiveText,
-                      letterSpacing: 0.4,
-                    ),
-              ),
-            ],
+        ],
+      ),
+    );
+
+    if (onTap == null) {
+      return Semantics(label: label, child: badgeChild);
+    }
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Center(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: badgeChild,
+            ),
           ),
         ),
       ),

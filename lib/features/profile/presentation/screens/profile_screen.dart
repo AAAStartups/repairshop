@@ -1,300 +1,599 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/widgets/qf_responsive.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../auth/presentation/widgets/qf_phone_auth_card.dart';
+import '../../../booking/data/booking_repository.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authProvider);
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'QF';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
 
-    if (!auth.isAuthenticated) {
-      return _GuestProfileView(ref: ref);
-    }
-
-    final menuItems = [
-      {'icon': Icons.person_outline_rounded, 'title': 'Personal Information', 'badge': null},
-      {'icon': Icons.location_on_outlined, 'title': 'Saved Addresses', 'badge': '2 Saved'},
-      {'icon': Icons.smartphone_rounded, 'title': 'My Registered Devices', 'badge': 'iPhone 16 Pro'},
-      {'icon': Icons.receipt_long_rounded, 'title': 'Invoices & Warranty Cards', 'badge': 'Available'},
-      {'icon': Icons.headset_mic_rounded, 'title': 'Dedicated Concierge Support', 'badge': '24/7 Priority'},
-      {'icon': Icons.security_rounded, 'title': 'Data Privacy & Device Security', 'badge': null},
-      {'icon': Icons.description_outlined, 'title': 'Terms of Service', 'badge': null},
-    ];
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F4),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          // Header Profile Hero Card
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 52, 20, 24),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF003A26), Color(0xFF1F2D27)],
-              ),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-            ),
+  void _showInfoSheet(BuildContext context, {required String title, required String body}) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+        decoration: BoxDecoration(
+          color: ctx.qfSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: QFResponsiveContainer(
+            maxWidth: 540,
             child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDB000),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFEDB000).withValues(alpha: 0.3),
-                            blurRadius: 12,
-                          ),
-                        ],
-                      ),
-                      child: const Center(
+                    Expanded(
+                      child: Semantics(
+                        header: true,
                         child: Text(
-                          'JD',
+                          title,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF003A26),
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: ctx.qfTextPrimary,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                auth.user?.name ?? 'John Doe',
+                    IconButton(
+                      tooltip: 'Close',
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: Icon(Icons.close_rounded, color: ctx.qfTextSecondary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    color: ctx.qfTextSecondary,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                QFButton(
+                  label: 'Got It',
+                  height: 48,
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final themeMode = ref.watch(themeProvider);
+
+    if (!auth.isAuthenticated) {
+      return Scaffold(
+        backgroundColor: context.qfBg,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: QFResponsiveContainer(
+                maxWidth: 480,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          color: context.qfBrandHighlight.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.person_rounded, size: 40, color: context.qfBrandHighlight),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Guest Mode Active',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: context.qfTextPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Sign in with your mobile number to view orders, warranty cards, and doorstep technician tracking.',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        color: context.qfTextSecondary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: context.qfCard,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: context.qfBorder),
+                      ),
+                      child: const QFPhoneAuthCard(
+                        title: 'Sign in with Mobile',
+                        subtitle: 'Quick verification with one-time SMS passcode',
+                        verifyButtonLabel: 'Verify & Sign In',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _AppearanceCard(themeMode: themeMode, ref: ref),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final bookings = ref.watch(userBookingsProvider).valueOrNull ?? [];
+    final activeCount = bookings.where((b) {
+      final st = (b['status'] ?? '').toString().toUpperCase();
+      return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
+    }).length;
+    final completedCount = bookings.where((b) {
+      final st = (b['status'] ?? '').toString().toUpperCase();
+      return st == 'DELIVERED' || st == 'COMPLETED';
+    }).length;
+
+    final userName = auth.user?.name ?? 'QuickFix Member';
+    final userPhone = auth.user?.phone ?? '';
+
+    final menuItems = [
+      {'id': 'personal', 'icon': Icons.person_outline_rounded, 'title': 'Account Information', 'badge': null},
+      {'id': 'orders', 'icon': Icons.receipt_long_rounded, 'title': 'Invoices & Repair History', 'badge': '${bookings.length}'},
+      {'id': 'warranty', 'icon': Icons.verified_user_outlined, 'title': '180-Day Warranty Policy', 'badge': 'Active'},
+      {'id': 'support', 'icon': Icons.headset_mic_rounded, 'title': 'Dedicated Concierge Support', 'badge': '24/7 Priority'},
+      {'id': 'security', 'icon': Icons.security_rounded, 'title': 'Data Privacy & Zero-Wipe Security', 'badge': null},
+      {'id': 'terms', 'icon': Icons.description_outlined, 'title': 'Terms of Service', 'badge': null},
+    ];
+
+    return Scaffold(
+      backgroundColor: context.qfBg,
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // Header Hero Banner
+            Container(
+              padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 20, 20, 24),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.primary, AppColors.darkSurface],
+                ),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+              ),
+              child: QFResponsiveContainer(
+                maxWidth: 760,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: const BoxDecoration(
+                              color: AppColors.accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(
+                                _initials(userName),
                                 style: const TextStyle(
                                   fontFamily: 'Inter',
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.primary,
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEDB000),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Text(
-                                  'GOLD',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      userName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.accent,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Text(
+                                      'MEMBER',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (userPhone.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  userPhone,
                                   style: TextStyle(
                                     fontFamily: 'Inter',
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF003A26),
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.84),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        _MetricPill(label: 'Total Repairs', value: '${bookings.length}'),
+                        const SizedBox(width: 8),
+                        _MetricPill(label: 'Active Orders', value: '$activeCount Live', highlight: true),
+                        const SizedBox(width: 8),
+                        _MetricPill(label: 'Completed', value: '$completedCount'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            QFResponsiveContainer(
+              maxWidth: 760,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              child: Column(
+                children: [
+                  _AppearanceCard(themeMode: themeMode, ref: ref),
+                  const SizedBox(height: 14),
+
+                  // Menu List
+                  Container(
+                    decoration: BoxDecoration(
+                      color: context.qfCard,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: context.qfBorder),
+                    ),
+                    child: Column(
+                      children: menuItems.asMap().entries.map((entry) {
+                        final item = entry.value;
+                        final isLast = entry.key == menuItems.length - 1;
+                        final badge = item['badge'] as String?;
+
+                        return Column(
+                          children: [
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                              leading: ExcludeSemantics(
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: context.qfBrandHighlight.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    item['icon'] as IconData,
+                                    size: 20,
+                                    color: context.qfBrandHighlight,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            auth.user?.phone ?? '+91 98765 43210',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 13,
-                              color: Colors.white.withValues(alpha: 0.75),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // Metrics Strip
-                Row(
-                  children: [
-                    _MetricPill(label: 'Total Repairs', value: '3'),
-                    const SizedBox(width: 8),
-                    _MetricPill(label: 'Active Order', value: '1 Live', highlight: true),
-                    const SizedBox(width: 8),
-                    _MetricPill(label: 'Saved Value', value: '₹2,400'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Menu items container
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE8ECEA)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              children: menuItems.asMap().entries.map((entry) {
-                final item = entry.value;
-                final isLast = entry.key == menuItems.length - 1;
-                final badge = item['badge'] as String?;
-
-                return Column(
-                  children: [
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      leading: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF003A26).withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(item['icon'] as IconData, size: 20, color: const Color(0xFF003A26)),
-                      ),
-                      title: Text(
-                        item['title'] as String,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF003A26),
-                        ),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (badge != null) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE8ECEA),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                badge,
-                                style: const TextStyle(
+                              title: Text(
+                                item['title'] as String,
+                                style: TextStyle(
                                   fontFamily: 'Inter',
-                                  fontSize: 11,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF5F6F67),
+                                  color: context.qfTextPrimary,
                                 ),
                               ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (badge != null) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: context.qfSubtle,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        badge,
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.qfTextSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      color: context.qfTextSecondary,
+                                      size: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              onTap: () {
+                                switch (item['id']) {
+                                  case 'orders':
+                                    context.go('/orders');
+                                    break;
+                                  case 'support':
+                                    context.go('/support');
+                                    break;
+                                  case 'personal':
+                                    _showInfoSheet(
+                                      context,
+                                      title: 'Account Information',
+                                      body: 'Signed in as $userName\nRegistered Mobile: ${userPhone.isEmpty ? 'Verified via OTP' : userPhone}',
+                                    );
+                                    break;
+                                  case 'warranty':
+                                    _showInfoSheet(
+                                      context,
+                                      title: '180-Day QuickFix Warranty',
+                                      body: 'Every replacement component is protected for up to 180 days against manufacturing defects and touch calibration failures with free doorstep pickup.',
+                                    );
+                                    break;
+                                  case 'security':
+                                    _showInfoSheet(
+                                      context,
+                                      title: 'Data Privacy & Zero-Wipe Security',
+                                      body: 'QuickFix technicians do not request personal passwords when Maintenance/Repair Mode is enabled, and every device is sealed in a barcoded ESD pouch.',
+                                    );
+                                    break;
+                                  case 'terms':
+                                    _showInfoSheet(
+                                      context,
+                                      title: 'Terms of Service',
+                                      body: 'Zero advance payment applies to all bookings. Final billing is processed only after post-repair quality verification at your doorstep.',
+                                    );
+                                    break;
+                                }
+                              },
                             ),
-                            const SizedBox(width: 6),
+                            if (!isLast) Divider(indent: 68, height: 1, color: context.qfDivider),
                           ],
-                          const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF5F6F67), size: 14),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  QFPressable(
+                    onTap: () => context.push('/technician'),
+                    semanticLabel: 'Switch to Technician Field Portal',
+                    excludeChildSemantics: true,
+                    focusBorderRadius: 16,
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primary, Color(0xFF080C0A)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.engineering_rounded, color: AppColors.accent, size: 20),
+                          SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'Switch to Technician Field Portal',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
-                      onTap: () {
-                        if (item['title'] == 'Dedicated Concierge Support') {
-                          context.push('/support');
-                        }
-                      },
                     ),
-                    if (!isLast) const Divider(indent: 64, height: 1, color: Color(0xFFE8ECEA)),
-                  ],
-                );
-              }).toList(),
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Technician Operations Mode Toggle
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: QFPressable(
-              onTap: () => context.push('/technician'),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF003A26), Color(0xFF080C0A)],
                   ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF003A26).withValues(alpha: 0.2),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.engineering_rounded, color: Color(0xFFEDB000), size: 20),
-                    SizedBox(width: 10),
-                    Text(
-                      'Switch to Technician Field Portal',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+
+                  const SizedBox(height: 14),
+
+                  QFPressable(
+                    onTap: () => ref.read(authProvider.notifier).logout(),
+                    semanticLabel: 'Sign Out',
+                    excludeChildSemantics: true,
+                    focusBorderRadius: 16,
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: context.qfCard,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: context.qfErrorText.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.logout_rounded, color: context.qfErrorText, size: 18),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Sign Out',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: context.qfErrorText,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AppearanceCard extends StatelessWidget {
+  final ThemeMode themeMode;
+  final WidgetRef ref;
+
+  const _AppearanceCard({required this.themeMode, required this.ref});
+
+  @override
+  Widget build(BuildContext context) {
+    const options = [
+      {'mode': ThemeMode.system, 'label': 'System', 'icon': Icons.brightness_auto_rounded},
+      {'mode': ThemeMode.light, 'label': 'Light', 'icon': Icons.light_mode_rounded},
+      {'mode': ThemeMode.dark, 'label': 'Dark', 'icon': Icons.dark_mode_rounded},
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.qfCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: context.qfBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'App Appearance',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: context.qfTextPrimary,
               ),
             ),
           ),
-
-          const SizedBox(height: 14),
-
-          // Sign out button
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: QFPressable(
-              onTap: () => ref.read(authProvider.notifier).logout(),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.logout_rounded, color: Color(0xFFEF4444), size: 18),
-                    SizedBox(width: 8),
-                    Text(
-                      'Sign Out',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFEF4444),
+          const SizedBox(height: 10),
+          Row(
+            children: options.map((opt) {
+              final mode = opt['mode'] as ThemeMode;
+              final isSelected = themeMode == mode;
+              final label = opt['label'] as String;
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: QFPressable(
+                    onTap: () => ref.read(themeProvider.notifier).setTheme(mode),
+                    selected: isSelected,
+                    semanticLabel: '$label appearance theme',
+                    excludeChildSemantics: true,
+                    focusBorderRadius: 12,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.primary : context.qfSubtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected ? AppColors.accent : context.qfBorder,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            opt['icon'] as IconData,
+                            size: 16,
+                            color: isSelected ? AppColors.accent : context.qfTextPrimary,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected ? Colors.white : context.qfTextPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            }).toList(),
           ),
-
-          const SizedBox(height: 40),
         ],
       ),
     );
@@ -315,238 +614,38 @@ class _MetricPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: highlight ? 0.16 : 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: highlight ? const Color(0xFFEDB000) : Colors.white.withValues(alpha: 0.15),
+      child: MergeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: highlight ? const Color(0xFF0A2A1E) : Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: highlight ? AppColors.accent : Colors.white.withValues(alpha: 0.2),
+            ),
           ),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: highlight ? const Color(0xFFEDB000) : Colors.white,
+          child: Column(
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: highlight ? AppColors.accent : Colors.white,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 10.5,
-                color: Colors.white.withValues(alpha: 0.7),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  color: Colors.white.withValues(alpha: 0.84),
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GuestProfileView extends StatefulWidget {
-  final WidgetRef ref;
-  const _GuestProfileView({required this.ref});
-
-  @override
-  State<_GuestProfileView> createState() => _GuestProfileViewState();
-}
-
-class _GuestProfileViewState extends State<_GuestProfileView> {
-  final _phoneCtrl = TextEditingController();
-  final _otpCtrl = TextEditingController();
-  bool _showOtp = false;
-
-  @override
-  void dispose() {
-    _phoneCtrl.dispose();
-    _otpCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = widget.ref.watch(authProvider);
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F4),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF003A26).withValues(alpha: 0.08),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.person_rounded, size: 40, color: Color(0xFF003A26)),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Guest Mode Active',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF003A26),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'You can explore all repair pricing, diagnostics & models without logging in.\nSign in anytime with OTP to view past invoices and active trackers.',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: Color(0xFF5F6F67),
-                    height: 1.4,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 28),
-
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFD1D9D6)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!_showOtp) ...[
-                        const Text(
-                          'Mobile Number',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF003A26),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _phoneCtrl,
-                          keyboardType: TextInputType.phone,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF003A26),
-                          ),
-                          decoration: InputDecoration(
-                            hintText: '98765 43210',
-                            prefixIcon: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                              child: const Text('🇮🇳 +91', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700, color: Color(0xFF003A26))),
-                            ),
-                            filled: true,
-                            fillColor: const Color(0xFFF3F6F4),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: Color(0xFFD1D9D6)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        QFPressable(
-                          onTap: auth.isLoading
-                              ? null
-                              : () async {
-                                  if (_phoneCtrl.text.trim().length >= 10) {
-                                    await widget.ref.read(authProvider.notifier).sendOtp(_phoneCtrl.text);
-                                    setState(() => _showOtp = true);
-                                  }
-                                },
-                          child: Container(
-                            width: double.infinity,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF003A26),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Center(
-                              child: auth.isLoading
-                                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                  : const Text(
-                                      'Send Verification OTP',
-                                      style: TextStyle(fontFamily: 'Inter', fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white),
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Code sent to +91 ${_phoneCtrl.text}',
-                              style: const TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: Color(0xFF5F6F67)),
-                            ),
-                            GestureDetector(
-                              onTap: () => setState(() => _showOtp = false),
-                              child: const Text('Edit', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700, color: Color(0xFF003A26))),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _otpCtrl,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 12, color: Color(0xFF003A26)),
-                          decoration: InputDecoration(
-                            hintText: '••••••',
-                            counterText: '',
-                            filled: true,
-                            fillColor: const Color(0xFFF3F6F4),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFD1D9D6))),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        QFPressable(
-                          onTap: auth.isLoading
-                              ? null
-                              : () async {
-                                  await widget.ref.read(authProvider.notifier).verifyOtp(_otpCtrl.text);
-                                },
-                          child: Container(
-                            width: double.infinity,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEDB000),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Center(
-                              child: auth.isLoading
-                                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Color(0xFF003A26), strokeWidth: 2))
-                                  : const Text(
-                                      'Verify & Sign In',
-                                      style: TextStyle(fontFamily: 'Inter', fontSize: 14.5, fontWeight: FontWeight.w800, color: Color(0xFF003A26)),
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
         ),
       ),

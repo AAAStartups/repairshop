@@ -12,15 +12,7 @@ enum QFButtonVariant {
   ghost,
 }
 
-/// A high-end consumer-grade animated button component (inspired by CRED, Zepto, Apple).
-///
-/// Features:
-/// - Gradient fills (Deep Forest Green or Golden Amber)
-/// - Continuous subtle shimmer light sweep reflection
-/// - Looping ambient breathing pulse glow
-/// - Spring press animation with tactile haptic feedback
-/// - Colored elevation glow shadows matching the button hue
-/// - Secondary and Frosted Glass variants with blur
+/// High-contrast, keyboard-accessible, theme-adaptive button component.
 class QFButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -44,6 +36,7 @@ class QFButton extends StatefulWidget {
   final Color? borderColor;
   final List<BoxShadow>? boxShadow;
   final double? elevation;
+  final String? semanticLabel;
 
   const QFButton({
     super.key,
@@ -56,7 +49,7 @@ class QFButton extends StatefulWidget {
     this.customLeading,
     this.customTrailing,
     this.width,
-    this.height = 56,
+    this.height = 54,
     this.borderRadius = 16,
     this.fontSize,
     this.fontWeight,
@@ -69,9 +62,9 @@ class QFButton extends StatefulWidget {
     this.borderColor,
     this.boxShadow,
     this.elevation,
+    this.semanticLabel,
   });
 
-  /// Factory constructor for a primary button with continuous shimmer effect.
   factory QFButton.shimmer({
     Key? key,
     required String label,
@@ -83,7 +76,7 @@ class QFButton extends StatefulWidget {
     Widget? customLeading,
     Widget? customTrailing,
     double? width,
-    double height = 56,
+    double height = 54,
     double borderRadius = 16,
   }) {
     return QFButton(
@@ -103,7 +96,6 @@ class QFButton extends StatefulWidget {
     );
   }
 
-  /// Factory constructor for a pulsing glowing button (e.g. for urgent checkout or emergency repair).
   factory QFButton.pulse({
     Key? key,
     required String label,
@@ -115,7 +107,7 @@ class QFButton extends StatefulWidget {
     Widget? customLeading,
     Widget? customTrailing,
     double? width,
-    double height = 56,
+    double height = 54,
     double borderRadius = 16,
   }) {
     return QFButton(
@@ -135,7 +127,6 @@ class QFButton extends StatefulWidget {
     );
   }
 
-  /// Factory constructor for an Apple-style frosted glass button.
   factory QFButton.glass({
     Key? key,
     required String label,
@@ -146,7 +137,7 @@ class QFButton extends StatefulWidget {
     Widget? customLeading,
     Widget? customTrailing,
     double? width,
-    double height = 56,
+    double height = 54,
     double borderRadius = 16,
     Color? textColor,
   }) {
@@ -180,12 +171,12 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
   Animation<double>? _pulseAnimation;
 
   bool _isHovered = false;
+  bool _isFocused = false;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
-
-    // Spring press scale controller
     _pressController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 100),
@@ -193,21 +184,30 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.965).animate(
       CurvedAnimation(parent: _pressController, curve: Curves.easeOutCubic),
     );
-
-    _initShimmerIfNeeded();
-    _initPulseIfNeeded();
   }
 
-  void _initShimmerIfNeeded() {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncAmbientControllers();
+  }
+
+  void _syncAmbientControllers() {
+    if (_reduceMotion) {
+      _shimmerController?.stop();
+      _pulseController?.stop();
+      return;
+    }
     if (widget.showShimmer && _shimmerController == null) {
       _shimmerController = AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 2600),
       )..repeat();
+    } else if (widget.showShimmer && !(_shimmerController?.isAnimating ?? false)) {
+      _shimmerController?.repeat();
     }
-  }
 
-  void _initPulseIfNeeded() {
     if (widget.showPulse && _pulseController == null) {
       _pulseController = AnimationController(
         vsync: this,
@@ -218,6 +218,8 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
         curve: Curves.easeInOut,
       );
       _pulseController!.repeat(reverse: true);
+    } else if (widget.showPulse && !(_pulseController?.isAnimating ?? false)) {
+      _pulseController?.repeat(reverse: true);
     }
   }
 
@@ -225,21 +227,20 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
   void didUpdateWidget(covariant QFButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.showShimmer != oldWidget.showShimmer) {
-      if (widget.showShimmer) {
-        _initShimmerIfNeeded();
-      } else {
+      if (!widget.showShimmer) {
         _shimmerController?.dispose();
         _shimmerController = null;
+      } else {
+        _syncAmbientControllers();
       }
     }
-
     if (widget.showPulse != oldWidget.showPulse) {
-      if (widget.showPulse) {
-        _initPulseIfNeeded();
-      } else {
+      if (!widget.showPulse) {
         _pulseController?.dispose();
         _pulseController = null;
         _pulseAnimation = null;
+      } else {
+        _syncAmbientControllers();
       }
     }
   }
@@ -257,17 +258,23 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
     if (widget.enableHaptic) {
       HapticFeedback.lightImpact();
     }
-    _pressController.forward();
+    if (!_reduceMotion) {
+      _pressController.forward();
+    }
   }
 
   void _onTapUp(TapUpDetails details) {
     if (widget.onPressed == null || widget.isLoading) return;
-    _pressController.reverse();
+    if (!_reduceMotion) {
+      _pressController.reverse();
+    }
   }
 
   void _onTapCancel() {
     if (widget.onPressed == null || widget.isLoading) return;
-    _pressController.reverse();
+    if (!_reduceMotion) {
+      _pressController.reverse();
+    }
   }
 
   @override
@@ -275,7 +282,6 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
     final isDisabled = widget.onPressed == null || widget.isLoading;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Determine colors, gradients, and borders
     Color fgColor;
     Color? bgColor = widget.backgroundColor;
     Gradient? bgGradient = widget.gradient;
@@ -292,7 +298,6 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
         fgColor = widget.textColor ?? Colors.white;
         glowColor = const Color(0xFF003A26);
         break;
-
       case QFButtonVariant.accent:
         bgGradient ??= const LinearGradient(
           colors: [Color(0xFFEDB000), Color(0xFFFFC72C)],
@@ -302,34 +307,30 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
         fgColor = widget.textColor ?? const Color(0xFF003A26);
         glowColor = const Color(0xFFEDB000);
         break;
-
       case QFButtonVariant.secondary:
-        bgColor ??= isDark ? const Color(0xFF1B2E24) : const Color(0xFFF1F6F3);
+        bgColor ??= isDark ? const Color(0xFF1F2D27) : const Color(0xFFF1F6F3);
         fgColor = widget.textColor ?? (isDark ? Colors.white : const Color(0xFF003A26));
         borderColor ??= isDark
-            ? const Color(0xFF2E4336)
-            : const Color(0xFF003A26).withValues(alpha: 0.12);
+            ? const Color(0xFF384942)
+            : const Color(0xFF7A8A83);
         glowColor = const Color(0xFF003A26).withValues(alpha: 0.15);
         break;
-
       case QFButtonVariant.glass:
         bgColor ??= isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.55);
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.white.withValues(alpha: 0.72);
         fgColor = widget.textColor ?? (isDark ? Colors.white : const Color(0xFF003A26));
         borderColor ??= isDark
-            ? Colors.white.withValues(alpha: 0.20)
-            : Colors.white.withValues(alpha: 0.65);
+            ? Colors.white.withValues(alpha: 0.25)
+            : const Color(0xFF7A8A83);
         glowColor = Colors.white.withValues(alpha: 0.2);
         break;
-
       case QFButtonVariant.outlined:
         bgColor ??= Colors.transparent;
-        fgColor = widget.textColor ?? (isDark ? const Color(0xFF00D187) : const Color(0xFF003A26));
-        borderColor ??= fgColor.withValues(alpha: 0.85);
+        fgColor = widget.textColor ?? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF003A26));
+        borderColor ??= fgColor;
         glowColor = fgColor.withValues(alpha: 0.15);
         break;
-
       case QFButtonVariant.ghost:
         bgColor ??= Colors.transparent;
         fgColor = widget.textColor ?? (isDark ? Colors.white : const Color(0xFF003A26));
@@ -337,101 +338,107 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
         break;
     }
 
-    final double effectiveRadius = widget.borderRadius;
+    final effectiveRadius = widget.borderRadius;
+    final focusOutlineColor = isDark ? const Color(0xFFEDB000) : const Color(0xFF003A26);
+    final effectiveLabel = widget.semanticLabel ??
+        (widget.isLoading ? '${widget.label}, loading' : widget.label);
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTapDown: _onTapDown,
-        onTapUp: _onTapUp,
-        onTapCancel: _onTapCancel,
-        onTap: isDisabled ? null : widget.onPressed,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([
-            _pressController,
-            if (_pulseAnimation != null) _pulseAnimation!,
-          ]),
-          builder: (context, child) {
-            final scale = _scaleAnimation.value;
-            final pulseVal = _pulseAnimation?.value ?? 0.0;
+    return Semantics(
+      button: true,
+      enabled: !isDisabled,
+      label: effectiveLabel,
+      child: FocusableActionDetector(
+        enabled: !isDisabled,
+        mouseCursor: isDisabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        shortcuts: const <ShortcutActivator, Intent>{
+          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        },
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              if (!isDisabled) widget.onPressed?.call();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: (v) {
+          if (mounted && _isFocused != v) setState(() => _isFocused = v);
+        },
+        onShowHoverHighlight: (v) {
+          if (mounted && _isHovered != v) setState(() => _isHovered = v);
+        },
+        child: GestureDetector(
+          onTapDown: _onTapDown,
+          onTapUp: _onTapUp,
+          onTapCancel: _onTapCancel,
+          onTap: isDisabled ? null : widget.onPressed,
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([
+              _pressController,
+              if (_pulseAnimation != null) _pulseAnimation!,
+            ]),
+            builder: (context, child) {
+              final scale = _reduceMotion ? 1.0 : _scaleAnimation.value;
+              final pulseVal = _reduceMotion ? 0.0 : (_pulseAnimation?.value ?? 0.0);
 
-            // Generate elevated shadow with colored glow
-            List<BoxShadow> shadows = [];
-            if (!isDisabled && widget.boxShadow != null) {
-              shadows = widget.boxShadow!;
-            } else if (!isDisabled && widget.variant != QFButtonVariant.ghost) {
-              if (widget.variant == QFButtonVariant.primary) {
-                final double blur = 16.0 * scale + (widget.showPulse ? pulseVal * 8.0 : 0.0);
-                final double spread = -2.0 + (widget.showPulse ? pulseVal * 2.5 : 0.0);
-                shadows = [
-                  BoxShadow(
-                    color: glowColor.withValues(alpha: (0.28 + (widget.showPulse ? pulseVal * 0.12 : 0.0)) * scale),
-                    blurRadius: blur,
-                    offset: Offset(0, 7.0 * scale),
-                    spreadRadius: spread,
-                  ),
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06 * scale),
-                    blurRadius: 4.0 * scale,
-                    offset: Offset(0, 2.0 * scale),
-                  ),
-                ];
-              } else if (widget.variant == QFButtonVariant.accent) {
-                final double blur = 18.0 * scale + (widget.showPulse ? pulseVal * 10.0 : 0.0);
-                final double spread = -1.0 + (widget.showPulse ? pulseVal * 3.0 : 0.0);
-                shadows = [
-                  BoxShadow(
-                    color: glowColor.withValues(alpha: (0.38 + (widget.showPulse ? pulseVal * 0.14 : 0.0)) * scale),
-                    blurRadius: blur,
-                    offset: Offset(0, 8.0 * scale),
-                    spreadRadius: spread,
-                  ),
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05 * scale),
-                    blurRadius: 4.0 * scale,
-                    offset: Offset(0, 2.0 * scale),
-                  ),
-                ];
-              } else if (widget.variant == QFButtonVariant.secondary ||
-                  widget.variant == QFButtonVariant.glass) {
-                shadows = [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: (isDark ? 0.20 : 0.04) * scale),
-                    blurRadius: 10.0 * scale,
-                    offset: Offset(0, 4.0 * scale),
-                  ),
-                ];
+              List<BoxShadow> shadows = [];
+              if (!isDisabled && widget.boxShadow != null) {
+                shadows = widget.boxShadow!;
+              } else if (!isDisabled && widget.variant != QFButtonVariant.ghost) {
+                if (widget.variant == QFButtonVariant.primary) {
+                  shadows = [
+                    BoxShadow(
+                      color: glowColor.withValues(alpha: (0.28 + (widget.showPulse ? pulseVal * 0.12 : 0.0)) * scale),
+                      blurRadius: 16.0 * scale + (widget.showPulse ? pulseVal * 8.0 : 0.0),
+                      offset: Offset(0, 7.0 * scale),
+                      spreadRadius: -2.0 + (widget.showPulse ? pulseVal * 2.5 : 0.0),
+                    ),
+                  ];
+                } else if (widget.variant == QFButtonVariant.accent) {
+                  shadows = [
+                    BoxShadow(
+                      color: glowColor.withValues(alpha: (0.38 + (widget.showPulse ? pulseVal * 0.14 : 0.0)) * scale),
+                      blurRadius: 18.0 * scale + (widget.showPulse ? pulseVal * 10.0 : 0.0),
+                      offset: Offset(0, 8.0 * scale),
+                      spreadRadius: -1.0 + (widget.showPulse ? pulseVal * 3.0 : 0.0),
+                    ),
+                  ];
+                }
               }
-            }
 
-            return Transform.scale(
-              scale: scale,
-              child: Opacity(
-                opacity: isDisabled ? 0.5 : (_isHovered ? 0.95 : 1.0),
-                child: Container(
-                  width: widget.width ?? double.infinity,
-                  height: widget.height,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(effectiveRadius),
-                    boxShadow: shadows,
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(effectiveRadius),
-                    child: _buildButtonBody(
-                      context: context,
-                      bgColor: bgColor,
-                      bgGradient: bgGradient,
-                      borderColor: borderColor,
-                      fgColor: fgColor,
-                      effectiveRadius: effectiveRadius,
+              return Transform.scale(
+                scale: scale,
+                child: Opacity(
+                  opacity: isDisabled ? 0.55 : (_isHovered ? 0.94 : 1.0),
+                  child: Container(
+                    width: widget.width ?? double.infinity,
+                    constraints: BoxConstraints(
+                      minHeight: widget.height.clamp(48.0, 200.0),
+                      minWidth: 48.0,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(effectiveRadius),
+                      boxShadow: shadows,
+                      border: _isFocused ? Border.all(color: focusOutlineColor, width: 2.5) : null,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(effectiveRadius),
+                      child: _buildButtonBody(
+                        context: context,
+                        bgColor: bgColor,
+                        bgGradient: bgGradient,
+                        borderColor: borderColor,
+                        fgColor: fgColor,
+                        effectiveRadius: effectiveRadius,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -448,6 +455,8 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
     final isGlass = widget.variant == QFButtonVariant.glass;
 
     Widget content = Container(
+      constraints: BoxConstraints(minHeight: widget.height.clamp(48.0, 200.0)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: bgGradient == null ? bgColor : null,
         gradient: bgGradient,
@@ -462,98 +471,101 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Subtle shimmer sweep light reflection
-          if (widget.showShimmer && _shimmerController != null && widget.onPressed != null)
+          if (widget.showShimmer &&
+              _shimmerController != null &&
+              widget.onPressed != null &&
+              !_reduceMotion)
             Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _shimmerController!,
-                builder: (context, _) {
-                  final progress = _shimmerController!.value;
-                  // Sweep in the first 60% of the cycle, then brief pause
-                  final sweepRatio = (progress / 0.6).clamp(0.0, 1.0);
-                  final isSweeping = progress <= 0.6;
+              child: ExcludeSemantics(
+                child: AnimatedBuilder(
+                  animation: _shimmerController!,
+                  builder: (context, _) {
+                    final progress = _shimmerController!.value;
+                    final sweepRatio = (progress / 0.6).clamp(0.0, 1.0);
+                    if (progress > 0.6) return const SizedBox.shrink();
 
-                  if (!isSweeping) return const SizedBox.shrink();
-
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = constraints.maxWidth;
-                      final translateX = -width + (2 * width * sweepRatio);
-
-                      return Transform.translate(
-                        offset: Offset(translateX, 0),
-                        child: Transform.rotate(
-                          angle: 0.35,
-                          child: Container(
-                            width: width * 0.35,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.0),
-                                  Colors.white.withValues(
-                                    alpha: widget.variant == QFButtonVariant.accent ? 0.35 : 0.22,
-                                  ),
-                                  Colors.white.withValues(alpha: 0.0),
-                                ],
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        final translateX = -width + (2 * width * sweepRatio);
+                        return Transform.translate(
+                          offset: Offset(translateX, 0),
+                          child: Transform.rotate(
+                            angle: 0.35,
+                            child: Container(
+                              width: width * 0.35,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0.0),
+                                    Colors.white.withValues(
+                                      alpha: widget.variant == QFButtonVariant.accent ? 0.35 : 0.22,
+                                    ),
+                                    Colors.white.withValues(alpha: 0.0),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  );
-                },
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
 
-          // Button content (Label, Loader, Icons)
           Center(
             child: widget.isLoading
-                ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(fgColor),
+                ? Semantics(
+                    label: 'Loading',
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        valueColor: AlwaysStoppedAnimation<Color>(fgColor),
+                      ),
                     ),
                   )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (widget.customLeading != null) ...[
-                          widget.customLeading!,
-                          const SizedBox(width: 8),
-                        ] else if (widget.prefixIcon != null) ...[
-                          Icon(widget.prefixIcon, color: fgColor, size: 20),
-                          const SizedBox(width: 8),
-                        ],
-                        Flexible(
-                          child: Text(
-                            widget.label,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: widget.fontSize ?? 16,
-                              fontWeight: widget.fontWeight ?? FontWeight.w600,
-                              color: fgColor,
-                              letterSpacing: 0.15,
-                            ),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (widget.customLeading != null) ...[
+                        ExcludeSemantics(child: widget.customLeading!),
+                        const SizedBox(width: 8),
+                      ] else if (widget.prefixIcon != null) ...[
+                        ExcludeSemantics(
+                          child: Icon(widget.prefixIcon, color: fgColor, size: 20),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: widget.fontSize ?? 15.5,
+                            fontWeight: widget.fontWeight ?? FontWeight.w700,
+                            color: fgColor,
+                            letterSpacing: 0.15,
                           ),
                         ),
-                        if (widget.customTrailing != null) ...[
-                          const SizedBox(width: 8),
-                          widget.customTrailing!,
-                        ] else if (widget.suffixIcon != null) ...[
-                          const SizedBox(width: 8),
-                          Icon(widget.suffixIcon, color: fgColor, size: 20),
-                        ],
+                      ),
+                      if (widget.customTrailing != null) ...[
+                        const SizedBox(width: 8),
+                        ExcludeSemantics(child: widget.customTrailing!),
+                      ] else if (widget.suffixIcon != null) ...[
+                        const SizedBox(width: 8),
+                        ExcludeSemantics(
+                          child: Icon(widget.suffixIcon, color: fgColor, size: 20),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
           ),
         ],
@@ -566,7 +578,6 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
         child: content,
       );
     }
-
     return content;
   }
 }

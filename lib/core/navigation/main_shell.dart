@@ -1,25 +1,155 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/booking/data/booking_repository.dart';
+import '../constants/app_colors.dart';
+import '../theme/theme_provider.dart';
 import '../widgets/qf_pressable.dart';
 
-class MainShell extends StatelessWidget {
+class MainShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
   const MainShell({super.key, required this.navigationShell});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bookingsAsync = ref.watch(userBookingsProvider);
+    final activeCount = (bookingsAsync.valueOrNull ?? [])
+        .where((b) {
+          final st = (b['status'] ?? '').toString().toUpperCase();
+          return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
+        })
+        .length;
+    final badgeText = activeCount > 0 ? '$activeCount' : null;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 768;
+    final isExpanded = width >= 1100;
+
+    if (isWide) {
+      return Scaffold(
+        backgroundColor: context.qfBg,
+        body: Row(
+          children: [
+            NavigationRail(
+              extended: isExpanded,
+              backgroundColor: context.qfSurface,
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: (i) => navigationShell.goBranch(i),
+              indicatorColor: context.qfIsDark
+                  ? AppColors.accent.withValues(alpha: 0.2)
+                  : AppColors.primary.withValues(alpha: 0.1),
+              leading: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isExpanded ? 16 : 8,
+                  vertical: 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: isExpanded
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'QF',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (isExpanded) ...[
+                          const SizedBox(width: 10),
+                          Text(
+                            'QuickFix',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: context.qfTextPrimary,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              trailing: Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: IconButton(
+                      tooltip: context.qfIsDark ? 'Switch to light mode' : 'Switch to dark mode',
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
+                      icon: Icon(
+                        context.qfIsDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                        color: context.qfTextSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              destinations: [
+                const NavigationRailDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: Text('Home'),
+                ),
+                NavigationRailDestination(
+                  icon: badgeText != null
+                      ? Badge(label: Text(badgeText), child: const Icon(Icons.receipt_long_outlined))
+                      : const Icon(Icons.receipt_long_outlined),
+                  selectedIcon: badgeText != null
+                      ? Badge(label: Text(badgeText), child: const Icon(Icons.receipt_long_rounded))
+                      : const Icon(Icons.receipt_long_rounded),
+                  label: const Text('Orders'),
+                ),
+                const NavigationRailDestination(
+                  icon: Icon(Icons.headset_mic_outlined),
+                  selectedIcon: Icon(Icons.headset_mic_rounded),
+                  label: Text('Support'),
+                ),
+                const NavigationRailDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: Text('Profile'),
+                ),
+              ],
+            ),
+            VerticalDivider(width: 1, thickness: 1, color: context.qfDivider),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: const Border(
-            top: BorderSide(color: Color(0xFFD1D9D6), width: 1),
+          color: context.qfSurface,
+          border: Border(
+            top: BorderSide(color: context.qfDivider, width: 1),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
+              color: Colors.black.withValues(alpha: context.qfIsDark ? 0.25 : 0.05),
               blurRadius: 18,
               offset: const Offset(0, -4),
             ),
@@ -28,7 +158,7 @@ class MainShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -41,7 +171,7 @@ class MainShell extends StatelessWidget {
                 _NavItem(
                   icon: Icons.receipt_long_rounded,
                   label: 'Orders',
-                  badge: '1',
+                  badge: badgeText,
                   isActive: navigationShell.currentIndex == 1,
                   onTap: () => navigationShell.goBranch(1),
                 ),
@@ -83,11 +213,18 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeColor = context.qfBrandHighlight;
+    final inactiveColor = context.qfTextSecondary;
+    final semanticLabel = badge != null ? '$label, $badge active' : label;
+
     return QFPressable(
       onTap: onTap,
       pressedScale: 0.92,
+      selected: isActive,
+      semanticLabel: semanticLabel,
+      excludeChildSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -98,13 +235,13 @@ class _NavItem extends StatelessWidget {
                   duration: const Duration(milliseconds: 220),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isActive ? const Color(0xFF003A26).withValues(alpha: 0.1) : Colors.transparent,
+                    color: isActive ? activeColor.withValues(alpha: 0.12) : Colors.transparent,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Icon(
                     icon,
-                    color: isActive ? const Color(0xFF003A26) : const Color(0xFF5F6F67),
-                    size: 23,
+                    color: isActive ? activeColor : inactiveColor,
+                    size: 22,
                   ),
                 ),
                 if (badge != null)
@@ -114,7 +251,7 @@ class _NavItem extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEDB000),
+                        color: AppColors.accent,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -123,7 +260,7 @@ class _NavItem extends StatelessWidget {
                           fontFamily: 'Inter',
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF003A26),
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -137,7 +274,7 @@ class _NavItem extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-                color: isActive ? const Color(0xFF003A26) : const Color(0xFF5F6F67),
+                color: isActive ? activeColor : inactiveColor,
               ),
             ),
           ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
 import 'qf_button.dart';
 
 class QFErrorView extends StatelessWidget {
@@ -19,54 +20,66 @@ class QFErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8ECEA),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(icon, size: 36, color: const Color(0xFF5F6F67)),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF003A26),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                message!,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: Color(0xFF5F6F67),
+    return Semantics(
+      liveRegion: true,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: context.qfSubtle,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: context.qfBorder),
+                    ),
+                    child: Icon(icon, size: 36, color: context.qfTextSecondary),
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-            if (onRetry != null) ...[
-              const SizedBox(height: 24),
-              QFButton(
-                label: buttonLabel,
-                onPressed: onRetry,
-                width: 180,
-                height: 48,
-              ),
-            ],
-          ],
+                const SizedBox(height: 20),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: context.qfTextPrimary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                if (message != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    message!,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      color: context.qfTextSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (onRetry != null) ...[
+                  const SizedBox(height: 24),
+                  QFButton(
+                    label: buttonLabel,
+                    onPressed: onRetry,
+                    width: 200,
+                    height: 48,
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -94,51 +107,60 @@ class QFEmptyView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEDB000).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(icon, size: 36, color: const Color(0xFFEDB000)),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF003A26),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                message!,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: Color(0xFF5F6F67),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                  ),
+                  child: Icon(icon, size: 36, color: context.qfWarningText),
                 ),
-                textAlign: TextAlign.center,
               ),
-            ],
-            if (buttonLabel != null && onAction != null) ...[
-              const SizedBox(height: 24),
-              QFButton(
-                label: buttonLabel!,
-                onPressed: onAction,
-                width: 200,
-                height: 48,
+              const SizedBox(height: 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: context.qfTextPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
               ),
+              if (message != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  message!,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    color: context.qfTextSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (buttonLabel != null && onAction != null) ...[
+                const SizedBox(height: 24),
+                QFButton(
+                  label: buttonLabel!,
+                  onPressed: onAction,
+                  width: 220,
+                  height: 48,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

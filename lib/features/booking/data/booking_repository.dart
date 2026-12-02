@@ -1,11 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import '../domain/models/booking_draft.dart';
 
 final bookingRepositoryProvider = Provider<BookingRepository>((ref) {
   final client = ref.watch(apiClientProvider);
   return BookingRepository(client);
+});
+
+/// Live bookings stream for the currently authenticated user.
+final userBookingsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final auth = ref.watch(authProvider);
+  if (!auth.isAuthenticated) return [];
+  final repo = ref.watch(bookingRepositoryProvider);
+  return repo.fetchUserBookings(throwOnError: true);
 });
 
 class BookingResult {
@@ -35,9 +44,10 @@ class BookingRepository {
             ? draft.selectedServiceIds
             : ['screen_replacement'],
         'problemNotes': draft.problemDescription,
+        if (draft.issuePhotoPaths.isNotEmpty) 'deviceImages': draft.issuePhotoPaths,
         'scheduledDate': (draft.pickupDate ?? DateTime.now().add(const Duration(days: 1)))
             .toIso8601String(),
-        'timeSlot': draft.pickupTimeSlot ?? '10:00 AM - 12:00 PM',
+        'timeSlot': draft.pickupTimeSlot ?? '9:00 AM – 12:00 PM',
         'address': {
           'label': draft.addressType ?? 'Home',
           'addressLine1': '${draft.flatNo ?? ''} ${draft.streetAddress ?? ''}'.trim(),
@@ -49,7 +59,7 @@ class BookingRepository {
       };
 
       final res = await _client.post(ApiEndpoints.bookings, data: payload);
-      if (res.statusCode == 201 && res.data['success'] == true) {
+      if ((res.statusCode == 200 || res.statusCode == 201) && res.data['success'] == true) {
         final bookingData = res.data['booking'];
         return BookingResult(
           isSuccess: true,
@@ -58,6 +68,12 @@ class BookingRepository {
           message: res.data['message'],
         );
       }
+      return BookingResult(
+        isSuccess: false,
+        bookingNumber: '',
+        totalAmount: draft.estimatedCost,
+        message: res.data?['message']?.toString() ?? 'Failed to confirm booking.',
+      );
     } catch (e) {
       return BookingResult(
         isSuccess: false,
@@ -66,23 +82,21 @@ class BookingRepository {
         message: 'Network error: Unable to connect to QuickFix server.',
       );
     }
-
-    return BookingResult(
-      isSuccess: false,
-      bookingNumber: '',
-      totalAmount: draft.estimatedCost,
-      message: 'Failed to confirm booking.',
-    );
   }
 
-  Future<List<Map<String, dynamic>>> fetchUserBookings() async {
+  Future<List<Map<String, dynamic>>> fetchUserBookings({bool throwOnError = false}) async {
     try {
       final res = await _client.get(ApiEndpoints.bookings);
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['bookings'] ?? [];
         return list.cast<Map<String, dynamic>>();
       }
-    } catch (_) {}
+      if (throwOnError) {
+        throw Exception(res.data?['message'] ?? 'Unable to load bookings.');
+      }
+    } catch (e) {
+      if (throwOnError) rethrow;
+    }
     return [];
   }
 }

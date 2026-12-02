@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
 
 class QFGlassCard extends StatelessWidget {
   final Widget child;
@@ -7,6 +8,7 @@ class QFGlassCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? borderColor;
   final Color? backgroundColor;
+  final String? semanticLabel;
 
   const QFGlassCard({
     super.key,
@@ -16,46 +18,48 @@ class QFGlassCard extends StatelessWidget {
     this.onTap,
     this.borderColor,
     this.backgroundColor,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.white,
+        color: backgroundColor ?? context.qfCard,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: borderColor ?? const Color(0xFFD1D9D6).withValues(alpha: 0.6),
+          color: borderColor ?? context.qfBorder,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF003A26).withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: context.qfIsDark ? 0.22 : 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(borderRadius),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(borderRadius),
-          splashColor: const Color(0xFFEDB000).withValues(alpha: 0.15),
-          highlightColor: const Color(0xFF003A26).withValues(alpha: 0.05),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
-        ),
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(borderRadius),
+                splashColor: AppColors.accent.withValues(alpha: 0.15),
+                highlightColor: context.qfBrandHighlight.withValues(alpha: 0.05),
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
       ),
+    );
+
+    if (onTap == null) return card;
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: MergeSemantics(child: card),
     );
   }
 }
-

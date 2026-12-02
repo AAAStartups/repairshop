@@ -12,22 +12,22 @@ final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
 
 final brandsListProvider = FutureProvider<List<BrandModel>>((ref) async {
   final repo = ref.watch(catalogRepositoryProvider);
-  return repo.fetchBrands();
+  return repo.fetchBrands(throwOnError: true);
 });
 
 final deviceModelsListProvider = FutureProvider.family<List<DeviceModel>, String>((ref, brandId) async {
   final repo = ref.watch(catalogRepositoryProvider);
-  return repo.fetchModels(brandId);
+  return repo.fetchModels(brandId, throwOnError: true);
 });
 
 final repairServicesListProvider = FutureProvider.family<List<RepairServiceModel>, String>((ref, modelId) async {
   final repo = ref.watch(catalogRepositoryProvider);
-  return repo.fetchRepairs(modelId);
+  return repo.fetchRepairs(modelId, throwOnError: true);
 });
 
 final popularRepairsProvider = FutureProvider<List<RepairServiceModel>>((ref) async {
   final repo = ref.watch(catalogRepositoryProvider);
-  return repo.fetchPopularRepairs();
+  return repo.fetchPopularRepairs(throwOnError: true);
 });
 
 class CatalogRepository {
@@ -35,8 +35,7 @@ class CatalogRepository {
 
   CatalogRepository(this._client);
 
-  /// Fetch Brands dynamically from live REST API
-  Future<List<BrandModel>> fetchBrands() async {
+  Future<List<BrandModel>> fetchBrands({bool throwOnError = false}) async {
     try {
       final res = await _client.get(ApiEndpoints.brands);
       if (res.statusCode == 200 && res.data['success'] == true) {
@@ -50,19 +49,20 @@ class CatalogRepository {
             name: name,
             subtitle: isXiaomi ? 'Redmi / Mi' : null,
             logoAsset: 'assets/brands/$slug.png',
-            logoEmoji: _getEmojiForBrand(name),
             isPopular: (b['popularity'] ?? 0) >= 80,
           );
         }).toList();
       }
+      if (throwOnError) {
+        throw Exception(res.data?['message'] ?? 'Unable to load supported brands.');
+      }
     } catch (e) {
-      // Return empty list on network error
+      if (throwOnError) rethrow;
     }
     return [];
   }
 
-  /// Fetch Models dynamically for a given brand from live REST API
-  Future<List<DeviceModel>> fetchModels(String brandId, {String? series}) async {
+  Future<List<DeviceModel>> fetchModels(String brandId, {String? series, bool throwOnError = false}) async {
     try {
       final res = await _client.get(
         ApiEndpoints.brandModels(brandId),
@@ -81,51 +81,59 @@ class CatalogRepository {
           );
         }).toList();
       }
+      if (throwOnError) {
+        throw Exception(res.data?['message'] ?? 'Unable to load device models.');
+      }
     } catch (e) {
-      // Return empty list on network error
+      if (throwOnError) rethrow;
     }
     return [];
   }
 
-  /// Fetch Repair Services dynamically for a specific device model from live REST API
-  Future<List<RepairServiceModel>> fetchRepairs(String modelId) async {
+  Future<List<RepairServiceModel>> fetchRepairs(String modelId, {bool throwOnError = false}) async {
     try {
       final res = await _client.get(ApiEndpoints.modelRepairs(modelId));
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['repairs'] ?? [];
         return list.map((r) {
+          final mins = (r['turnaroundMinutes'] as num?)?.toInt() ?? 120;
+          final timeStr = mins < 60 ? '$mins mins' : '${(mins / 60).round()} hrs';
           return RepairServiceModel(
             id: r['id'].toString(),
             name: r['title'] ?? '',
             description: r['description'] ?? '',
-            iconEmoji: _getEmojiForCategory(r['category'] ?? ''),
+            category: r['category'],
+            badge: r['badge'],
             estimatedPrice: (r['price'] as num?)?.toDouble(),
-            estimatedTime: '${(r['turnaroundMinutes'] ?? 120) ~/ 60} hrs',
-            warrantyPeriod: '${(r['warrantyDays'] ?? 180) ~/ 30} months',
+            estimatedTime: timeStr,
+            warrantyPeriod: '${((r['warrantyDays'] as num?)?.toInt() ?? 180) ~/ 30} months',
           );
         }).toList();
       }
+      if (throwOnError) {
+        throw Exception(res.data?['message'] ?? 'Unable to load repair services.');
+      }
     } catch (e) {
-      // Return empty list on network error
+      if (throwOnError) rethrow;
     }
     return [];
   }
 
-  /// Fetch Popular Repair Services dynamically from live REST API
-  Future<List<RepairServiceModel>> fetchPopularRepairs() async {
+  Future<List<RepairServiceModel>> fetchPopularRepairs({bool throwOnError = false}) async {
     try {
       final res = await _client.get(ApiEndpoints.popularRepairs);
       if (res.statusCode == 200 && res.data['success'] == true) {
         final List<dynamic> list = res.data['repairs'] ?? [];
         return list.map((r) {
+          final mins = (r['turnaroundMinutes'] as num?)?.toInt() ?? 120;
+          final timeStr = mins < 60 ? '$mins mins' : '${(mins / 60).round()} hrs';
           return RepairServiceModel(
             id: r['id'].toString(),
             name: r['title'] ?? '',
             description: r['description'] ?? '',
-            iconEmoji: _getEmojiForCategory(r['category'] ?? ''),
             estimatedPrice: (r['price'] as num?)?.toDouble(),
-            estimatedTime: '${(r['turnaroundMinutes'] ?? 120) ~/ 60} hrs',
-            warrantyPeriod: '${(r['warrantyDays'] ?? 180) ~/ 30} months',
+            estimatedTime: timeStr,
+            warrantyPeriod: '${((r['warrantyDays'] as num?)?.toInt() ?? 180) ~/ 30} months',
             category: r['category'],
             badge: r['badge'],
             mrp: (r['mrp'] as num?)?.toDouble(),
@@ -134,45 +142,12 @@ class CatalogRepository {
           );
         }).toList();
       }
+      if (throwOnError) {
+        throw Exception(res.data?['message'] ?? 'Unable to load popular services.');
+      }
     } catch (e) {
-      // Return empty list on network error
+      if (throwOnError) rethrow;
     }
     return [];
-  }
-
-  String _getEmojiForBrand(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('apple')) return '🍎';
-    if (lower.contains('samsung')) return '📱';
-    if (lower.contains('oneplus')) return '🔴';
-    if (lower.contains('xiaomi')) return '⬛';
-    if (lower.contains('pixel')) return '🌈';
-    if (lower.contains('vivo')) return '💙';
-    if (lower.contains('realme')) return '⚡';
-    if (lower.contains('nothing')) return '⚪';
-    if (lower.contains('huawei')) return '🔴';
-    if (lower.contains('nokia')) return '🔷';
-    if (lower.contains('motorola')) return '🌀';
-    if (lower.contains('oppo')) return '💚';
-    return '📱';
-  }
-
-  String _getEmojiForCategory(String cat) {
-    switch (cat.toUpperCase()) {
-      case 'SCREEN':
-        return '📱';
-      case 'BATTERY':
-        return '🔋';
-      case 'CHARGING':
-        return '⚡';
-      case 'CAMERA':
-        return '📷';
-      case 'BACK_GLASS':
-        return '🪟';
-      case 'WATER_DAMAGE':
-        return '💧';
-      default:
-        return '🔧';
-    }
   }
 }

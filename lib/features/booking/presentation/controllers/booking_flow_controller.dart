@@ -4,19 +4,36 @@ import '../../domain/models/booking_draft.dart';
 class BookingFlowController extends StateNotifier<BookingDraft> {
   BookingFlowController() : super(const BookingDraft());
 
+  void startWithCategory(String? category) {
+    state = BookingDraft(preselectedCategory: category);
+  }
+
   void selectBrand(String id, String name) {
-    // Reset downstream selections when brand changes
-    state = BookingDraft(brandId: id, brandName: name);
+    // Preserve optional preselected category while clearing previous model/services
+    state = BookingDraft(
+      preselectedCategory: state.preselectedCategory,
+      brandId: id,
+      brandName: name,
+    );
   }
 
   void selectModel(String id, String name) {
-    // Reset services when model changes
     state = state.copyWith(
       modelId: id,
       modelName: name,
       selectedServiceIds: [],
       selectedServiceNames: [],
       estimatedCost: 0,
+    );
+  }
+
+  void preselectServiceOnce(String serviceId, String serviceName, double cost) {
+    if (state.selectedServiceIds.contains(serviceId)) return;
+    state = state.copyWith(
+      clearPreselectedCategory: true,
+      selectedServiceIds: [...state.selectedServiceIds, serviceId],
+      selectedServiceNames: [...state.selectedServiceNames, serviceName],
+      estimatedCost: state.estimatedCost + cost,
     );
   }
 
@@ -36,6 +53,7 @@ class BookingFlowController extends StateNotifier<BookingDraft> {
     }
 
     state = state.copyWith(
+      clearPreselectedCategory: true,
       selectedServiceIds: ids,
       selectedServiceNames: names,
       estimatedCost: newCost,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
 import 'qf_animated_pulse.dart';
 
 enum QFBadgeVariant { success, warning, error, info, primary, accent, neutral }
@@ -21,37 +22,62 @@ class QFBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.qfIsDark;
     Color bgColor;
     Color textColor;
 
     switch (variant) {
       case QFBadgeVariant.success:
-        bgColor = filled ? const Color(0xFF10B981) : const Color(0xFF10B981).withValues(alpha: 0.12);
-        textColor = filled ? Colors.white : const Color(0xFF10B981);
+        bgColor = filled
+            ? (isDark ? AppColors.successTextDark : AppColors.successTextLight)
+            : (isDark ? AppColors.successTextDark : AppColors.success).withValues(alpha: 0.14);
+        textColor = filled
+            ? (isDark ? AppColors.black : Colors.white)
+            : (isDark ? AppColors.successTextDark : AppColors.successTextLight);
         break;
       case QFBadgeVariant.warning:
-        bgColor = filled ? const Color(0xFFEDB000) : const Color(0xFFEDB000).withValues(alpha: 0.15);
-        textColor = filled ? const Color(0xFF003A26) : const Color(0xFFD4A000);
+        bgColor = filled
+            ? AppColors.accent
+            : AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.16);
+        textColor = filled
+            ? AppColors.primary
+            : (isDark ? AppColors.warningTextDark : AppColors.warningTextLight);
         break;
       case QFBadgeVariant.error:
-        bgColor = filled ? const Color(0xFFEF4444) : const Color(0xFFEF4444).withValues(alpha: 0.12);
-        textColor = filled ? Colors.white : const Color(0xFFEF4444);
+        bgColor = filled
+            ? (isDark ? AppColors.errorTextDark : AppColors.errorTextLight)
+            : (isDark ? AppColors.errorTextDark : AppColors.error).withValues(alpha: 0.14);
+        textColor = filled
+            ? (isDark ? AppColors.black : Colors.white)
+            : (isDark ? AppColors.errorTextDark : AppColors.errorTextLight);
         break;
       case QFBadgeVariant.info:
-        bgColor = filled ? const Color(0xFF3B82F6) : const Color(0xFF3B82F6).withValues(alpha: 0.12);
-        textColor = filled ? Colors.white : const Color(0xFF3B82F6);
+        bgColor = filled
+            ? (isDark ? AppColors.infoTextDark : AppColors.infoTextLight)
+            : (isDark ? AppColors.infoTextDark : AppColors.info).withValues(alpha: 0.14);
+        textColor = filled
+            ? (isDark ? AppColors.black : Colors.white)
+            : (isDark ? AppColors.infoTextDark : AppColors.infoTextLight);
         break;
       case QFBadgeVariant.accent:
-        bgColor = filled ? const Color(0xFFEDB000) : const Color(0xFFEDB000).withValues(alpha: 0.15);
-        textColor = const Color(0xFF003A26);
+        bgColor = filled
+            ? AppColors.accent
+            : AppColors.accent.withValues(alpha: isDark ? 0.2 : 0.16);
+        textColor = filled
+            ? AppColors.primary
+            : (isDark ? AppColors.warningTextDark : AppColors.primary);
         break;
       case QFBadgeVariant.neutral:
-        bgColor = const Color(0xFFE8ECEA);
-        textColor = const Color(0xFF5F6F67);
+        bgColor = context.qfSubtle;
+        textColor = context.qfTextSecondary;
         break;
       default:
-        bgColor = filled ? const Color(0xFF003A26) : const Color(0xFF003A26).withValues(alpha: 0.08);
-        textColor = filled ? Colors.white : const Color(0xFF003A26);
+        bgColor = filled
+            ? (isDark ? AppColors.accent : AppColors.primary)
+            : (isDark ? AppColors.primaryTextDark : AppColors.primary).withValues(alpha: 0.10);
+        textColor = filled
+            ? (isDark ? AppColors.primary : Colors.white)
+            : context.qfBrandHighlight;
     }
 
     return Container(
@@ -65,25 +91,31 @@ class QFBadge extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (isPulsing) ...[
-            QFAnimatedPulse(
-              size: 6.0,
-              glowRadius: 10.0,
-              color: textColor,
-              showCoreGlow: true,
+            ExcludeSemantics(
+              child: QFAnimatedPulse(
+                size: 6.0,
+                glowRadius: 10.0,
+                color: textColor,
+                showCoreGlow: true,
+              ),
             ),
             const SizedBox(width: 5),
           ] else if (icon != null) ...[
-            Icon(icon, size: 12, color: textColor),
+            ExcludeSemantics(child: Icon(icon, size: 12, color: textColor)),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: textColor,
-              letterSpacing: 0.2,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+                letterSpacing: 0.2,
+              ),
             ),
           ),
         ],

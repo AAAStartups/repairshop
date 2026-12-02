@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/qf_button.dart';
+import '../../../../core/widgets/qf_responsive.dart';
 
 class BookingSuccessScreen extends StatefulWidget {
   final String orderId;
@@ -11,17 +13,33 @@ class BookingSuccessScreen extends StatefulWidget {
 }
 
 class _BookingSuccessScreenState extends State<BookingSuccessScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _scale;
-  late Animation<double> _opacity;
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _opacity;
+  bool _started = false;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-    _scale = Tween<double>(begin: 0.5, end: 1.0).animate(CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut));
-    _opacity = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _ctrl, curve: const Interval(0, 0.4)));
-    _ctrl.forward();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+    _scale = Tween<double>(begin: 0.5, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut),
+    );
+    _opacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: const Interval(0, 0.4)),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = 1.0;
+    } else {
+      _ctrl.forward();
+    }
   }
 
   @override
@@ -33,132 +51,113 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF003A26),
+      backgroundColor: AppColors.primary,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedBuilder(
-                animation: _ctrl,
-                builder: (_, child) => Transform.scale(
-                  scale: _scale.value,
-                  child: Opacity(opacity: _opacity.value, child: child),
-                ),
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDB000),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFEDB000).withValues(alpha: 0.4),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: QFResponsiveContainer(
+              maxWidth: 560,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ExcludeSemantics(
+                    child: AnimatedBuilder(
+                      animation: _ctrl,
+                      builder: (_, child) => Transform.scale(
+                        scale: _scale.value,
+                        child: Opacity(opacity: _opacity.value, child: child),
                       ),
-                    ],
-                  ),
-                  child: const Icon(Icons.check_rounded, color: Color(0xFF003A26), size: 52),
-                ),
-              ),
-              const SizedBox(height: 28),
-              const Text(
-                'Booking Confirmed! 🎉',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Our verified technician will arrive at your address during the scheduled pickup slot.',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  color: Colors.white.withValues(alpha: 0.75),
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-                ),
-                child: Column(
-                  children: [
-                    _InfoRow(label: 'Booking ID', value: '#${widget.orderId}', isHighlight: true),
-                    const SizedBox(height: 14),
-                    const _InfoRow(label: 'Pickup & Diagnosis', value: 'Scheduled ✓'),
-                    const SizedBox(height: 14),
-                    const _InfoRow(label: 'Advance Payment', value: '₹0 (Pay after repair)'),
-                    const SizedBox(height: 14),
-                    const _InfoRow(label: 'Warranty Protection', value: '180 Days Included'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-              QFPressable(
-                onTap: () => context.go('/track-repair/${widget.orderId}'),
-                child: Container(
-                  width: double.infinity,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDB000),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFEDB000).withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Track Live Status',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF003A26),
-                          ),
+                      child: Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          color: AppColors.accent,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.accent.withValues(alpha: 0.4),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                        SizedBox(width: 8),
-                        Icon(Icons.location_searching_rounded, color: Color(0xFF003A26), size: 20),
-                      ],
+                        child: const Icon(Icons.check_rounded, color: AppColors.primary, size: 52),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              QFPressable(
-                onTap: () => context.go('/home'),
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    'Return to Home',
+                  const SizedBox(height: 28),
+                  Semantics(
+                    header: true,
+                    liveRegion: true,
+                    child: const Text(
+                      'Booking Confirmed',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Our verified technician will arrive at your address during the scheduled pickup slot.',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: Colors.white.withValues(alpha: 0.85),
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 32),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.09),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                    ),
+                    child: Column(
+                      children: [
+                        _InfoRow(label: 'Booking ID', value: '#${widget.orderId}', isHighlight: true),
+                        const SizedBox(height: 14),
+                        const _InfoRow(label: 'Pickup & Diagnosis', value: 'Scheduled'),
+                        const SizedBox(height: 14),
+                        const _InfoRow(label: 'Advance Payment', value: '₹0 (Pay after repair)'),
+                        const SizedBox(height: 14),
+                        const _InfoRow(label: 'Warranty Protection', value: '180 Days Included'),
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 32),
+                  QFButton(
+                    label: 'Track Live Status',
+                    variant: QFButtonVariant.accent,
+                    suffixIcon: Icons.location_searching_rounded,
+                    onPressed: () => context.go('/track-repair/${widget.orderId}'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => context.go('/home'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(160, 48),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text(
+                      'Return to Home',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -182,21 +181,24 @@ class _InfoRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 13,
-            color: Colors.white.withValues(alpha: 0.65),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              color: Colors.white.withValues(alpha: 0.78),
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         Text(
           value,
           style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 13.5,
             fontWeight: isHighlight ? FontWeight.w800 : FontWeight.w600,
-            color: isHighlight ? const Color(0xFFEDB000) : Colors.white,
+            color: isHighlight ? AppColors.accent : Colors.white,
           ),
         ),
       ],

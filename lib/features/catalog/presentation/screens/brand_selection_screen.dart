@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../booking/presentation/controllers/booking_flow_controller.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/widgets/qf_responsive.dart';
+import '../../../../core/widgets/qf_shimmer.dart';
 import '../../../../core/widgets/qf_step_indicator.dart';
+import '../../../booking/presentation/controllers/booking_flow_controller.dart';
 import '../../data/catalog_repository.dart';
 import '../../domain/models/brand_model.dart';
 
@@ -17,7 +22,7 @@ class BrandSelectionScreen extends ConsumerStatefulWidget {
 class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
   String _search = '';
   String? _selectedId;
-  String? _hoveredId;
+  bool _isNavigating = false;
 
   List<BrandModel> _getFiltered(List<BrandModel> allBrands) {
     if (_search.trim().isEmpty) return allBrands;
@@ -31,459 +36,365 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
     }).toList();
   }
 
+  Future<void> _handleSelectBrand(BrandModel brand) async {
+    if (_isNavigating) return;
+    setState(() {
+      _selectedId = brand.id;
+      _isNavigating = true;
+    });
+    ref.read(bookingFlowProvider.notifier).selectBrand(brand.id, brand.name);
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!reduceMotion) {
+      await Future.delayed(const Duration(milliseconds: 140));
+    }
+    if (mounted) {
+      await context.push('/select-model');
+      if (mounted) {
+        setState(() => _isNavigating = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final brandsAsync = ref.watch(brandsListProvider);
-    final allBrands = brandsAsync.valueOrNull ?? [];
-    final popularBrands = allBrands.where((b) => b.isPopular).toList();
-    final filtered = _getFiltered(allBrands);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final popularHeight = (108.0 * textScale.clamp(1.0, 1.45)).clamp(108.0, 160.0);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F5),
+      backgroundColor: context.qfBg,
+      appBar: const QFAppBar(
+        title: 'Select Device Brand',
+        subtitle: 'Genuine OEM parts for all major manufacturers',
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            // --- TOP HEADER BAR ---
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  QFPressable(
-                    onTap: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/home');
-                      }
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8ECEA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 16,
-                          color: Color(0xFF003A26),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Select Device Brand',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF003A26),
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Genuine OEM parts for all major manufacturers',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF5F6F67),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Step Indicator
             const QFStepIndicator(
               currentStep: 1,
-              totalSteps: 5,
+              totalSteps: 7,
               title: 'Choose Brand',
-              subtitle: 'Select Device Manufacturer',
+              subtitle: 'Device Manufacturer',
             ),
 
-            // --- SEARCH STADIUM BAR ---
+            // Search Bar
             Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-              child: Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F6F4),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE8ECEA)),
-                ),
+              width: double.infinity,
+              color: context.qfSurface,
+              child: QFResponsiveContainer(
+                maxWidth: 1040,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                 child: TextField(
                   onChanged: (v) => setState(() => _search = v),
-                  style: const TextStyle(
+                  textInputAction: TextInputAction.search,
+                  style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF003A26),
+                    color: context.qfTextPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Search brand (Apple, Samsung, OnePlus, Xiaomi, Pixel)...',
-                    hintStyle: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12.5,
-                      color: Color(0xFF5F6F67),
-                    ),
-                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF003A26), size: 20),
+                    labelText: 'Search Brand',
+                    hintText: 'Apple, Samsung, OnePlus, Xiaomi, Pixel...',
+                    prefixIcon: Icon(Icons.search_rounded, color: context.qfBrandHighlight, size: 20),
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18, color: Color(0xFF5F6F67)),
+                            tooltip: 'Clear search',
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            icon: Icon(Icons.clear_rounded, size: 18, color: context.qfTextSecondary),
                             onPressed: () => setState(() => _search = ''),
                           )
                         : null,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   ),
                 ),
               ),
             ),
 
-            // --- BRANDS FEED (Responsive & Scalable) ---
             Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1040),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    physics: const BouncingScrollPhysics(),
-                    children: [
-                      // Popular Brands Quick Strip (when not actively searching)
-                      if (_search.isEmpty) ...[
-                        Row(
-                          children: [
-                            Container(
-                              width: 4,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEDB000),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'MOST POPULAR BRANDS',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF5F6F67),
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          height: 104,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: popularBrands.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 10),
-                            itemBuilder: (context, index) {
-                              final brand = popularBrands[index];
-                              final isSelected = _selectedId == brand.id;
-                              final isHovered = _hoveredId == 'pop_${brand.id}';
+              child: QFResponsiveContainer(
+                maxWidth: 1040,
+                child: brandsAsync.when(
+                  loading: () => const SingleChildScrollView(
+                    padding: EdgeInsets.all(16),
+                    child: QFShimmerList(count: 6, itemHeight: 74),
+                  ),
+                  error: (_, __) => QFErrorView(
+                    title: 'Unable to load brands',
+                    message: 'Please check your connection and retry.',
+                    onRetry: () => ref.invalidate(brandsListProvider),
+                  ),
+                  data: (allBrands) {
+                    final popularBrands = allBrands.where((b) => b.isPopular).toList();
+                    final filtered = _getFiltered(allBrands);
 
-                              return Tooltip(
-                                message: 'Select ${brand.name}',
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  onEnter: (_) => setState(() => _hoveredId = 'pop_${brand.id}'),
-                                  onExit: (_) => setState(() => _hoveredId = null),
-                                  child: QFPressable(
-                                    onTap: () => _handleSelectBrand(brand),
-                                    pressedScale: 0.95,
-                                    child: AnimatedScale(
-                                      scale: isHovered ? 1.04 : 1.0,
-                                      duration: const Duration(milliseconds: 180),
-                                      curve: Curves.easeOutCubic,
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        width: 94,
-                                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? const Color(0xFF003A26) : Colors.white,
-                                          borderRadius: BorderRadius.circular(18),
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? const Color(0xFFEDB000)
-                                                : (isHovered ? const Color(0xFF003A26).withValues(alpha: 0.4) : const Color(0xFFE8ECEA)),
-                                            width: isSelected ? 2 : (isHovered ? 1.5 : 1),
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: isSelected
-                                                  ? const Color(0xFF003A26).withValues(alpha: 0.25)
-                                                  : (isHovered ? Colors.black.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.02)),
-                                              blurRadius: isSelected ? 10 : (isHovered ? 8 : 4),
-                                              offset: Offset(0, isHovered ? 3 : 2),
-                                            ),
-                                          ],
-                                        ),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            // Brand Logo Container (centered, fixed dimensions)
-                                            _BrandLogoContainer(
-                                              brand: brand,
-                                              size: 42,
-                                              imageSize: 28,
-                                              isSelected: isSelected,
-                                              isHovered: isHovered,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              brand.name,
-                                              style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: isSelected ? Colors.white : const Color(0xFF003A26),
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                    return ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      physics: const BouncingScrollPhysics(),
+                      children: [
+                        if (_search.isEmpty && popularBrands.isNotEmpty) ...[
+                          Semantics(
+                            header: true,
+                            child: Row(
+                              children: [
+                                ExcludeSemantics(
+                                  child: Container(
+                                    width: 4,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.accent,
+                                      borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
                                 ),
-                              );
-                            },
+                                const SizedBox(width: 8),
+                                Text(
+                                  'MOST POPULAR BRANDS',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: context.qfTextSecondary,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: popularHeight,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: popularBrands.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 10),
+                              itemBuilder: (context, index) {
+                                final brand = popularBrands[index];
+                                final isSelected = _selectedId == brand.id;
+                                return QFPressable(
+                                  onTap: () => _handleSelectBrand(brand),
+                                  selected: isSelected,
+                                  semanticLabel: 'Select ${brand.name}',
+                                  excludeChildSemantics: true,
+                                  pressedScale: 0.95,
+                                  focusBorderRadius: 18,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    width: 96,
+                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? AppColors.primary : context.qfCard,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: isSelected ? AppColors.accent : context.qfAccessibleBorder.withValues(alpha: 0.55),
+                                        width: isSelected ? 2 : 1,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        _BrandLogoContainer(brand: brand, size: 42, imageSize: 28, isSelected: isSelected),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          brand.name,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: isSelected ? Colors.white : context.qfTextPrimary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+
+                        Semantics(
+                          header: true,
+                          liveRegion: _search.isNotEmpty,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  ExcludeSemantics(
+                                    child: Container(
+                                      width: 4,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: context.qfBrandHighlight,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _search.isEmpty ? 'ALL SUPPORTED BRANDS' : 'SEARCH RESULTS (${filtered.length})',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: context.qfTextSecondary,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  ExcludeSemantics(
+                                    child: Icon(Icons.shield_outlined, size: 13, color: context.qfSuccessText),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '100% Genuine Tech',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.qfSuccessText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 18),
-                      ],
+                        const SizedBox(height: 12),
 
-                      // All Brands Section Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 4,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF003A26),
-                                  borderRadius: BorderRadius.circular(2),
+                        if (filtered.isEmpty)
+                          QFEmptyView(
+                            title: 'No matching brand found',
+                            message: 'No supported brand matched "$_search".',
+                            buttonLabel: 'Clear Search',
+                            icon: Icons.search_off_rounded,
+                            onAction: () => setState(() => _search = ''),
+                          )
+                        else
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width = constraints.maxWidth;
+                              final int crossAxisCount = width > 850 ? 6 : (width > 550 ? 4 : (width > 380 ? 3 : 2));
+                              final double cardHeight = (132.0 * textScale.clamp(1.0, 1.5)).clamp(132.0, 198.0);
+
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  mainAxisSpacing: 10,
+                                  crossAxisSpacing: 10,
+                                  mainAxisExtent: cardHeight,
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _search.isEmpty ? 'ALL SUPPORTED BRANDS' : 'SEARCH RESULTS (${filtered.length})',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF5F6F67),
-                                  letterSpacing: 0.6,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Row(
-                            children: [
-                              Icon(Icons.shield_outlined, size: 12, color: Color(0xFF10B981)),
-                              SizedBox(width: 4),
-                              Text(
-                                '100% Genuine Tech',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
+                                itemCount: filtered.length,
+                                itemBuilder: (context, index) {
+                                  final brand = filtered[index];
+                                  final isSelected = _selectedId == brand.id;
+                                  final label = 'Select ${brand.name}${brand.subtitle != null ? ', ${brand.subtitle}' : ''}${brand.isPopular ? ', popular' : ''}';
 
-                      // Responsive Brand Grid (Adapts to Mobile, Tablet, and Desktop)
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final int crossAxisCount = width > 850 ? 6 : (width > 550 ? 4 : (width > 380 ? 3 : 2));
-                          final double childAspectRatio = width > 850 ? 0.94 : (width > 550 ? 0.90 : 0.88);
-
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: crossAxisCount,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 10,
-                              childAspectRatio: childAspectRatio,
-                            ),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, index) {
-                              final brand = filtered[index];
-                              final isSelected = _selectedId == brand.id;
-                              final isHovered = _hoveredId == 'grid_${brand.id}';
-
-                              return Tooltip(
-                                message: 'Select ${brand.name}${brand.subtitle != null ? " (${brand.subtitle})" : ""}',
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  onEnter: (_) => setState(() => _hoveredId = 'grid_${brand.id}'),
-                                  onExit: (_) => setState(() => _hoveredId = null),
-                                  child: QFPressable(
+                                  return QFPressable(
                                     onTap: () => _handleSelectBrand(brand),
-                                    pressedScale: 0.95,
-                                    child: AnimatedScale(
-                                      scale: isHovered ? 1.03 : 1.0,
-                                      duration: const Duration(milliseconds: 180),
-                                      curve: Curves.easeOutCubic,
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? const Color(0xFF003A26) : Colors.white,
-                                          borderRadius: BorderRadius.circular(20),
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? const Color(0xFFEDB000)
-                                                : (isHovered ? const Color(0xFF003A26).withValues(alpha: 0.45) : const Color(0xFFE8ECEA)),
-                                            width: isSelected ? 2.2 : (isHovered ? 1.5 : 1.0),
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: isSelected
-                                                  ? const Color(0xFF003A26).withValues(alpha: 0.28)
-                                                  : (isHovered ? Colors.black.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.02)),
-                                              blurRadius: isSelected ? 12 : (isHovered ? 8 : 4),
-                                              offset: Offset(0, isHovered ? 3 : 2),
-                                            ),
-                                          ],
+                                    selected: isSelected,
+                                    semanticLabel: label,
+                                    excludeChildSemantics: true,
+                                    pressedScale: 0.96,
+                                    focusBorderRadius: 20,
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: isSelected ? AppColors.primary : context.qfCard,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: isSelected ? AppColors.accent : context.qfAccessibleBorder.withValues(alpha: 0.55),
+                                          width: isSelected ? 2 : 1,
                                         ),
-                                        child: Stack(
-                                          children: [
-                                            // Popular Badge
-                                            if (brand.isPopular && !isSelected)
-                                              Positioned(
-                                                top: 8,
-                                                right: 8,
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: const Color(0xFFEDB000),
-                                                    borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Stack(
+                                        children: [
+                                          if (brand.isPopular)
+                                            Positioned(
+                                              top: 0,
+                                              right: 0,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: isSelected ? AppColors.accent : AppColors.accent.withValues(alpha: 0.18),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  'POPULAR',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 8.5,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: isSelected ? AppColors.primary : context.qfAccentText,
+                                                    letterSpacing: 0.4,
                                                   ),
-                                                  child: const Text(
-                                                    'POPULAR',
+                                                ),
+                                              ),
+                                            ),
+                                          Center(
+                                            child: Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                _BrandLogoContainer(
+                                                  brand: brand,
+                                                  size: 52,
+                                                  imageSize: 34,
+                                                  isSelected: isSelected,
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Text(
+                                                  brand.name,
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: isSelected ? Colors.white : context.qfTextPrimary,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                                if (brand.subtitle != null) ...[
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    brand.subtitle!,
                                                     style: TextStyle(
                                                       fontFamily: 'Inter',
-                                                      fontSize: 7.5,
-                                                      fontWeight: FontWeight.w900,
-                                                      color: Color(0xFF003A26),
+                                                      fontSize: 10.5,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: isSelected ? Colors.white70 : context.qfTextSecondary,
                                                     ),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
                                                   ),
-                                                ),
-                                              ),
-
-                                            // Selected Indicator Pill
-                                            if (isSelected)
-                                              Positioned(
-                                                top: 8,
-                                                right: 8,
-                                                child: Container(
-                                                  width: 18,
-                                                  height: 18,
-                                                  decoration: const BoxDecoration(
-                                                    color: Color(0xFFEDB000),
-                                                    shape: BoxShape.circle,
-                                                  ),
-                                                  child: const Center(
-                                                    child: Icon(
-                                                      Icons.check_rounded,
-                                                      size: 13,
-                                                      color: Color(0xFF003A26),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-
-                                            // Card Center Content
-                                            Center(
-                                              child: Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                                                child: Column(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    // Brand Logo Container (equal dimensions, BoxFit.contain)
-                                                    _BrandLogoContainer(
-                                                      brand: brand,
-                                                      size: 52,
-                                                      imageSize: 36,
-                                                      isSelected: isSelected,
-                                                      isHovered: isHovered,
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    Text(
-                                                      brand.name,
-                                                      style: TextStyle(
-                                                        fontFamily: 'Inter',
-                                                        fontSize: 12.5,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: isSelected ? Colors.white : const Color(0xFF003A26),
-                                                      ),
-                                                      textAlign: TextAlign.center,
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
-                                                    if (brand.subtitle != null) ...[
-                                                      const SizedBox(height: 1),
-                                                      Text(
-                                                        brand.subtitle!,
-                                                        style: TextStyle(
-                                                          fontFamily: 'Inter',
-                                                          fontSize: 9.5,
-                                                          fontWeight: FontWeight.w600,
-                                                          color: isSelected
-                                                              ? const Color(0xFFEDB000)
-                                                              : const Color(0xFF5F6F67),
-                                                        ),
-                                                        textAlign: TextAlign.center,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                              ),
+                                                ],
+                                              ],
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                },
                               );
                             },
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
+                          ),
+                        const SizedBox(height: 24),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -492,31 +403,19 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
       ),
     );
   }
-
-  void _handleSelectBrand(BrandModel brand) {
-    setState(() => _selectedId = brand.id);
-    ref.read(bookingFlowProvider.notifier).selectBrand(brand.id, brand.name);
-    Future.delayed(const Duration(milliseconds: 180), () {
-      if (mounted) context.push('/select-model');
-    });
-  }
 }
 
-/// Reusable Brand Logo Container with equal dimensions, object-fit contain,
-/// accessibility semantics, and resilient fallback handling.
 class _BrandLogoContainer extends StatelessWidget {
   final BrandModel brand;
   final double size;
   final double imageSize;
   final bool isSelected;
-  final bool isHovered;
 
   const _BrandLogoContainer({
     required this.brand,
     required this.size,
     required this.imageSize,
-    required this.isSelected,
-    required this.isHovered,
+    this.isSelected = false,
   });
 
   @override
@@ -525,51 +424,31 @@ class _BrandLogoContainer extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: isSelected
-            ? Colors.white
-            : (isHovered ? Colors.white : const Color(0xFFF3F6F4)),
-        borderRadius: BorderRadius.circular(size * 0.32),
+        color: isSelected ? Colors.white : context.qfSubtle,
+        shape: BoxShape.circle,
         border: Border.all(
-          color: isSelected
-              ? const Color(0xFFEDB000)
-              : (isHovered ? const Color(0xFF003A26).withValues(alpha: 0.15) : const Color(0xFFE8ECEA)),
-          width: isSelected ? 1.5 : 1.0,
+          color: isSelected ? AppColors.accent.withValues(alpha: 0.8) : context.qfBorder,
+          width: 1,
         ),
-        boxShadow: [
-          if (isSelected)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.14),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            )
-          else if (isHovered)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-        ],
       ),
       child: Center(
-        child: Semantics(
-          label: '${brand.name} official logo',
-          image: true,
-          child: Padding(
-            padding: EdgeInsets.all(size * 0.16),
-            child: Image.asset(
-              brand.assetPath,
-              width: imageSize,
-              height: imageSize,
-              fit: BoxFit.contain, // Requirement 5: object-fit: contain to prevent logo distortion
-              errorBuilder: (context, error, stackTrace) {
-                // Graceful fallback to emoji icon if asset fails to load
-                return Center(
-                  child: Text(
-                    brand.logoEmoji,
-                    style: TextStyle(fontSize: imageSize * 0.65),
-                  ),
-                );
-              },
+        child: Padding(
+          padding: EdgeInsets.all(size * 0.16),
+          child: Image.asset(
+            brand.assetPath,
+            width: imageSize,
+            height: imageSize,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => Center(
+              child: Text(
+                brand.name.isNotEmpty ? brand.name[0].toUpperCase() : 'D',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: imageSize * 0.52,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primary,
+                ),
+              ),
             ),
           ),
         ),

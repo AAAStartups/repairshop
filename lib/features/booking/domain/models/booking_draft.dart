@@ -1,4 +1,5 @@
 class BookingDraft {
+  final String? preselectedCategory;
   final String? brandId;
   final String? brandName;
   final String? modelId;
@@ -19,6 +20,7 @@ class BookingDraft {
   final String? pickupTimeSlot;
 
   const BookingDraft({
+    this.preselectedCategory,
     this.brandId,
     this.brandName,
     this.modelId,
@@ -40,6 +42,8 @@ class BookingDraft {
   });
 
   BookingDraft copyWith({
+    String? preselectedCategory,
+    bool clearPreselectedCategory = false,
     String? brandId,
     String? brandName,
     String? modelId,
@@ -60,6 +64,9 @@ class BookingDraft {
     String? pickupTimeSlot,
   }) {
     return BookingDraft(
+      preselectedCategory: clearPreselectedCategory
+          ? null
+          : (preselectedCategory ?? this.preselectedCategory),
       brandId: brandId ?? this.brandId,
       brandName: brandName ?? this.brandName,
       modelId: modelId ?? this.modelId,

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../booking/presentation/controllers/booking_flow_controller.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
+import '../../../../core/widgets/qf_responsive.dart';
+import '../../../../core/widgets/qf_shimmer.dart';
 import '../../../../core/widgets/qf_step_indicator.dart';
+import '../../../booking/presentation/controllers/booking_flow_controller.dart';
 import '../../data/catalog_repository.dart';
 import '../../domain/models/device_model.dart';
 
@@ -18,6 +23,25 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
   String _search = '';
   String? _selectedModelId;
   String _selectedSeries = 'All';
+  bool _isNavigating = false;
+
+  Future<void> _handleSelectModel(DeviceModel model) async {
+    if (_isNavigating) return;
+    setState(() {
+      _selectedModelId = model.id;
+      _isNavigating = true;
+    });
+    ref.read(bookingFlowProvider.notifier).selectModel(model.id, model.name);
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (!reduceMotion) {
+      await Future.delayed(const Duration(milliseconds: 140));
+    }
+    if (mounted) {
+      await context.push('/select-repairs');
+      if (mounted) setState(() => _isNavigating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,415 +49,334 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
     final brandId = draft.brandId ?? 'apple';
     final brandName = draft.brandName ?? 'Apple';
     final modelsAsync = ref.watch(deviceModelsListProvider(brandId));
-    final models = modelsAsync.valueOrNull ?? [];
-
-    // Extract all unique series for the filter rail
-    final seriesSet = <String>{'All'};
-    for (final m in models) {
-      if (m.series != null && m.series!.isNotEmpty) {
-        seriesSet.add(m.series!);
-      }
-    }
-    final seriesList = seriesSet.toList();
-
-    // Filter by search query and selected series
-    final filtered = models.where((m) {
-      final matchesSearch = m.name.toLowerCase().contains(_search.toLowerCase());
-      final matchesSeries = _selectedSeries == 'All' || m.series == _selectedSeries;
-      return matchesSearch && matchesSeries;
-    }).toList();
-
-    // Group filtered models by series for display
-    final Map<String, List<DeviceModel>> grouped = {};
-    for (final m in filtered) {
-      final s = m.series ?? 'Other Models';
-      grouped.putIfAbsent(s, () => []).add(m);
-    }
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final chipRailHeight = (50.0 * textScale.clamp(1.0, 1.4)).clamp(50.0, 72.0);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F5),
+      backgroundColor: context.qfBg,
+      appBar: QFAppBar(
+        title: 'Select Device Model',
+        subtitle: '$brandName supported devices',
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            // --- TOP APP BAR ---
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  QFPressable(
-                    onTap: () => context.pop(),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8ECEA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 16,
-                          color: Color(0xFF003A26),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Select Device Model',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF003A26),
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEDB000).withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                brandName.toUpperCase(),
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF003A26),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${models.length} Models Supported',
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF5F6F67),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Step Indicator
             QFStepIndicator(
               currentStep: 2,
-              totalSteps: 5,
+              totalSteps: 7,
               title: 'Choose Model',
               subtitle: '$brandName Hardware Profile',
             ),
 
-            // --- SEARCH STADIUM BAR ---
+            // Search Bar
             Container(
-              color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-              child: Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F6F4),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE8ECEA)),
-                ),
+              width: double.infinity,
+              color: context.qfSurface,
+              child: QFResponsiveContainer(
+                maxWidth: 960,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: TextField(
                   onChanged: (v) => setState(() => _search = v),
-                  style: const TextStyle(
+                  textInputAction: TextInputAction.search,
+                  style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF003A26),
+                    color: context.qfTextPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Search $brandName model (e.g. Pro Max, Ultra, Plus)...',
-                    hintStyle: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12.5,
-                      color: Color(0xFF5F6F67),
-                    ),
-                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF003A26), size: 20),
+                    labelText: 'Search $brandName Model',
+                    hintText: 'e.g. Pro Max, Ultra, Plus...',
+                    prefixIcon: Icon(Icons.search_rounded, color: context.qfBrandHighlight, size: 20),
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18, color: Color(0xFF5F6F67)),
+                            tooltip: 'Clear search',
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            icon: Icon(Icons.clear_rounded, size: 18, color: context.qfTextSecondary),
                             onPressed: () => setState(() => _search = ''),
                           )
                         : null,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   ),
                 ),
               ),
             ),
 
-            // --- SERIES FILTER HORIZONTAL RAIL ---
-            if (seriesList.length > 2)
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: SizedBox(
-                  height: 34,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: seriesList.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final s = seriesList[index];
-                      final isSelected = _selectedSeries == s;
-
-                      return QFPressable(
-                        onTap: () => setState(() => _selectedSeries = s),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF003A26) : const Color(0xFFF3F6F4),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected ? const Color(0xFF003A26) : const Color(0xFFE8ECEA),
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              s,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11.5,
-                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                color: isSelected ? Colors.white : const Color(0xFF5F6F67),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-            // --- MODEL CARDS LIST ---
             Expanded(
-              child: models.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('📱', style: TextStyle(fontSize: 48)),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No models found for $brandName',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF003A26),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Try selecting another brand from the previous step',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              color: Color(0xFF5F6F67),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: grouped.keys.length,
-                      itemBuilder: (context, groupIndex) {
-                        final series = grouped.keys.elementAt(groupIndex);
-                        final seriesModels = grouped[series]!;
+              child: QFResponsiveContainer(
+                maxWidth: 960,
+                child: modelsAsync.when(
+                  loading: () => const SingleChildScrollView(
+                    padding: EdgeInsets.all(16),
+                    child: QFShimmerList(count: 6, itemHeight: 78),
+                  ),
+                  error: (_, __) => QFErrorView(
+                    title: 'Unable to load $brandName models',
+                    message: 'Please check your internet connection and retry.',
+                    onRetry: () => ref.invalidate(deviceModelsListProvider(brandId)),
+                  ),
+                  data: (models) {
+                    if (models.isEmpty) {
+                      return QFEmptyView(
+                        title: 'No models found for $brandName',
+                        message: 'Try selecting another brand from the previous step.',
+                        icon: Icons.devices_other_rounded,
+                        buttonLabel: 'Change Brand',
+                        onAction: () => context.pop(),
+                      );
+                    }
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.only(bottom: 8, top: groupIndex == 0 ? 0 : 14),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 4,
-                                    height: 14,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEDB000),
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    series.toUpperCase(),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF003A26),
-                                      letterSpacing: 0.6,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ...seriesModels.map((model) {
-                              final isSelected = _selectedModelId == model.id;
+                    final seriesSet = <String>{'All'};
+                    for (final m in models) {
+                      if (m.series != null && m.series!.isNotEmpty) {
+                        seriesSet.add(m.series!);
+                      }
+                    }
+                    final seriesList = seriesSet.toList();
 
-                              return QFPressable(
-                                onTap: () => _handleSelectModel(model),
-                                pressedScale: 0.98,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? const Color(0xFFEDB000)
-                                          : const Color(0xFFE8ECEA),
-                                      width: isSelected ? 2 : 1,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: isSelected
-                                            ? const Color(0xFF003A26).withValues(alpha: 0.12)
-                                            : Colors.black.withValues(alpha: 0.02),
-                                        blurRadius: isSelected ? 10 : 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      // Device Silhouette Icon
-                                      Container(
-                                        width: 44,
-                                        height: 44,
+                    final filtered = models.where((m) {
+                      final matchesSearch = m.name.toLowerCase().contains(_search.toLowerCase().trim());
+                      final matchesSeries = _selectedSeries == 'All' || m.series == _selectedSeries;
+                      return matchesSearch && matchesSeries;
+                    }).toList();
+
+                    final Map<String, List<DeviceModel>> grouped = {};
+                    for (final m in filtered) {
+                      final s = m.series ?? 'Other Models';
+                      grouped.putIfAbsent(s, () => []).add(m);
+                    }
+
+                    return Column(
+                      children: [
+                        if (seriesList.length > 2)
+                          Container(
+                            width: double.infinity,
+                            color: context.qfSurface,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: SizedBox(
+                              height: chipRailHeight,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                itemCount: seriesList.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                                itemBuilder: (context, index) {
+                                  final s = seriesList[index];
+                                  final isSelected = _selectedSeries == s;
+
+                                  return QFPressable(
+                                    onTap: () => setState(() => _selectedSeries = s),
+                                    selected: isSelected,
+                                    semanticLabel: 'Filter by $s series',
+                                    excludeChildSemantics: true,
+                                    focusBorderRadius: 24,
+                                    child: Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                         decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? const Color(0xFF003A26)
-                                              : const Color(0xFFF3F6F4),
-                                          borderRadius: BorderRadius.circular(14),
+                                          color: isSelected ? AppColors.primary : context.qfSubtle,
+                                          borderRadius: BorderRadius.circular(24),
+                                          border: Border.all(
+                                            color: isSelected ? AppColors.accent : context.qfAccessibleBorder.withValues(alpha: 0.6),
+                                          ),
                                         ),
-                                        child: Center(
-                                          child: Icon(
-                                            Icons.phone_iphone_rounded,
-                                            size: 22,
-                                            color: isSelected ? const Color(0xFFEDB000) : const Color(0xFF003A26),
+                                        child: Text(
+                                          s,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 12,
+                                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                            color: isSelected ? Colors.white : context.qfTextPrimary,
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 14),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
 
-                                      // Model Details
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              model.name,
-                                              style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 14.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: isSelected
-                                                    ? const Color(0xFF003A26)
-                                                    : const Color(0xFF1F2D27),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Row(
+                        Expanded(
+                          child: filtered.isEmpty
+                              ? QFEmptyView(
+                                  title: 'No matching model',
+                                  message: 'Try clearing your search or choosing "All" series.',
+                                  icon: Icons.search_off_rounded,
+                                  buttonLabel: 'Reset Filter',
+                                  onAction: () => setState(() {
+                                    _search = '';
+                                    _selectedSeries = 'All';
+                                  }),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: grouped.keys.length,
+                                  itemBuilder: (context, groupIndex) {
+                                    final series = grouped.keys.elementAt(groupIndex);
+                                    final seriesModels = grouped[series]!;
+
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: EdgeInsets.only(bottom: 8, top: groupIndex == 0 ? 0 : 14),
+                                          child: Semantics(
+                                            header: true,
+                                            child: Row(
                                               children: [
-                                                if (model.releaseYear != null) ...[
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                ExcludeSemantics(
+                                                  child: Container(
+                                                    width: 4,
+                                                    height: 14,
                                                     decoration: BoxDecoration(
-                                                      color: const Color(0xFFE8ECEA),
-                                                      borderRadius: BorderRadius.circular(5),
-                                                    ),
-                                                    child: Text(
-                                                      '${model.releaseYear}',
-                                                      style: const TextStyle(
-                                                        fontFamily: 'Inter',
-                                                        fontSize: 10,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: Color(0xFF5F6F67),
-                                                      ),
+                                                      color: AppColors.accent,
+                                                      borderRadius: BorderRadius.circular(2),
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
-                                                ],
-                                                const Icon(Icons.check_circle_rounded, size: 12, color: Color(0xFF10B981)),
-                                                const SizedBox(width: 4),
-                                                const Text(
-                                                  'OEM Parts Available',
-                                                  style: TextStyle(
-                                                    fontFamily: 'Inter',
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Color(0xFF10B981),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    series.toUpperCase(),
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: context.qfTextPrimary,
+                                                      letterSpacing: 0.6,
+                                                    ),
                                                   ),
                                                 ),
                                               ],
                                             ),
-                                          ],
+                                          ),
                                         ),
-                                      ),
-
-                                      // Arrow / Selection Indicator
-                                      Container(
-                                        width: 30,
-                                        height: 30,
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? const Color(0xFF003A26) : const Color(0xFFF3F6F4),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          isSelected ? Icons.check_rounded : Icons.arrow_forward_ios_rounded,
-                                          size: 13,
-                                          color: isSelected ? Colors.white : const Color(0xFF5F6F67),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                        ...seriesModels.map((model) {
+                                          final isSelected = _selectedModelId == model.id;
+                                          return Padding(
+                                            padding: const EdgeInsets.only(bottom: 10),
+                                            child: QFPressable(
+                                              onTap: () => _handleSelectModel(model),
+                                              selected: isSelected,
+                                              semanticLabel: '${model.name}, OEM parts available, ${model.releaseYear ?? ''}',
+                                              excludeChildSemantics: true,
+                                              pressedScale: 0.98,
+                                              focusBorderRadius: 18,
+                                              child: AnimatedContainer(
+                                                duration: const Duration(milliseconds: 200),
+                                                padding: const EdgeInsets.all(14),
+                                                decoration: BoxDecoration(
+                                                  color: context.qfCard,
+                                                  borderRadius: BorderRadius.circular(18),
+                                                  border: Border.all(
+                                                    color: isSelected
+                                                        ? context.qfBrandHighlight
+                                                        : context.qfAccessibleBorder.withValues(alpha: 0.55),
+                                                    width: isSelected ? 2 : 1,
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Container(
+                                                      width: 48,
+                                                      height: 48,
+                                                      decoration: BoxDecoration(
+                                                        color: isSelected ? AppColors.primary : context.qfSubtle,
+                                                        borderRadius: BorderRadius.circular(14),
+                                                      ),
+                                                      child: Center(
+                                                        child: Icon(
+                                                          Icons.phone_iphone_rounded,
+                                                          color: isSelected ? AppColors.accent : context.qfBrandHighlight,
+                                                          size: 24,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 14),
+                                                    Expanded(
+                                                      child: Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text(
+                                                            model.name,
+                                                            style: TextStyle(
+                                                              fontFamily: 'Inter',
+                                                              fontSize: 15,
+                                                              fontWeight: FontWeight.w800,
+                                                              color: context.qfTextPrimary,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(height: 4),
+                                                          Wrap(
+                                                            spacing: 8,
+                                                            runSpacing: 4,
+                                                            crossAxisAlignment: WrapCrossAlignment.center,
+                                                            children: [
+                                                              if (model.releaseYear != null)
+                                                                Container(
+                                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                                  decoration: BoxDecoration(
+                                                                    color: context.qfSubtle,
+                                                                    borderRadius: BorderRadius.circular(6),
+                                                                  ),
+                                                                  child: Text(
+                                                                    '${model.releaseYear}',
+                                                                    style: TextStyle(
+                                                                      fontFamily: 'Inter',
+                                                                      fontSize: 10.5,
+                                                                      fontWeight: FontWeight.w700,
+                                                                      color: context.qfTextSecondary,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              Row(
+                                                                mainAxisSize: MainAxisSize.min,
+                                                                children: [
+                                                                  Icon(Icons.check_circle_rounded, size: 13, color: context.qfSuccessText),
+                                                                  const SizedBox(width: 4),
+                                                                  Text(
+                                                                    'OEM Parts Available',
+                                                                    style: TextStyle(
+                                                                      fontFamily: 'Inter',
+                                                                      fontSize: 11,
+                                                                      fontWeight: FontWeight.w700,
+                                                                      color: context.qfSuccessText,
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    Icon(
+                                                      Icons.arrow_forward_ios_rounded,
+                                                      size: 16,
+                                                      color: context.qfTextSecondary,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                    );
+                                  },
                                 ),
-                              );
-                            }),
-                          ],
-                        );
-                      },
-                    ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  void _handleSelectModel(DeviceModel model) {
-    setState(() => _selectedModelId = model.id);
-    ref.read(bookingFlowProvider.notifier).selectModel(model.id, model.name);
-    Future.delayed(const Duration(milliseconds: 160), () {
-      if (mounted) context.push('/select-repairs');
-    });
   }
 }

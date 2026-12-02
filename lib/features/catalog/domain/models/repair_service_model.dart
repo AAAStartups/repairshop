@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 class RepairServiceModel {
   final String id;
   final String name;
@@ -17,7 +19,7 @@ class RepairServiceModel {
     required this.id,
     required this.name,
     required this.description,
-    required this.iconEmoji,
+    this.iconEmoji = '',
     this.estimatedPrice,
     this.isPriceOnInspection = false,
     this.estimatedTime,
@@ -37,7 +39,39 @@ class RepairServiceModel {
 
   String? get mrpDisplay {
     if (mrp != null) return '₹${mrp!.toInt()}';
-    if (estimatedPrice != null) return '₹${(estimatedPrice! * 1.8).round()}';
+    if (estimatedPrice != null && estimatedPrice! > 0) {
+      return '₹${(estimatedPrice! * 1.8).round()}';
+    }
     return null;
+  }
+
+  IconData get iconData {
+    final cat = (category ?? '').toUpperCase();
+    final n = name.toLowerCase();
+    if (cat.contains('SCREEN') || n.contains('screen') || n.contains('display')) {
+      return Icons.smartphone_rounded;
+    }
+    if (cat.contains('BATTERY') || n.contains('battery')) {
+      return Icons.battery_charging_full_rounded;
+    }
+    if (cat.contains('CHARGING') || n.contains('charging') || n.contains('port')) {
+      return Icons.electrical_services_rounded;
+    }
+    if (cat.contains('WATER') || n.contains('water') || n.contains('liquid')) {
+      return Icons.water_drop_rounded;
+    }
+    if (cat.contains('CAMERA') || n.contains('camera') || n.contains('lens')) {
+      return Icons.photo_camera_rounded;
+    }
+    if (cat.contains('BACK_GLASS') || n.contains('back') || n.contains('glass')) {
+      return Icons.flip_to_back_rounded;
+    }
+    if (cat.contains('MOTHERBOARD') || n.contains('board') || n.contains('ic')) {
+      return Icons.memory_rounded;
+    }
+    if (cat.contains('DIAGNOSTIC') || n.contains('diagnostic')) {
+      return Icons.verified_user_rounded;
+    }
+    return Icons.build_rounded;
   }
 }

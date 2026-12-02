@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/catalog/presentation/screens/brand_selection_screen.dart';
@@ -24,7 +25,10 @@ final appRouter = GoRouter(
       path: '/splash',
       builder: (context, state) => const SplashScreen(),
     ),
-    // Booking flow full-screen modals & screens
+    GoRoute(
+      path: '/auth/login',
+      builder: (context, state) => const LoginScreen(),
+    ),
     GoRoute(
       path: '/select-brand',
       builder: (context, state) => const BrandSelectionScreen(),
@@ -77,7 +81,6 @@ final appRouter = GoRouter(
       path: '/technician',
       builder: (context, state) => const TechnicianDashboardScreen(),
     ),
-    // Main bottom navigation tabs shell
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => MainShell(navigationShell: navigationShell),
       branches: [

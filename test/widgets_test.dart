@@ -1,18 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quickfix/core/widgets/qf_button.dart';
+import 'package:quickfix/core/theme/app_theme.dart';
 import 'package:quickfix/core/widgets/qf_animated_pulse.dart';
+import 'package:quickfix/core/widgets/qf_app_bar.dart';
+import 'package:quickfix/core/widgets/qf_badge.dart';
+import 'package:quickfix/core/widgets/qf_button.dart';
+import 'package:quickfix/core/widgets/qf_error_view.dart';
+import 'package:quickfix/core/widgets/qf_pressable.dart';
+import 'package:quickfix/core/widgets/qf_text_field.dart';
+import 'package:quickfix/features/auth/presentation/screens/login_screen.dart';
+import 'package:quickfix/features/booking/presentation/screens/pickup_address_screen.dart';
+import 'package:quickfix/features/booking/presentation/screens/problem_description_screen.dart';
+import 'package:quickfix/features/orders/presentation/screens/orders_screen.dart';
 
 void main() {
   group('QFButton Tests', () {
-    testWidgets('renders primary button with label', (tester) async {
-      bool pressed = false;
+    testWidgets('renders primary button with label and responds to tap and Enter key', (tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      int count = 0;
+
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(
-            body: QFButton(
-              label: 'Book Repair',
-              onPressed: () => pressed = true,
+            body: Center(
+              child: QFButton(
+                label: 'Book Repair',
+                onPressed: () => count++,
+              ),
             ),
           ),
         ),
@@ -21,12 +38,27 @@ void main() {
       expect(find.text('Book Repair'), findsOneWidget);
       await tester.tap(find.text('Book Repair'));
       await tester.pump();
-      expect(pressed, isTrue);
+      expect(count, 1);
+
+      // Keyboard focus & Enter activation
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(count, 2);
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+      handle.dispose();
     });
 
     testWidgets('renders shimmer variant and glass variant without error', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(
             body: Column(
               children: [
@@ -58,6 +90,7 @@ void main() {
     testWidgets('renders pulse indicator and pulse badge', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light,
           home: Scaffold(
             body: Column(
               children: [
@@ -71,6 +104,131 @@ void main() {
 
       expect(find.byType(QFAnimatedPulse), findsNWidgets(2));
       expect(find.text('LIVE TRACKING'), findsOneWidget);
+    });
+  });
+
+  group('Accessibility & Theme Parity Tests', () {
+    testWidgets('Shared widgets meet WCAG guidelines in both Light and Dark mode', (tester) async {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              appBar: QFAppBar(title: 'Test Screen', onBack: () {}),
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    QFPressable(
+                      semanticLabel: 'Selectable action',
+                      excludeChildSemantics: true,
+                      onTap: () {},
+                      child: const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('Interactive Item'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Wrap(
+                      spacing: 8,
+                      children: [
+                        QFBadge(label: 'Success', variant: QFBadgeVariant.success),
+                        QFBadge(label: 'Warning', variant: QFBadgeVariant.warning),
+                        QFBadge(label: 'Error', variant: QFBadgeVariant.error),
+                        QFBadge(label: 'Info', variant: QFBadgeVariant.info),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const QFTextField(label: 'Phone Number', hint: '9876543210'),
+                    const SizedBox(height: 12),
+                    QFErrorView(onRetry: () {}),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        handle.dispose();
+      }
+    });
+  });
+
+  group('Screen Accessibility & Flow Smoke Tests', () {
+    Future<void> pumpAndVerifyScreenA11y(
+      WidgetTester tester,
+      Widget screen,
+    ) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: theme,
+              home: screen,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        handle.dispose();
+      }
+    }
+
+    testWidgets('LoginScreen meets WCAG tap target and contrast guidelines in Light & Dark mode', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const LoginScreen());
+      expect(find.text('Welcome to QuickFix'), findsOneWidget);
+      expect(find.text('Get Verification Code'), findsOneWidget);
+    });
+
+    testWidgets('OrdersScreen (guest state) meets WCAG tap target and contrast guidelines', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const OrdersScreen());
+      expect(find.text('Sign in to track your repairs'), findsOneWidget);
+      expect(find.text('Sign In to View Orders'), findsOneWidget);
+    });
+
+    testWidgets('PickupAddressScreen meets WCAG guidelines and validates required inputs', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const PickupAddressScreen());
+
+      final continueButton = find.text('Continue to Slot Selection');
+      expect(continueButton, findsOneWidget);
+      await tester.tap(continueButton);
+      await tester.pump();
+
+      expect(
+        find.text('Please fix the highlighted required address fields below.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ProblemDescriptionScreen meets WCAG guidelines and applies quick tip', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const ProblemDescriptionScreen());
+
+      final tip = find.text('Screen cracked after drop');
+      expect(tip, findsOneWidget);
+      await tester.tap(tip);
+      await tester.pump();
+
+      expect(find.textContaining('Screen cracked after drop'), findsWidgets);
     });
   });
 }
