@@ -120,9 +120,10 @@ class _QFPhoneAuthCardState extends ConsumerState<QFPhoneAuthCard> {
                     Text(
                       widget.title,
                       style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontFamily: 'SpaceGrotesk',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
                         color: context.qfTextPrimary,
                       ),
                     ),
@@ -252,9 +253,9 @@ class _QFPhoneAuthCardState extends ConsumerState<QFPhoneAuthCard> {
             textAlign: TextAlign.center,
             onSubmitted: (_) => auth.isLoading ? null : _handleVerifyOtp(),
             style: TextStyle(
-              fontFamily: 'Inter',
+              fontFamily: 'SpaceMono',
               fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: 12,
               color: context.qfTextPrimary,
             ),

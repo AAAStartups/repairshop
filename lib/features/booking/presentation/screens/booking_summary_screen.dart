@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
 import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_responsive.dart';
@@ -118,9 +119,12 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
 
             Container(
               width: double.infinity,
-              color: AppColors.primary,
+              decoration: BoxDecoration(
+                color: context.qfIsDark ? AppColors.darkCard : AppColors.primary,
+                border: Border(bottom: BorderSide(color: context.qfBorder)),
+              ),
               child: const QFResponsiveContainer(
-                maxWidth: 760,
+                maxWidth: 1080,
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   children: [
@@ -130,11 +134,12 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '100% Genuine Parts • 180-Day QuickFix Guarantee',
+                        'OEM CERTIFIED • 180-DAY QUICKFIX WARRANTY',
                         style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontFamily: 'SpaceMono',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
                           color: Colors.white,
                         ),
                       ),
@@ -145,405 +150,443 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
             ),
 
             Expanded(
-              child: QFResponsiveContainer(
-                maxWidth: 760,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    // 1. Device & Services
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: context.qfCard,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: context.qfBorder),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              ExcludeSemantics(
-                                child: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: context.qfBrandHighlight.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(Icons.smartphone_rounded, color: context.qfBrandHighlight, size: 20),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isDesktopSplit = constraints.maxWidth >= 960;
+                  final isDark = context.qfIsDark;
+
+                  final deviceCard = Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: context.qfCard,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: context.qfBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: context.qfSubtle,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: context.qfBorder),
                                 ),
+                                child: Icon(Icons.smartphone_rounded, color: context.qfTextPrimary, size: 20),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${draft.brandName ?? 'Device'} ${draft.modelName ?? ''}'.trim(),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${draft.brandName ?? 'Device'} ${draft.modelName ?? ''}'.trim(),
+                                    style: TextStyle(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 16.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.qfTextPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Selected for doorstep diagnosis & repair',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      color: context.qfTextSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Divider(color: context.qfDivider),
+                        ),
+                        Text(
+                          'SELECTED MODULES',
+                          style: AppTypography.mono(
+                            dark: isDark,
+                            color: context.qfTextSecondary,
+                            size: 10.5,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (draft.selectedServiceNames.isEmpty)
+                          Text(
+                            'Diagnostic Inspection Request',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: context.qfTextPrimary,
+                            ),
+                          )
+                        else
+                          ...draft.selectedServiceNames.map(
+                            (s) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.check_circle_rounded, color: context.qfSuccessText, size: 16),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      s,
                                       style: TextStyle(
                                         fontFamily: 'Inter',
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
                                         color: context.qfTextPrimary,
                                       ),
                                     ),
-                                    Text(
-                                      'Selected for doorstep diagnosis & repair',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 12,
-                                        color: context.qfTextSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(color: context.qfDivider),
-                          ),
-                          Text(
-                            'SELECTED SERVICES',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              color: context.qfTextSecondary,
                             ),
                           ),
+                        if (draft.problemDescription != null && draft.problemDescription!.isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          if (draft.selectedServiceNames.isEmpty)
-                            Text(
-                              'Diagnostic Inspection Request',
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: context.qfSubtle,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: context.qfBorder),
+                            ),
+                            child: Text(
+                              'Notes: ${draft.problemDescription}',
                               style: TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: context.qfTextPrimary,
-                              ),
-                            )
-                          else
-                            ...draft.selectedServiceNames.map(
-                              (s) => Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.check_circle_rounded, color: context.qfSuccessText, size: 16),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        s,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: context.qfTextPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                fontSize: 12,
+                                color: context.qfTextSecondary,
+                                fontStyle: FontStyle.italic,
                               ),
                             ),
-                          if (draft.problemDescription != null && draft.problemDescription!.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: context.qfSubtle,
-                                borderRadius: BorderRadius.circular(10),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+
+                  final pickupCard = Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: context.qfCard,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: context.qfBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: context.qfSubtle,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: context.qfBorder),
+                                ),
+                                child: Icon(Icons.schedule_rounded, color: context.qfAccentText, size: 20),
                               ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    draft.pickupDate != null
+                                        ? DateFormat('EEE, dd MMM yyyy').format(draft.pickupDate!)
+                                        : 'Tomorrow',
+                                    style: TextStyle(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.qfTextPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    draft.pickupTimeSlot ?? '9:00 AM – 12:00 PM',
+                                    style: AppTypography.mono(
+                                      dark: isDark,
+                                      color: context.qfAccentText,
+                                      size: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Divider(color: context.qfDivider),
+                        ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.location_on_rounded, color: context.qfTextSecondary, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
                               child: Text(
-                                'Notes: ${draft.problemDescription}',
+                                draft.fullAddress.isEmpty ? 'Address not specified' : draft.fullAddress,
                                 style: TextStyle(
                                   fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  color: context.qfTextSecondary,
-                                  fontStyle: FontStyle.italic,
+                                  fontSize: 13,
+                                  color: context.qfTextPrimary,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  );
 
-                    const SizedBox(height: 12),
-
-                    // 2. Pickup & Address Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: context.qfCard,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: context.qfBorder),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              ExcludeSemantics(
-                                child: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.accent.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(Icons.schedule_rounded, color: context.qfTextPrimary, size: 20),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      draft.pickupDate != null
-                                          ? DateFormat('EEE, dd MMM yyyy').format(draft.pickupDate!)
-                                          : 'Tomorrow',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800,
-                                        color: context.qfTextPrimary,
-                                      ),
-                                    ),
-                                    Text(
-                                      draft.pickupTimeSlot ?? '9:00 AM – 12:00 PM',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: context.qfBrandHighlight,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(color: context.qfDivider),
-                          ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.location_on_rounded, color: context.qfTextSecondary, size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  draft.fullAddress.isEmpty ? 'Address not specified' : draft.fullAddress,
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 13,
-                                    color: context.qfTextPrimary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                  final pricingCard = Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: context.qfCard,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: context.qfBorder),
                     ),
-
-                    const SizedBox(height: 12),
-
-                    // 3. Pricing Breakdown Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: context.qfCard,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: context.qfBorder),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Estimated Price Breakdown',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: context.qfTextPrimary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                'Pay Post-Repair',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.qfSuccessText,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          _BillRow(
-                            label: 'Estimated Hardware & Service',
-                            value: draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'On Inspection',
-                          ),
-                          const SizedBox(height: 8),
-                          _BillRow(
-                            label: 'Doorstep Pickup & Return',
-                            value: 'FREE',
-                            struckValue: '₹149',
-                            valueColor: context.qfSuccessText,
-                          ),
-                          const SizedBox(height: 8),
-                          _BillRow(
-                            label: '6-Month Protection Warranty',
-                            value: 'INCLUDED',
-                            valueColor: context.qfBrandHighlight,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Divider(color: context.qfDivider),
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Total Estimated Cost',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: context.qfTextPrimary,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Final quote confirmed post-lab diagnosis',
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 11.5,
-                                        color: context.qfTextSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'On Inspection',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: context.qfBrandHighlight,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Assurance Box
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.shield_outlined, color: context.qfTextPrimary, size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'No advance payment required. Inspect your repaired device at doorstep before paying.',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                color: context.qfTextPrimary,
-                                fontWeight: FontWeight.w600,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-            ),
-
-            QFFlowBottomBar(
-              maxWidth: 760,
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 2,
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'TOTAL ESTIMATE',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: context.qfTextSecondary,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Estimated Breakdown',
+                                style: TextStyle(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.qfTextPrimary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'PAY POST-REPAIR',
+                              style: AppTypography.mono(
+                                dark: isDark,
+                                color: context.qfSuccessText,
+                                size: 10.5,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'Free Diagnosis',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: context.qfTextPrimary,
+                        const SizedBox(height: 14),
+                        _BillRow(
+                          label: 'Estimated Hardware & Service',
+                          value: draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'On Inspection',
+                        ),
+                        const SizedBox(height: 8),
+                        _BillRow(
+                          label: 'Doorstep Pickup & Return',
+                          value: 'FREE',
+                          struckValue: '₹149',
+                          valueColor: context.qfSuccessText,
+                        ),
+                        const SizedBox(height: 8),
+                        _BillRow(
+                          label: '180-Day Protection Warranty',
+                          value: 'INCLUDED',
+                          valueColor: context.qfAccentText,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Divider(color: context.qfDivider),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Total Estimated Cost',
+                                    style: TextStyle(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: context.qfTextPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Confirmed post-lab diagnosis',
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11.5,
+                                      color: context.qfTextSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'On Inspection',
+                              style: AppTypography.price(dark: isDark, size: 20),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+
+                  final assuranceCard = Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: isDark ? 0.14 : 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.shield_outlined, color: context.qfAccentText, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '₹0 advance payment required. Test your repaired phone at doorstep before paying.',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              color: context.qfTextPrimary,
+                              fontWeight: FontWeight.w600,
+                              height: 1.35,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: QFButton(
-                      label: 'Confirm Booking',
-                      variant: QFButtonVariant.accent,
-                      suffixIcon: Icons.arrow_forward_rounded,
-                      isLoading: _isSubmitting,
-                      height: 52,
-                      onPressed: _isSubmitting
-                          ? null
-                          : () {
-                              if (auth.isAuthenticated) {
-                                _submitBooking(draft);
-                              } else {
-                                _showAuthSheet(draft);
-                              }
-                            },
-                    ),
-                  ),
-                ],
+                  );
+
+                  final confirmBtn = QFButton(
+                    label: 'Confirm Booking',
+                    variant: QFButtonVariant.accent,
+                    suffixIcon: Icons.arrow_forward_rounded,
+                    isLoading: _isSubmitting,
+                    height: 52,
+                    onPressed: _isSubmitting
+                        ? null
+                        : () {
+                            if (auth.isAuthenticated) {
+                              _submitBooking(draft);
+                            } else {
+                              _showAuthSheet(draft);
+                            }
+                          },
+                  );
+
+                  if (isDesktopSplit) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: QFResponsiveContainer(
+                        maxWidth: 1080,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 7,
+                              child: Column(
+                                children: [
+                                  deviceCard,
+                                  const SizedBox(height: 14),
+                                  pickupCard,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              flex: 5,
+                              child: Column(
+                                children: [
+                                  pricingCard,
+                                  const SizedBox(height: 14),
+                                  assuranceCard,
+                                  const SizedBox(height: 16),
+                                  confirmBtn,
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: QFResponsiveContainer(
+                          maxWidth: 760,
+                          child: ListView(
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              deviceCard,
+                              const SizedBox(height: 12),
+                              pickupCard,
+                              const SizedBox(height: 12),
+                              pricingCard,
+                              const SizedBox(height: 12),
+                              assuranceCard,
+                              const SizedBox(height: 16),
+                            ],
+                          ),
+                        ),
+                      ),
+                      QFFlowBottomBar(
+                        maxWidth: 760,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'TOTAL ESTIMATE',
+                                    style: AppTypography.mono(
+                                      dark: isDark,
+                                      color: context.qfTextSecondary,
+                                      size: 10,
+                                      letterSpacing: 0.7,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    draft.estimatedCost > 0
+                                        ? '₹${draft.estimatedCost.toInt()}'
+                                        : 'Free Diagnosis',
+                                    style: AppTypography.price(dark: isDark, size: 18),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(flex: 3, child: confirmBtn),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

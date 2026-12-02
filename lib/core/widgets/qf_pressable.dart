@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../constants/app_colors.dart';
 
 class QFPressable extends StatefulWidget {
   final Widget child;
@@ -83,7 +84,7 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
     final bool isEnabled = widget.onTap != null;
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final focusColor = isDark ? const Color(0xFFEDB000) : const Color(0xFF003A26);
+    final focusColor = isDark ? AppColors.accent : AppColors.primary;
 
     Widget interactive = ConstrainedBox(
       constraints: widget.enforceMinTapTarget

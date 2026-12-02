@@ -136,7 +136,8 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF080C0A),
+                color: AppColors.darkBackground,
+                border: Border.all(color: AppColors.darkBorder),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Row(
@@ -146,7 +147,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.2),
+                        color: AppColors.accent.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(Icons.electric_moped_rounded, color: AppColors.accent, size: 24),
@@ -160,16 +161,20 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                         Text(
                           'Assigned Vehicle: KA-03-QF-9081',
                           style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+                            fontFamily: 'SpaceMono',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),
                         SizedBox(height: 2),
                         Text(
                           'ESD Clean Kit & Thermal Diagnostics Onboard',
-                          style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Color(0xFFA7BDB4)),
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11.5,
+                            color: AppColors.darkTextSecondary,
+                          ),
                         ),
                       ],
                     ),

@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quickfix/core/constants/app_colors.dart';
-import 'package:quickfix/core/constants/app_spacing.dart';
+import 'package:quickfix/core/constants/app_typography.dart';
+import 'package:quickfix/core/theme/theme_provider.dart';
+import 'package:quickfix/core/widgets/qf_animated_pulse.dart';
 import 'package:quickfix/core/widgets/qf_error_view.dart';
 import 'package:quickfix/core/widgets/qf_pressable.dart';
 import 'package:quickfix/core/widgets/qf_responsive.dart';
@@ -11,6 +13,7 @@ import 'package:quickfix/core/widgets/qf_shimmer.dart';
 import 'package:quickfix/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:quickfix/features/booking/presentation/controllers/booking_flow_controller.dart';
 import 'package:quickfix/features/catalog/data/catalog_repository.dart';
+import 'package:quickfix/features/catalog/domain/models/brand_model.dart';
 import 'package:quickfix/features/catalog/domain/models/repair_service_model.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -21,84 +24,131 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const int _virtualPageBase = 300;
-  late final PageController _heroController;
-  int _currentHeroIndex = 0;
+  String _selectedLocation = 'Indiranagar, Bengaluru';
+  String _shortArea = 'Indiranagar';
+  String _etaMins = '30m';
+  String _techSummary = '14 Techs live • 30-min arrival';
 
-  String _selectedLocation = 'Indiranagar, Bangalore';
-  String _techSummary = '14 Technicians active • 30-min doorstep';
-  final Set<String> _favoriteServices = {};
-
-  final List<Map<String, dynamic>> _heroSlides = const [
+  static const _featuredModules = [
     {
-      'headline': 'Instant Display\nReplacement.',
-      'sub': 'Fast, reliable doorstep screen replacement.',
-      'step2': 'Tested Glass',
-      'cta': 'Claim Offer',
+      'code': 'MOD 01',
+      'title': 'Display & OLED',
+      'subtitle': '120Hz TrueTone Calibrated Glass',
+      'price': 'From ₹1,499',
       'category': 'SCREEN',
-      'type': 'display',
-      'gradient': [Color(0xFF07271B), Color(0xFF033F27), Color(0xFF075739)],
+      'icon': Icons.smartphone_outlined,
     },
     {
-      'headline': 'Battery Running\nLow?',
-      'sub': 'Get your battery replaced by certified experts.',
-      'step2': 'Genuine Cells',
-      'cta': 'Swap Battery',
+      'code': 'MOD 02',
+      'title': 'OEM Battery',
+      'subtitle': 'Zero-Cycle 100% Cell Health',
+      'price': 'From ₹799',
       'category': 'BATTERY',
-      'type': 'battery',
-      'gradient': [Color(0xFF092218), Color(0xFF063A25), Color(0xFF0B4E33)],
-    },
-    {
-      'headline': 'Your Device Deserves\nExpert Care.',
-      'sub': 'Professional repairs. Trusted technicians.',
-      'step2': 'Data Safe',
-      'cta': 'Book Repair',
-      'category': 'DIAGNOSTICS',
-      'type': 'expert',
-      'gradient': [Color(0xFF052014), Color(0xFF043722), Color(0xFF0C5035)],
+      'icon': Icons.battery_charging_full_rounded,
     },
   ];
 
-  @override
-  void initState() {
-    super.initState();
-    _heroController = PageController(initialPage: _virtualPageBase, viewportFraction: 1.0);
-  }
+  static const _compactModules = [
+    {
+      'code': 'MOD 03',
+      'title': 'Charging Port',
+      'subtitle': 'USB-C & Fast Charge',
+      'price': 'From ₹699',
+      'category': 'CHARGING',
+      'icon': Icons.usb_rounded,
+    },
+    {
+      'code': 'MOD 04',
+      'title': 'Back Glass',
+      'subtitle': 'Factory Laser Seal',
+      'price': 'From ₹1,199',
+      'category': 'BODY',
+      'icon': Icons.flip_to_back_rounded,
+    },
+    {
+      'code': 'MOD 05',
+      'title': 'Camera & Lens',
+      'subtitle': 'OIS & Sapphire Glass',
+      'price': 'From ₹1,499',
+      'category': 'CAMERA',
+      'icon': Icons.camera_alt_outlined,
+    },
+    {
+      'code': 'MOD 06',
+      'title': 'Speaker & Mic',
+      'subtitle': 'Acoustic Mesh Clean',
+      'price': 'From ₹599',
+      'category': 'AUDIO',
+      'icon': Icons.graphic_eq_rounded,
+    },
+  ];
 
-  @override
-  void dispose() {
-    _heroController.dispose();
-    super.dispose();
-  }
-
-  void _startBooking({String? category}) {
+  void _startCategoryFlow(String? category) {
     HapticFeedback.lightImpact();
     ref.read(bookingFlowProvider.notifier).startWithCategory(category);
     context.push('/select-brand');
   }
 
-  void _showLocationModal() {
+  void _startBrandFlow(BrandModel brand) {
     HapticFeedback.lightImpact();
+    final controller = ref.read(bookingFlowProvider.notifier);
+    controller.resetDraft();
+    controller.selectBrand(brand.id, brand.name);
+    context.push('/select-model');
+  }
+
+  void _showLocationSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (ctx) {
         const locations = [
-          {'area': 'Indiranagar, Bangalore', 'sub': '14 Technicians active • 30-min doorstep'},
-          {'area': 'Koramangala, Bangalore', 'sub': '18 Technicians active • 25-min doorstep'},
-          {'area': 'HSR Layout, Bangalore', 'sub': '12 Technicians active • 30-min doorstep'},
-          {'area': 'Whitefield, Bangalore', 'sub': '9 Technicians active • 45-min doorstep'},
-          {'area': 'Jayanagar, Bangalore', 'sub': '15 Technicians active • 35-min doorstep'},
-          {'area': 'Marathahalli, Bangalore', 'sub': '11 Technicians active • 30-min doorstep'},
+          {
+            'area': 'Indiranagar, Bengaluru',
+            'short': 'Indiranagar',
+            'eta': '30m',
+            'sub': '14 Techs live • 30-min arrival',
+          },
+          {
+            'area': 'Koramangala, Bengaluru',
+            'short': 'Koramangala',
+            'eta': '25m',
+            'sub': '18 Techs live • 25-min arrival',
+          },
+          {
+            'area': 'HSR Layout, Bengaluru',
+            'short': 'HSR Layout',
+            'eta': '30m',
+            'sub': '12 Techs live • 30-min arrival',
+          },
+          {
+            'area': 'Whitefield, Bengaluru',
+            'short': 'Whitefield',
+            'eta': '45m',
+            'sub': '9 Techs live • 45-min arrival',
+          },
+          {
+            'area': 'Jayanagar, Bengaluru',
+            'short': 'Jayanagar',
+            'eta': '35m',
+            'sub': '15 Techs live • 35-min arrival',
+          },
+          {
+            'area': 'Marathahalli, Bengaluru',
+            'short': 'Marathahalli',
+            'eta': '30m',
+            'sub': '11 Techs live • 30-min arrival',
+          },
         ];
 
         return Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           decoration: BoxDecoration(
             color: ctx.qfSurface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: ctx.qfBorder)),
           ),
           child: SafeArea(
             top: false,
@@ -110,7 +160,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 children: [
                   Center(
                     child: Container(
-                      width: 44,
+                      width: 40,
                       height: 4,
                       decoration: BoxDecoration(
                         color: ctx.qfBorder,
@@ -118,20 +168,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
-                      ExcludeSemantics(
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: ctx.qfBrandHighlight.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(Icons.location_on_rounded, color: ctx.qfBrandHighlight, size: 22),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
                         child: Semantics(
                           header: true,
@@ -139,21 +178,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Select Service Location',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: ctx.qfTextPrimary,
+                                'DISPATCH HUB',
+                                style: AppTypography.mono(
+                                  dark: ctx.qfIsDark,
+                                  color: ctx.qfAccentText,
+                                  size: 10.5,
+                                  letterSpacing: 0.9,
                                 ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
-                                'Fast doorstep technicians in Bengaluru',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  color: ctx.qfTextSecondary,
-                                ),
+                                'Select Service Location',
+                                style: AppTypography.title(dark: ctx.qfIsDark),
                               ),
                             ],
                           ),
@@ -167,21 +203,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Flexible(
                     child: SingleChildScrollView(
+                      physics: qfScrollPhysics,
                       child: Column(
                         children: locations.map((loc) {
                           final area = loc['area']!;
                           final sub = loc['sub']!;
                           final isCur = area == _selectedLocation;
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.only(bottom: 8),
                             child: QFPressable(
                               onTap: () {
                                 HapticFeedback.lightImpact();
                                 setState(() {
                                   _selectedLocation = area;
+                                  _shortArea = loc['short']!;
+                                  _etaMins = loc['eta']!;
                                   _techSummary = sub;
                                 });
                                 Navigator.pop(ctx);
@@ -189,24 +228,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               selected: isCur,
                               semanticLabel: '$area, $sub',
                               excludeChildSemantics: true,
-                              pressedScale: 0.98,
                               child: Container(
-                                padding: const EdgeInsets.all(14),
+                                constraints: const BoxConstraints(minHeight: 58),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: isCur
-                                      ? ctx.qfBrandHighlight.withValues(alpha: 0.08)
-                                      : ctx.qfSubtle,
+                                  color: isCur ? ctx.qfSubtle : ctx.qfCard,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: isCur ? ctx.qfBrandHighlight : ctx.qfBorder,
+                                    color: isCur ? AppColors.accent : ctx.qfBorder,
                                     width: isCur ? 1.5 : 1,
                                   ),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
-                                      isCur ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                      color: isCur ? ctx.qfBrandHighlight : ctx.qfTextSecondary,
+                                      isCur
+                                          ? Icons.radio_button_checked_rounded
+                                          : Icons.radio_button_unchecked_rounded,
+                                      color: isCur ? ctx.qfAccentText : ctx.qfTextSecondary,
                                       size: 20,
                                     ),
                                     const SizedBox(width: 12),
@@ -216,23 +255,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         children: [
                                           Text(
                                             area,
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 14,
-                                              fontWeight: isCur ? FontWeight.w800 : FontWeight.w600,
-                                              color: ctx.qfTextInk,
-                                            ),
+                                            style: AppTypography.bodyMedium(dark: ctx.qfIsDark),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
                                             sub,
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 11.5,
-                                              color: ctx.qfTextSecondary,
-                                            ),
+                                            style: AppTypography.caption(dark: ctx.qfIsDark),
                                           ),
                                         ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: ctx.qfSubtle,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: ctx.qfBorder),
+                                      ),
+                                      child: Text(
+                                        loc['eta']!,
+                                        style: AppTypography.mono(
+                                          dark: ctx.qfIsDark,
+                                          color: ctx.qfTextPrimary,
+                                          size: 11,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -253,1016 +299,1268 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.qfBg,
-      body: SingleChildScrollView(
-        physics: qfScrollPhysics,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeaderSection(context),
-            QFResponsiveContainer(
-              maxWidth: 1080,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildPopularServicesSection(context),
-                  _buildTrustValueProposition(context),
-                ],
-              ),
-            ),
-          ],
-        ),
+  void _showSpotlightBrandSearch(BuildContext context) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => _SpotlightSearchModal(
+        onPickBrand: (brand) {
+          Navigator.pop(ctx);
+          _startBrandFlow(brand);
+        },
+        onBrowseAll: () {
+          Navigator.pop(ctx);
+          _startCategoryFlow(null);
+        },
       ),
     );
   }
 
-  Widget _buildHeaderSection(BuildContext context) {
-    final topPadding = MediaQuery.paddingOf(context).top;
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
+    final brandsAsync = ref.watch(brandsListProvider);
+    final popularRepairsAsync = ref.watch(popularRepairsProvider);
+    final isWide = MediaQuery.sizeOf(context).width >= 760;
 
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFF080C0A),
-      child: QFResponsiveContainer(
-        maxWidth: 1080,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(height: topPadding + 12),
+    return Scaffold(
+      backgroundColor: context.qfBg,
+      body: SafeArea(
+        child: CustomScrollView(
+          physics: qfScrollPhysics,
+          slivers: [
+            // 1. Slim Studio Header
+            SliverToBoxAdapter(
+              child: QFResponsiveContainer(
+                maxWidth: 1120,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                child: _buildStudioHeader(context, auth),
+              ),
+            ),
 
-            // Top Bar: Logo + Sign In / Account Pill
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Semantics(
-                    header: true,
-                    label: 'QuickFix Pro',
-                    excludeSemantics: true,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        RichText(
-                          text: const TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'quick',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  letterSpacing: -0.9,
-                                ),
-                              ),
-                              TextSpan(
-                                text: 'fix',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.accent,
-                                  letterSpacing: -0.9,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.16),
-                            border: Border.all(color: AppColors.accent, width: 1.2),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'PRO',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.accent,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  if (auth.isAuthenticated)
+            // 2. Hero Editorial Title & Command Search Bar
+            SliverToBoxAdapter(
+              child: QFResponsiveContainer(
+                maxWidth: 1120,
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     QFPressable(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        context.go('/profile');
-                      },
-                      semanticLabel: 'Account profile: ${auth.user?.name ?? 'Signed in'}',
+                      onTap: () => _showLocationSheet(context),
+                      semanticLabel:
+                          'Current location $_selectedLocation, arrival $_etaMins. Tap to change.',
                       excludeChildSemantics: true,
-                      focusBorderRadius: 24,
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          border: Border.all(color: AppColors.accent.withValues(alpha: 0.8), width: 1.2),
-                          borderRadius: BorderRadius.circular(24),
+                          color: context.qfSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: context.qfBorder),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.account_circle_rounded, color: AppColors.accent, size: 18),
+                            const ExcludeSemantics(
+                              child: QFAnimatedPulse(
+                                size: 7,
+                                glowRadius: 12,
+                                color: AppColors.accent,
+                                showCoreGlow: false,
+                              ),
+                            ),
                             const SizedBox(width: 8),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 120),
+                            Flexible(
                               child: Text(
-                                auth.user?.name ?? 'Account',
+                                '$_etaMins • $_shortArea • $_techSummary'.toUpperCase(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                                style: AppTypography.mono(
+                                  dark: context.qfIsDark,
+                                  color: context.qfTextPrimary,
+                                  size: 10.5,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    QFPressable(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        context.push('/auth/login');
-                      },
-                      semanticLabel: 'Sign in with mobile number',
-                      excludeChildSemantics: true,
-                      focusBorderRadius: 24,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.login_rounded, color: Colors.white, size: 16),
-                            SizedBox(width: 6),
-                            Text(
-                              'Sign in',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: context.qfTextSecondary,
                             ),
                           ],
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            // Location Selector Row (Integrated cleanly in header — eliminates duplicate bottom banner)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: QFPressable(
-                onTap: _showLocationModal,
-                semanticLabel: 'Change service location. Current: $_selectedLocation, $_techSummary',
-                excludeChildSemantics: true,
-                pressedScale: 0.98,
-                focusBorderRadius: 12,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.location_on_rounded, size: 16, color: AppColors.accent),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          '$_selectedLocation • ${_techSummary.split('•').first.trim()}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.92),
-                          ),
+                    const SizedBox(height: 12),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Precision hardware care.\nAt your door in 30 mins.',
+                        style: AppTypography.display(dark: context.qfIsDark).copyWith(
+                          fontSize: isWide ? 34 : 27,
+                          height: 1.08,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 20),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildCommandSearchBar(context),
+                  ],
                 ),
               ),
             ),
 
-            const SizedBox(height: 10),
-
-            // Search Bar Action
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: QFPressable(
-                onTap: () => _startBooking(),
-                semanticLabel: 'Search a device or repair, opens brand selection',
-                excludeChildSemantics: true,
-                pressedScale: 0.99,
-                focusBorderRadius: 30,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(30),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.16),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.search_rounded, color: AppColors.primary, size: 22),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Search a device or repair (iPhone, Samsung, Pixel...)',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14,
-                            color: AppColors.textSecondaryAccessibleLight,
-                            fontWeight: FontWeight.w500,
+            // 3. Supported Brands Fast-Launch Rail
+            SliverToBoxAdapter(
+              child: QFResponsiveContainer(
+                maxWidth: 1120,
+                padding: const EdgeInsets.only(bottom: 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'SELECT HARDWARE BRAND',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.mono(
+                                dark: context.qfIsDark,
+                                color: context.qfTextSecondary,
+                                size: 10.5,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
                           ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 8),
+                          QFPressable(
+                            onTap: () => _startCategoryFlow(null),
+                            semanticLabel: 'View all 21 brands and 1,619 phone models',
+                            excludeChildSemantics: true,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'ALL 21 BRANDS',
+                                    style: AppTypography.mono(
+                                      dark: context.qfIsDark,
+                                      color: context.qfAccentText,
+                                      size: 10.5,
+                                      letterSpacing: 0.7,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 14,
+                                    color: context.qfAccentText,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildBrandQuickRail(context, brandsAsync),
+                  ],
                 ),
               ),
             ),
 
-            const SizedBox(height: 20),
-            _buildHeroCarousel(context),
-            const SizedBox(height: 24),
+            // 4. Asymmetric Hardware Bento Grid (2 Featured + 4 Compact + 1 Strip)
+            SliverToBoxAdapter(
+              child: QFResponsiveContainer(
+                maxWidth: 1120,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'REPAIR MODULES',
+                      style: AppTypography.mono(
+                        dark: context.qfIsDark,
+                        color: context.qfTextSecondary,
+                        size: 10.5,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildBentoGrid(context, isWide),
+                  ],
+                ),
+              ),
+            ),
+
+            // 5. Express Doorstep Services (Live Catalog / Pricing)
+            SliverToBoxAdapter(
+              child: QFResponsiveContainer(
+                maxWidth: 1120,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+                child: _buildExpressServicesSection(context, popularRepairsAsync, isWide),
+              ),
+            ),
+
+            // 6. Hardware Lab Telemetry Trust Strip
+            SliverToBoxAdapter(
+              child: QFResponsiveContainer(
+                maxWidth: 1120,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                child: _buildTelemetryTrustBar(context),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeroCarousel(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final carouselHeight = (202.0 * textScale.clamp(1.0, 1.45)).clamp(202.0, 290.0);
+  Widget _buildStudioHeader(BuildContext context, dynamic auth) {
+    final isDark = context.qfIsDark;
+    final showTopActionsInline = MediaQuery.sizeOf(context).width < 840;
+    final String initials = auth.isAuthenticated && auth.user?.name != null
+        ? auth.user!.name!.trim().isNotEmpty
+            ? auth.user!.name!.trim()[0].toUpperCase()
+            : 'Q'
+        : '';
 
+    return Row(
+      children: [
+        Expanded(
+          child: showTopActionsInline
+              ? Text.rich(
+                  TextSpan(
+                    style: AppTypography.headline(dark: isDark).copyWith(fontSize: 22),
+                    children: const [
+                      TextSpan(text: 'quickfix'),
+                      TextSpan(
+                        text: '.',
+                        style: TextStyle(color: AppColors.accent),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : Text(
+                  'HARDWARE STUDIO',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.mono(
+                    dark: isDark,
+                    color: context.qfTextSecondary,
+                    size: 11,
+                    letterSpacing: 0.9,
+                  ),
+                ),
+        ),
+        const SizedBox(width: 8),
+        if (showTopActionsInline) ...[
+          IconButton(
+            tooltip: isDark ? 'Light Studio Mode' : 'Obsidian Dark Mode',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              ref.read(themeProvider.notifier).toggleTheme();
+            },
+            style: IconButton.styleFrom(
+              backgroundColor: context.qfSurface,
+              side: BorderSide(color: context.qfBorder),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            icon: Icon(
+              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              size: 19,
+              color: context.qfTextPrimary,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        QFPressable(
+          onTap: () => auth.isAuthenticated ? context.go('/profile') : context.push('/auth/login'),
+          semanticLabel: auth.isAuthenticated ? 'Account profile' : 'Sign in to account',
+          excludeChildSemantics: true,
+          child: Container(
+            height: 48,
+            padding: EdgeInsets.symmetric(horizontal: auth.isAuthenticated ? 14 : 14),
+            decoration: BoxDecoration(
+              color: context.qfPrimaryCtaBg,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                auth.isAuthenticated && initials.isNotEmpty ? initials : 'Sign In',
+                style: AppTypography.button(
+                  color: context.qfPrimaryCtaFg,
+                  size: 12.5,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCommandSearchBar(BuildContext context) {
+    final isDark = context.qfIsDark;
+    return QFPressable(
+      onTap: () => _showSpotlightBrandSearch(context),
+      semanticLabel: 'Search 1,619 phone models and repair services',
+      excludeChildSemantics: true,
+      child: Container(
+        height: 54,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: context.qfSurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.qfBorder, width: 1),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.search_rounded, size: 20, color: context.qfTextSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Search iPhone 16 Pro, S24 Ultra, OnePlus...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body(dark: isDark).copyWith(fontSize: 13.5),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: context.qfSubtle,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: context.qfBorder),
+              ),
+              child: Text(
+                '1,619 MODELS',
+                style: AppTypography.mono(
+                  dark: isDark,
+                  color: context.qfTextPrimary,
+                  size: 10,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrandQuickRail(BuildContext context, AsyncValue<List<BrandModel>> brandsAsync) {
+    return brandsAsync.when(
+      loading: () => SizedBox(
+        height: 76,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          scrollDirection: Axis.horizontal,
+          physics: qfScrollPhysics,
+          itemCount: 6,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, __) => const QFShimmer(width: 132, height: 76, borderRadius: 14),
+        ),
+      ),
+      error: (_, __) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: QFPressable(
+          onTap: () => ref.invalidate(brandsListProvider),
+          semanticLabel: 'Tap to retry loading supported phone brands',
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: context.qfSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: context.qfBorder),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.refresh_rounded, size: 18, color: context.qfAccentText),
+                const SizedBox(width: 10),
+                Text('Tap to load supported brands', style: AppTypography.bodyMedium(dark: context.qfIsDark)),
+              ],
+            ),
+          ),
+        ),
+      ),
+      data: (brands) {
+        final topBrands = brands.take(12).toList();
+        return SizedBox(
+          height: 76,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            physics: qfScrollPhysics,
+            itemCount: topBrands.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final brand = topBrands[index];
+              return QFPressable(
+                onTap: () => _startBrandFlow(brand),
+                semanticLabel: 'Repair ${brand.name} device',
+                excludeChildSemantics: true,
+                child: Container(
+                  height: 76,
+                  constraints: const BoxConstraints(minWidth: 132),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: context.qfCard,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: context.qfBorder, width: 1),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: context.qfBorder, width: 1),
+                        ),
+                        child: Image.asset(
+                          brand.assetPath,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) {
+                            if (brand.logoUrl != null && brand.logoUrl!.isNotEmpty) {
+                              return Image.network(
+                                brand.logoUrl!,
+                                fit: BoxFit.contain,
+                                cacheWidth: 120,
+                                errorBuilder: (_, __, ___) => Center(
+                                  child: Text(
+                                    brand.name.substring(0, 1).toUpperCase(),
+                                    style: AppTypography.title(color: AppColors.primary),
+                                  ),
+                                ),
+                              );
+                            }
+                            return Center(
+                              child: Text(
+                                brand.name.substring(0, 1).toUpperCase(),
+                                style: AppTypography.title(color: AppColors.primary),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            brand.name,
+                            style: AppTypography.subtitle(dark: context.qfIsDark).copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          Text(
+                            'REPAIR →',
+                            style: AppTypography.mono(
+                              dark: context.qfIsDark,
+                              color: context.qfTextSecondary,
+                              size: 9.5,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBentoGrid(BuildContext context, bool isWide) {
+    final isDark = context.qfIsDark;
     return Column(
       children: [
-        Semantics(
-          label: 'Promotional highlights, slide ${_currentHeroIndex + 1} of ${_heroSlides.length}',
-          child: SizedBox(
-            height: carouselHeight,
-            child: Stack(
-              children: [
-                PageView.builder(
-                  controller: _heroController,
-                  physics: qfScrollPhysics,
-                  onPageChanged: (virtualIndex) {
-                    setState(() => _currentHeroIndex = virtualIndex % _heroSlides.length);
-                  },
-                  itemBuilder: (context, virtualIndex) {
-                    final slideIndex = virtualIndex % _heroSlides.length;
-                    final slide = _heroSlides[slideIndex];
+        // Row 1: Two Primary Hardware Modules (50/50 split)
+        Row(
+          children: [
+            Expanded(
+              child: _FeaturedBentoModuleCard(
+                module: _featuredModules[0],
+                highlightCorner: true,
+                onTap: () => _startCategoryFlow(_featuredModules[0]['category'] as String),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _FeaturedBentoModuleCard(
+                module: _featuredModules[1],
+                highlightCorner: false,
+                onTap: () => _startCategoryFlow(_featuredModules[1]['category'] as String),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: slide['gradient'] as List<Color>,
-                          ),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 1,
-                          ),
+        // Row 2: 4 Compact Modules (4-across desktop / 2x2 mobile)
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols = constraints.maxWidth >= 680 ? 4 : 2;
+            const spacing = 10.0;
+            final cardWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: _compactModules.map((mod) {
+                return SizedBox(
+                  width: cardWidth,
+                  child: _CompactBentoModuleCard(
+                    module: mod,
+                    onTap: () => _startCategoryFlow(mod['category'] as String),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+
+        // Row 3: Logic Board & 32-Point Hardware Diagnostic Strip
+        QFPressable(
+          onTap: () => _startCategoryFlow('WATER'),
+          semanticLabel: 'Logic Board and 32-Point Hardware Diagnostic, starting at 999 rupees',
+          excludeChildSemantics: true,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 68),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: context.qfCard,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.qfBorder),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: context.qfSubtle,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: context.qfBorder),
+                  ),
+                  child: Icon(
+                    Icons.memory_rounded,
+                    size: 20,
+                    color: context.qfTextPrimary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'MOD 07 • DIAGNOSTIC & LIQUID CARE',
+                        style: AppTypography.mono(
+                          dark: isDark,
+                          color: context.qfAccentText,
+                          size: 10,
+                          letterSpacing: 0.7,
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Logic Board, Face ID & 32-Point Lab Checkup',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.subtitle(dark: isDark).copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: context.qfSubtle,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: context.qfBorder),
+                  ),
+                  child: Text(
+                    'BOOK →',
+                    style: AppTypography.mono(
+                      dark: isDark,
+                      color: context.qfTextPrimary,
+                      size: 10.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExpressServicesSection(
+    BuildContext context,
+    AsyncValue<List<RepairServiceModel>> popularAsync,
+    bool isWide,
+  ) {
+    final isDark = context.qfIsDark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'TRANSPARENT PRICING',
+                    style: AppTypography.mono(
+                      dark: isDark,
+                      color: context.qfTextSecondary,
+                      size: 10.5,
+                      letterSpacing: 0.9,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Express Doorstep Repairs',
+                      style: AppTypography.title(dark: isDark),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            QFPressable(
+              onTap: () => _startCategoryFlow(null),
+              semanticLabel: 'Compare all repair prices',
+              excludeChildSemantics: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                child: Text(
+                  'CONFIGURE DEVICE →',
+                  style: AppTypography.mono(
+                    dark: isDark,
+                    color: context.qfAccentText,
+                    size: 10.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        popularAsync.when(
+          loading: () => const Column(
+            children: [
+              QFShimmer(width: double.infinity, height: 76, borderRadius: 14),
+              SizedBox(height: 8),
+              QFShimmer(width: double.infinity, height: 76, borderRadius: 14),
+            ],
+          ),
+          error: (e, _) => QFErrorView(
+            title: 'Could not load repair rates',
+            message: 'Tap below to refresh live parts pricing.',
+            onRetry: () => ref.invalidate(popularRepairsProvider),
+          ),
+          data: (services) {
+            final top = services.take(isWide ? 4 : 4).toList();
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 680 ? 2 : 1;
+                const spacing = 10.0;
+                final width = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: top.map((s) {
+                    return SizedBox(
+                      width: width,
+                      child: QFPressable(
+                        onTap: () => _startCategoryFlow(s.category),
+                        semanticLabel: '${s.name}, ${s.priceDisplay}, tap to book',
+                        excludeChildSemantics: true,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 74),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: context.qfCard,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: context.qfBorder),
+                          ),
                           child: Row(
                             children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: context.qfSubtle,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: context.qfBorder),
+                                ),
+                                child: Icon(s.iconData, size: 20, color: context.qfTextPrimary),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
-                                flex: 6,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      slide['headline'] as String,
-                                      maxLines: 2,
+                                      s.name,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 21,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                        height: 1.15,
-                                        letterSpacing: -0.35,
+                                      style: AppTypography.subtitle(dark: isDark).copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      slide['sub'] as String,
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 12.5,
-                                        color: Colors.white.withValues(alpha: 0.85),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      maxLines: 2,
+                                      '${s.estimatedTime ?? '30 min'} • ${s.warrantyPeriod ?? '180-day warranty'}',
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        const ExcludeSemantics(
-                                          child: Icon(Icons.verified_rounded, size: 14, color: AppColors.accent),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: Text(
-                                            slide['step2'] as String,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 11.5,
-                                              color: Colors.white.withValues(alpha: 0.9),
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    QFPressable(
-                                      onTap: () => _startBooking(category: slide['category'] as String?),
-                                      semanticLabel: '${slide['cta']} for ${slide['headline']}',
-                                      excludeChildSemantics: true,
-                                      pressedScale: 0.95,
-                                      focusBorderRadius: AppSpacing.radiusXl,
-                                      child: Container(
-                                        constraints: const BoxConstraints(minHeight: 48),
-                                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.accent,
-                                          borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              slide['cta'] as String,
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: AppColors.primary,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            const Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.primary),
-                                          ],
-                                        ),
-                                      ),
+                                      style: AppTypography.caption(dark: isDark),
                                     ),
                                   ],
                                 ),
                               ),
-                              Expanded(
-                                flex: 4,
-                                child: ExcludeSemantics(
-                                  child: Center(child: _buildHeroArtwork(slide['type'] as String)),
-                                ),
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    s.priceDisplay,
+                                    style: AppTypography.price(dark: isDark, size: 15.5),
+                                  ),
+                                  if (s.mrpDisplay != null && !s.isPriceOnInspection)
+                                    Text(
+                                      s.mrpDisplay!,
+                                      style: AppTypography.mono(
+                                        dark: isDark,
+                                        color: context.qfTextSecondary,
+                                        size: 10.5,
+                                        weight: FontWeight.w400,
+                                      ).copyWith(decoration: TextDecoration.lineThrough),
+                                    ),
+                                ],
                               ),
                             ],
                           ),
                         ),
                       ),
                     );
-                  },
-                ),
-
-                // Accessible Prev / Next buttons for keyboard & desktop users
-                Positioned(
-                  left: 24,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: _CarouselArrowButton(
-                      tooltip: 'Previous slide',
-                      icon: Icons.chevron_left_rounded,
-                      onPressed: () => _heroController.previousPage(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 24,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: _CarouselArrowButton(
-                      tooltip: 'Next slide',
-                      icon: Icons.chevron_right_rounded,
-                      onPressed: () => _heroController.nextPage(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(_heroSlides.length, (index) {
-            final isSelected = index == _currentHeroIndex;
-            return Semantics(
-              button: true,
-              selected: isSelected,
-              label: 'Slide ${index + 1} of ${_heroSlides.length}',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  final currentPage = _heroController.page?.round() ?? _virtualPageBase;
-                  final delta = index - (currentPage % _heroSlides.length);
-                  _heroController.animateToPage(
-                    currentPage + delta,
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                    height: 4,
-                    width: isSelected ? 24 : 8,
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
+                  }).toList(),
+                );
+              },
             );
-          }),
+          },
         ),
       ],
     );
   }
 
-  Widget _buildHeroArtwork(String type) {
-    if (type == 'display') {
-      return SizedBox(
-        width: 100,
-        height: 115,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 58,
-              height: 98,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white70, width: 2),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF0C4D34), Color(0xFF136A49)],
-                ),
-              ),
-              child: const Center(
-                child: Icon(Icons.bolt_rounded, color: AppColors.accent, size: 28),
-              ),
-            ),
-            Positioned(
-              right: 2,
-              top: 6,
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
-                child: const Icon(Icons.build_rounded, size: 15, color: AppColors.primary),
-              ),
-            ),
-          ],
-        ),
-      );
-    } else if (type == 'battery') {
-      return SizedBox(
-        width: 100,
-        height: 115,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 54,
-              height: 92,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.accent, width: 1.8),
-                color: const Color(0xFF0A2B1D),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.battery_charging_full_rounded, color: AppColors.accent, size: 36),
-                  Text(
-                    '100%',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return SizedBox(
-      width: 100,
-      height: 115,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 76,
-            height: 54,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white60, width: 1.5),
-              color: const Color(0xFF093120),
-            ),
-            child: const Center(child: Icon(Icons.laptop_mac_rounded, color: Colors.white70, size: 28)),
-          ),
-          Positioned(
-            bottom: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(10)),
-              child: const Text(
-                'CERTIFIED',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPopularServicesSection(BuildContext context) {
-    final popularRepairsAsync = ref.watch(popularRepairsProvider);
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final listHeight = (276.0 * textScale.clamp(1.0, 1.45)).clamp(276.0, 380.0);
-
+  Widget _buildTelemetryTrustBar(BuildContext context) {
+    final isDark = context.qfIsDark;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Popular Services',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: context.qfTextPrimary,
-                            letterSpacing: -0.35,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Tap any repair to select your device model',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            color: context.qfTextSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _startBooking(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    foregroundColor: context.qfBrandHighlight,
-                  ),
-                  child: const Text(
-                    'See All',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          popularRepairsAsync.when(
-            loading: () => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: SizedBox(
-                height: 180,
-                child: Row(
-                  children: List.generate(
-                    3,
-                    (_) => const Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(right: 12),
-                        child: QFShimmer(width: double.infinity, height: 170, borderRadius: 20),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            error: (_, __) => QFErrorView(
-              title: 'Could not load services',
-              message: 'Please check your connection and retry.',
-              onRetry: () => ref.invalidate(popularRepairsProvider),
-            ),
-            data: (repairs) {
-              if (repairs.isEmpty) {
-                return QFEmptyView(
-                  title: 'No services available right now',
-                  message: 'Tap below to choose your device brand manually.',
-                  buttonLabel: 'Browse Brands',
-                  onAction: () => _startBooking(),
-                );
-              }
-              return SizedBox(
-                height: listHeight,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  physics: qfScrollPhysics,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  itemCount: repairs.length,
-                  itemBuilder: (context, index) => _buildServiceCard(context, repairs[index]),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildServiceCard(BuildContext context, RepairServiceModel svc) {
-    final svcId = svc.id;
-    final isFavorite = _favoriteServices.contains(svcId);
-    final mrpText = svc.mrpDisplay;
-
-    return Container(
-      width: 190,
-      margin: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       decoration: BoxDecoration(
-        color: context.qfCard,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-        border: Border.all(color: context.qfBorder, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: context.qfIsDark ? 0.2 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Top artwork + favorite button separated as sibling nodes so focus & semantics stay clean
-          Stack(
-            children: [
-              QFPressable(
-                onTap: () => _startBooking(category: svc.category),
-                semanticLabel: '${svc.name}, starting from ${svc.priceDisplay}',
-                excludeChildSemantics: true,
-                focusBorderRadius: 0,
-                child: Container(
-                  height: 124,
-                  width: double.infinity,
-                  color: AppColors.primaryDark,
-                  child: Stack(
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.accent.withValues(alpha: 0.16),
-                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
-                          ),
-                          child: Icon(svc.iconData, color: AppColors.accent, size: 30),
-                        ),
-                      ),
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE8F5E9),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            svc.badge ?? 'OEM Grade',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: IconButton(
-                  tooltip: isFavorite
-                      ? 'Remove ${svc.name} from favorites'
-                      : 'Add ${svc.name} to favorites',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black.withValues(alpha: 0.35),
-                    shape: const CircleBorder(),
-                  ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    setState(() {
-                      if (isFavorite) {
-                        _favoriteServices.remove(svcId);
-                      } else {
-                        _favoriteServices.add(svcId);
-                      }
-                    });
-                  },
-                  icon: Icon(
-                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    color: isFavorite ? AppColors.accent : Colors.white,
-                    size: 18,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          Expanded(
-            child: QFPressable(
-              onTap: () => _startBooking(category: svc.category),
-              semanticLabel: 'Book ${svc.name}, ${svc.description}, Starting from ${svc.priceDisplay}',
-              focusBorderRadius: 0,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      svc.name,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: context.qfTextPrimary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 3),
-                    Expanded(
-                      child: Text(
-                        svc.description,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: context.qfTextSecondary,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Starting from',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: context.qfTextSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          svc.priceDisplay,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                            color: context.qfBrandHighlight,
-                          ),
-                        ),
-                        if (mrpText != null) ...[
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Semantics(
-                              label: 'Original price $mrpText',
-                              excludeSemantics: true,
-                              child: Text(
-                                mrpText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11.5,
-                                  color: context.qfTextSecondary,
-                                  decoration: TextDecoration.lineThrough,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTrustValueProposition(BuildContext context) {
-    const guarantees = [
-      {'icon': Icons.bolt_rounded, 'title': '30-Min Arrival', 'sub': 'Rapid doorstep tech'},
-      {'icon': Icons.verified_user_rounded, 'title': '6-Mo Warranty', 'sub': 'Genuine OEM parts'},
-      {'icon': Icons.lock_outline_rounded, 'title': 'Safe & Tested', 'sub': 'Zero-wipe data policy'},
-    ];
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.qfCard,
-        borderRadius: BorderRadius.circular(20),
+        color: context.qfSurface,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: context.qfBorder),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: guarantees.map((g) {
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: MergeSemantics(
-                child: Column(
-                  children: [
-                    ExcludeSemantics(
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: context.qfBrandHighlight.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          g['icon'] as IconData,
-                          color: context.qfBrandHighlight,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      g['title'] as String,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: context.qfTextPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      g['sub'] as String,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11,
-                        color: context.qfTextSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            _TelemetryStatCell(
+              metric: '30 MIN',
+              label: 'Doorstep Arrival',
+              isDark: isDark,
+              highlightAccent: true,
             ),
-          );
-        }).toList(),
+            VerticalDivider(width: 1, thickness: 1, color: context.qfDivider),
+            _TelemetryStatCell(
+              metric: '180 DAYS',
+              label: 'Parts Warranty',
+              isDark: isDark,
+            ),
+            VerticalDivider(width: 1, thickness: 1, color: context.qfDivider),
+            _TelemetryStatCell(
+              metric: '₹0',
+              label: 'Upfront Advance',
+              isDark: isDark,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _CarouselArrowButton extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
+class _FeaturedBentoModuleCard extends StatelessWidget {
+  final Map<String, dynamic> module;
+  final bool highlightCorner;
+  final VoidCallback onTap;
 
-  const _CarouselArrowButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
+  const _FeaturedBentoModuleCard({
+    required this.module,
+    required this.highlightCorner,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: Colors.black.withValues(alpha: 0.32),
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
+    final isDark = context.qfIsDark;
+    final code = module['code'] as String;
+    final title = module['title'] as String;
+    final subtitle = module['subtitle'] as String;
+    final price = module['price'] as String;
+    final icon = module['icon'] as IconData;
+
+    return QFPressable(
+      onTap: onTap,
+      semanticLabel: '$title, $subtitle, $price',
+      excludeChildSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 158),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.qfCard,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.qfBorder, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  code,
+                  style: AppTypography.mono(
+                    dark: isDark,
+                    color: highlightCorner ? context.qfAccentText : context.qfTextSecondary,
+                    size: 10,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: context.qfSubtle,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: context.qfBorder),
+                  ),
+                  child: Icon(icon, size: 18, color: context.qfTextPrimary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.title(dark: isDark).copyWith(fontSize: 17),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption(dark: isDark),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    price,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono(
+                      dark: isDark,
+                      color: context.qfTextPrimary,
+                      size: 11.5,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_outward_rounded,
+                  size: 16,
+                  color: highlightCorner ? context.qfAccentText : context.qfTextSecondary,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      icon: Icon(icon, size: 22),
+    );
+  }
+}
+
+class _CompactBentoModuleCard extends StatelessWidget {
+  final Map<String, dynamic> module;
+  final VoidCallback onTap;
+
+  const _CompactBentoModuleCard({required this.module, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.qfIsDark;
+    final title = module['title'] as String;
+    final subtitle = module['subtitle'] as String;
+    final price = module['price'] as String;
+    final icon = module['icon'] as IconData;
+
+    return QFPressable(
+      onTap: onTap,
+      semanticLabel: '$title, $subtitle, $price',
+      excludeChildSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 112),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: context.qfCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: context.qfBorder, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: context.qfSubtle,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: context.qfBorder),
+                  ),
+                  child: Icon(icon, size: 17, color: context.qfTextPrimary),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    price,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: AppTypography.mono(
+                      dark: isDark,
+                      color: context.qfTextPrimary,
+                      size: 10.5,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.subtitle(dark: isDark).copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 14.5,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption(dark: isDark),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TelemetryStatCell extends StatelessWidget {
+  final String metric;
+  final String label;
+  final bool isDark;
+  final bool highlightAccent;
+
+  const _TelemetryStatCell({
+    required this.metric,
+    required this.label,
+    required this.isDark,
+    this.highlightAccent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: MergeSemantics(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              metric,
+              style: AppTypography.mono(
+                dark: isDark,
+                color: highlightAccent
+                    ? (isDark ? AppColors.accent : AppColors.accentAccessibleLight)
+                    : context.qfTextPrimary,
+                size: 14.5,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption(dark: isDark).copyWith(fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SpotlightSearchModal extends ConsumerStatefulWidget {
+  final ValueChanged<BrandModel> onPickBrand;
+  final VoidCallback onBrowseAll;
+
+  const _SpotlightSearchModal({
+    required this.onPickBrand,
+    required this.onBrowseAll,
+  });
+
+  @override
+  ConsumerState<_SpotlightSearchModal> createState() => _SpotlightSearchModalState();
+}
+
+class _SpotlightSearchModalState extends ConsumerState<_SpotlightSearchModal> {
+  final _ctrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.qfIsDark;
+    final brandsAsync = ref.watch(brandsListProvider);
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.82),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      decoration: BoxDecoration(
+        color: context.qfSurface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: context.qfBorder)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: QFResponsiveContainer(
+          maxWidth: 680,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.qfBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _ctrl,
+                      autofocus: true,
+                      onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                      style: AppTypography.bodyMedium(dark: isDark),
+                      decoration: InputDecoration(
+                        hintText: 'Type brand or model family (Apple, POCO, Nothing...)',
+                        prefixIcon: Icon(Icons.search_rounded, color: context.qfTextSecondary),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Close search',
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, color: context.qfTextSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'SUPPORTED MANUFACTURERS (21)',
+                style: AppTypography.mono(
+                  dark: isDark,
+                  color: context.qfTextSecondary,
+                  size: 10,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: brandsAsync.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (_, __) => Center(
+                    child: TextButton(
+                      onPressed: widget.onBrowseAll,
+                      child: const Text('Browse All Catalog Brands'),
+                    ),
+                  ),
+                  data: (brands) {
+                    final filtered = _query.isEmpty
+                        ? brands
+                        : brands.where((b) {
+                            return b.name.toLowerCase().contains(_query) ||
+                                (b.subtitle?.toLowerCase().contains(_query) ?? false);
+                          }).toList();
+
+                    if (filtered.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Pick a manufacturer to search 1,619 phone models.',
+                                style: AppTypography.body(dark: isDark),
+                              ),
+                              const SizedBox(height: 10),
+                              TextButton(
+                                onPressed: widget.onBrowseAll,
+                                child: const Text('Open Full Brand Directory →'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      physics: qfScrollPhysics,
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, i) {
+                        final b = filtered[i];
+                        return QFPressable(
+                          onTap: () => widget.onPickBrand(b),
+                          semanticLabel: 'Select ${b.name} devices',
+                          excludeChildSemantics: true,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 54),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: context.qfCard,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: context.qfBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: context.qfBorder),
+                                  ),
+                                  child: Image.asset(
+                                    b.assetPath,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => Center(
+                                      child: Text(
+                                        b.name.substring(0, 1),
+                                        style: AppTypography.subtitle(color: AppColors.primary),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(b.name, style: AppTypography.subtitle(dark: isDark)),
+                                      if (b.subtitle != null)
+                                        Text(
+                                          b.subtitle!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.caption(dark: isDark),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(Icons.chevron_right_rounded, color: context.qfTextSecondary),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

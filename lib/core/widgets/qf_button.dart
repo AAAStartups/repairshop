@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../constants/app_colors.dart';
 
 /// Button visual variants for the QuickFix design system.
 enum QFButtonVariant {
@@ -291,56 +292,46 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
 
     switch (widget.variant) {
       case QFButtonVariant.primary:
-        bgGradient ??= const LinearGradient(
-          colors: [Color(0xFF003A26), Color(0xFF005A3C)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-        fgColor = widget.textColor ?? Colors.white;
-        glowColor = const Color(0xFF003A26);
+        bgColor ??= isDark ? AppColors.darkTextPrimary : AppColors.primary;
+        fgColor = widget.textColor ?? (isDark ? AppColors.darkBackground : AppColors.white);
+        glowColor = Colors.transparent;
         break;
       case QFButtonVariant.accent:
-        bgGradient ??= const LinearGradient(
-          colors: [Color(0xFFEDB000), Color(0xFFFFC72C)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        );
-        fgColor = widget.textColor ?? const Color(0xFF003A26);
-        glowColor = const Color(0xFFEDB000);
+        bgColor ??= AppColors.accent;
+        fgColor = widget.textColor ?? AppColors.black;
+        glowColor = AppColors.accent;
         break;
       case QFButtonVariant.secondary:
-        bgColor ??= isDark ? const Color(0xFF1F2D27) : const Color(0xFFF1F6F3);
-        fgColor = widget.textColor ?? (isDark ? Colors.white : const Color(0xFF003A26));
-        borderColor ??= isDark
-            ? const Color(0xFF384942)
-            : const Color(0xFF7A8A83);
-        glowColor = const Color(0xFF003A26).withValues(alpha: 0.15);
+        bgColor ??= isDark ? AppColors.darkSubtle : AppColors.lightSubtle;
+        fgColor = widget.textColor ?? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
+        borderColor ??= isDark ? AppColors.darkBorder : AppColors.borderAccessibleLight;
+        glowColor = Colors.transparent;
         break;
       case QFButtonVariant.glass:
         bgColor ??= isDark
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.white.withValues(alpha: 0.72);
-        fgColor = widget.textColor ?? (isDark ? Colors.white : const Color(0xFF003A26));
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.78);
+        fgColor = widget.textColor ?? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
         borderColor ??= isDark
-            ? Colors.white.withValues(alpha: 0.25)
-            : const Color(0xFF7A8A83);
-        glowColor = Colors.white.withValues(alpha: 0.2);
+            ? Colors.white.withValues(alpha: 0.18)
+            : AppColors.borderAccessibleLight;
+        glowColor = Colors.transparent;
         break;
       case QFButtonVariant.outlined:
         bgColor ??= Colors.transparent;
-        fgColor = widget.textColor ?? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF003A26));
-        borderColor ??= fgColor;
-        glowColor = fgColor.withValues(alpha: 0.15);
+        fgColor = widget.textColor ?? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
+        borderColor ??= isDark ? AppColors.borderAccessibleDark : AppColors.borderAccessibleLight;
+        glowColor = Colors.transparent;
         break;
       case QFButtonVariant.ghost:
         bgColor ??= Colors.transparent;
-        fgColor = widget.textColor ?? (isDark ? Colors.white : const Color(0xFF003A26));
+        fgColor = widget.textColor ?? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary);
         glowColor = Colors.transparent;
         break;
     }
 
-    final effectiveRadius = widget.borderRadius;
-    final focusOutlineColor = isDark ? const Color(0xFFEDB000) : const Color(0xFF003A26);
+    final effectiveRadius = widget.borderRadius == 16 ? 14.0 : widget.borderRadius;
+    final focusOutlineColor = isDark ? AppColors.accent : AppColors.primary;
     final effectiveLabel = widget.semanticLabel ??
         (widget.isLoading ? '${widget.label}, loading' : widget.label);
 
@@ -387,26 +378,14 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
               List<BoxShadow> shadows = [];
               if (!isDisabled && widget.boxShadow != null) {
                 shadows = widget.boxShadow!;
-              } else if (!isDisabled && widget.variant != QFButtonVariant.ghost) {
-                if (widget.variant == QFButtonVariant.primary) {
-                  shadows = [
-                    BoxShadow(
-                      color: glowColor.withValues(alpha: (0.28 + (widget.showPulse ? pulseVal * 0.12 : 0.0)) * scale),
-                      blurRadius: 16.0 * scale + (widget.showPulse ? pulseVal * 8.0 : 0.0),
-                      offset: Offset(0, 7.0 * scale),
-                      spreadRadius: -2.0 + (widget.showPulse ? pulseVal * 2.5 : 0.0),
-                    ),
-                  ];
-                } else if (widget.variant == QFButtonVariant.accent) {
-                  shadows = [
-                    BoxShadow(
-                      color: glowColor.withValues(alpha: (0.38 + (widget.showPulse ? pulseVal * 0.14 : 0.0)) * scale),
-                      blurRadius: 18.0 * scale + (widget.showPulse ? pulseVal * 10.0 : 0.0),
-                      offset: Offset(0, 8.0 * scale),
-                      spreadRadius: -1.0 + (widget.showPulse ? pulseVal * 3.0 : 0.0),
-                    ),
-                  ];
-                }
+              } else if (!isDisabled && widget.variant == QFButtonVariant.accent && widget.showPulse) {
+                shadows = [
+                  BoxShadow(
+                    color: glowColor.withValues(alpha: (0.22 + pulseVal * 0.14) * scale),
+                    blurRadius: 12.0 + pulseVal * 6.0,
+                    offset: const Offset(0, 4),
+                  ),
+                ];
               }
 
               return Transform.scale(

@@ -11,13 +11,17 @@ import 'package:quickfix/core/widgets/qf_error_view.dart';
 import 'package:quickfix/core/widgets/qf_pressable.dart';
 import 'package:quickfix/core/widgets/qf_text_field.dart';
 import 'package:quickfix/features/auth/presentation/screens/login_screen.dart';
+import 'package:quickfix/features/booking/presentation/screens/booking_summary_screen.dart';
 import 'package:quickfix/features/booking/presentation/screens/pickup_address_screen.dart';
 import 'package:quickfix/features/booking/presentation/screens/problem_description_screen.dart';
 import 'package:quickfix/features/catalog/data/catalog_repository.dart';
 import 'package:quickfix/features/catalog/domain/models/brand_model.dart';
 import 'package:quickfix/features/catalog/domain/models/device_model.dart';
+import 'package:quickfix/features/catalog/domain/models/repair_service_model.dart';
 import 'package:quickfix/features/catalog/presentation/screens/brand_selection_screen.dart';
 import 'package:quickfix/features/catalog/presentation/screens/model_selection_screen.dart';
+import 'package:quickfix/features/catalog/presentation/screens/repair_selection_screen.dart';
+import 'package:quickfix/features/home/presentation/screens/home_screen.dart';
 import 'package:quickfix/features/orders/presentation/screens/orders_screen.dart';
 
 void main() {
@@ -287,6 +291,83 @@ void main() {
 
       expect(find.text('iPhone 16 Pro Max'), findsOneWidget);
       expect(find.text('iPhone 16'), findsOneWidget);
+    });
+
+    testWidgets('HomeScreen Bento 2.0 passes WCAG tap target and contrast guidelines in Light & Dark', (tester) async {
+      const mockBrands = [
+        BrandModel(id: 'apple', name: 'Apple', isPopular: true),
+        BrandModel(id: 'samsung', name: 'Samsung', isPopular: true),
+      ];
+      const mockRepairs = [
+        RepairServiceModel(
+          id: 'r1',
+          name: 'OLED Screen Replacement',
+          description: 'Original calibrated display module',
+          estimatedPrice: 6499,
+          mrp: 8999,
+          estimatedTime: '30 mins',
+          warrantyPeriod: '180 days',
+          category: 'SCREEN',
+        ),
+      ];
+
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const HomeScreen(),
+        overrides: [
+          brandsListProvider.overrideWith((ref) async => mockBrands),
+          popularRepairsProvider.overrideWith((ref) async => mockRepairs),
+        ],
+      );
+
+      expect(find.text('REPAIR MODULES'), findsOneWidget);
+      expect(find.text('Display & OLED'), findsOneWidget);
+    });
+
+    testWidgets('RepairSelectionScreen configurator passes WCAG guidelines in Light & Dark mode', (tester) async {
+      const mockRepairs = [
+        RepairServiceModel(
+          id: 'r1',
+          name: 'Original Display Glass',
+          description: 'OEM display replacement with TrueTone calibration',
+          estimatedPrice: 4999,
+          mrp: 7999,
+          estimatedTime: '45 mins',
+          warrantyPeriod: '180 days',
+          category: 'SCREEN',
+        ),
+      ];
+
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const RepairSelectionScreen(),
+        overrides: [
+          repairServicesListProvider('').overrideWith((ref) async => mockRepairs),
+        ],
+      );
+
+      expect(find.text('OEM SPEC'), findsOneWidget);
+      expect(find.text('Original Display Glass'), findsOneWidget);
+    });
+
+    testWidgets('BookingSummaryScreen passes WCAG guidelines in mobile and 2-col desktop split', (tester) async {
+      await pumpAndVerifyScreenA11y(tester, const BookingSummaryScreen());
+      expect(find.text('Confirm Booking'), findsWidgets);
+
+      // Desktop >= 960px split verification
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: const BookingSummaryScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Estimated Breakdown'), findsOneWidget);
+      expect(find.text('Confirm Booking'), findsWidgets);
     });
   });
 }

@@ -19,7 +19,7 @@ class QFShimmer extends StatelessWidget {
     final isDark = context.qfIsDark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final baseColor = isDark ? AppColors.darkSurfaceCard : AppColors.lightDivider;
-    final highlightColor = isDark ? AppColors.darkCard : const Color(0xFFEEF5F2);
+    final highlightColor = isDark ? AppColors.darkCard : const Color(0xFFEBEBE6);
 
     final box = Container(
       width: width,

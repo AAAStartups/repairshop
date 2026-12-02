@@ -20,65 +20,66 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   late final Animation<double> _logoOpacity;
   late final Animation<double> _textOpacity;
   late final Animation<Offset> _textSlide;
-  bool _started = false;
 
   @override
   void initState() {
     super.initState();
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
 
     _logoController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: kIsWeb ? 220 : 450),
+      duration: const Duration(milliseconds: kIsWeb ? 180 : 650),
     );
     _textController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: kIsWeb ? 180 : 350),
+      duration: const Duration(milliseconds: kIsWeb ? 150 : 500),
     );
-    _logoScale = Tween<double>(begin: 0.72, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: Curves.easeOutBack),
+
+    _logoScale = Tween<double>(begin: 0.90, end: 1.0).animate(
+      CurvedAnimation(parent: _logoController, curve: Curves.easeOutCubic),
     );
     _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: const Interval(0, 0.6)),
+      CurvedAnimation(parent: _logoController, curve: Curves.easeIn),
     );
+
     _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOut),
     );
-    _textSlide = Tween<Offset>(
-      begin: const Offset(0, 0.2),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(parent: _textController, curve: Curves.easeOut),
+    _textSlide = Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero).animate(
+      CurvedAnimation(parent: _textController, curve: Curves.easeOutCubic),
     );
+
+    _startAnimations();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
+  Future<void> _startAnimations() async {
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+      ),
+    );
 
-    // Warm catalog & popular services immediately during splash transition.
+    // Pre-fetch catalog while splash shows (uses cached responses immediately when warm)
     ref.read(popularRepairsProvider);
     ref.read(brandsListProvider);
 
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final accessibleNav = MediaQuery.accessibleNavigationOf(context);
-    _runSequence(reduceMotion: reduceMotion, accessibleNav: accessibleNav);
-  }
-
-  Future<void> _runSequence({required bool reduceMotion, required bool accessibleNav}) async {
-    if (reduceMotion || kIsWeb) {
-      _logoController.value = 1.0;
-      _textController.value = 1.0;
-      await Future.delayed(const Duration(milliseconds: kIsWeb ? 180 : 400));
-    } else {
+    if (kIsWeb) {
       _logoController.forward();
-      await Future.delayed(const Duration(milliseconds: 220));
-      if (!mounted) return;
       _textController.forward();
-      await Future.delayed(Duration(milliseconds: accessibleNav ? 450 : 520));
+      await Future.delayed(const Duration(milliseconds: 180));
+      if (mounted) context.go('/home');
+      return;
     }
+
+    await Future.delayed(const Duration(milliseconds: 80));
+    if (!mounted) return;
+    _logoController.forward();
+
+    await Future.delayed(const Duration(milliseconds: 220));
+    if (!mounted) return;
+    _textController.forward();
+
+    await Future.delayed(const Duration(milliseconds: 800));
     if (mounted) {
       context.go('/home');
     }
@@ -94,11 +95,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.darkBackground,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+        child: SizedBox.expand(
+          child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -108,37 +108,45 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                     scale: _logoScale.value,
                     child: Opacity(opacity: _logoOpacity.value, child: child),
                   ),
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.4),
-                            blurRadius: 30,
-                            spreadRadius: 5,
-                          ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'QF',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 36,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.primary,
-                            letterSpacing: -1,
+                  child: Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: AppColors.darkCard,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AppColors.darkBorder, width: 1),
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: AppColors.accent,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
-                      ),
+                        const Center(
+                          child: Text(
+                            'QF',
+                            style: TextStyle(
+                              fontFamily: 'SpaceGrotesk',
+                              fontSize: 34,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTextPrimary,
+                              letterSpacing: -1.4,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
                 AnimatedBuilder(
                   animation: _textController,
                   builder: (context, child) => SlideTransition(
@@ -149,26 +157,34 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                     children: [
                       Semantics(
                         header: true,
-                        child: const Text(
-                          'QuickFix',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 32,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
+                        child: RichText(
+                          text: const TextSpan(
+                            style: TextStyle(
+                              fontFamily: 'SpaceGrotesk',
+                              fontSize: 32,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTextPrimary,
+                              letterSpacing: -1.0,
+                            ),
+                            children: [
+                              TextSpan(text: 'quickfix'),
+                              TextSpan(
+                                text: '.',
+                                style: TextStyle(color: AppColors.accent),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        'Your Device, Our Priority',
+                      const Text(
+                        'HARDWARE LAB • 30-MIN DISPATCH',
                         style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.82),
-                          letterSpacing: 0.3,
+                          fontFamily: 'SpaceMono',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextSecondary,
+                          letterSpacing: 1.2,
                         ),
                       ),
                     ],
@@ -184,16 +200,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
         child: AnimatedBuilder(
           animation: _textController,
           builder: (context, child) => Opacity(opacity: _textOpacity.value, child: child),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 28),
+          child: const Padding(
+            padding: EdgeInsets.only(bottom: 28),
             child: Text(
-              'Powered by QuickFix Technologies',
+              'OEM CERTIFIED • 180-DAY WARRANTY',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Colors.white.withValues(alpha: 0.78),
+                fontFamily: 'SpaceMono',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w400,
+                letterSpacing: 0.9,
+                color: AppColors.darkTextSecondary,
               ),
             ),
           ),

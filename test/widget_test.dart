@@ -7,11 +7,11 @@ import 'package:quickfix/features/booking/domain/models/booking_draft.dart';
 void main() {
   group('QuickFix Domain & Architecture Unit Tests', () {
     test('Verifies primary brand color palette tokens match specifications', () {
-      expect(AppColors.primary.value, 0xFF003A26);
-      expect(AppColors.accent.value, 0xFFEDB000);
-      expect(AppColors.darkSurface.value, 0xFF1F2D27);
-      expect(AppColors.muted.value, 0xFF5F6F67);
-      expect(AppColors.background.value, 0xFFE8ECEA);
+      expect(AppColors.primary.toARGB32(), 0xFF0D0E0C);
+      expect(AppColors.accent.toARGB32(), 0xFFFF4D00);
+      expect(AppColors.darkSurface.toARGB32(), 0xFF18181C);
+      expect(AppColors.muted.toARGB32(), 0xFF5B5E57);
+      expect(AppColors.background.toARGB32(), 0xFFF6F6F4);
     });
 
     test('BrandModel constructs correctly with properties', () {

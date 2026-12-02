@@ -54,26 +54,27 @@ class WarrantyCertificateScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             physics: const BouncingScrollPhysics(),
             children: [
-              // Certificate Container
+              // Metallic Hardware Warranty Pass (Apple Wallet Studio Style)
               Container(
                 decoration: BoxDecoration(
                   color: context.qfCard,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.accent, width: 1.5),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: context.qfBorder, width: 1),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header
+                    // Pass Header
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [AppColors.primary, Color(0xFF080C0A)],
+                          colors: [Color(0xFF1A1A20), AppColors.darkBackground],
                         ),
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                        border: Border(bottom: BorderSide(color: AppColors.darkBorder)),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(21)),
                       ),
                       child: Column(
                         children: [
@@ -85,7 +86,7 @@ class WarrantyCertificateScreen extends StatelessWidget {
                                   height: 40,
                                   decoration: BoxDecoration(
                                     color: AppColors.accent.withValues(alpha: 0.16),
-                                    shape: BoxShape.circle,
+                                    borderRadius: BorderRadius.circular(11),
                                     border: Border.all(color: AppColors.accent),
                                   ),
                                   child: const Icon(Icons.verified_user_rounded, color: AppColors.accent, size: 20),
@@ -97,22 +98,22 @@ class WarrantyCertificateScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'QuickFix Care',
+                                      'quickfix. Hardware Pass',
                                       style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w900,
+                                        fontFamily: 'SpaceGrotesk',
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w700,
                                         color: Colors.white,
                                       ),
                                     ),
                                     Text(
-                                      'CLASS-100 CLEANROOM CERTIFIED',
+                                      'CLASS-100 LAB CERTIFIED',
                                       style: TextStyle(
-                                        fontFamily: 'Inter',
+                                        fontFamily: 'SpaceMono',
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.accent,
-                                        letterSpacing: 0.6,
+                                        letterSpacing: 0.7,
                                       ),
                                     ),
                                   ],
@@ -122,15 +123,15 @@ class WarrantyCertificateScreen extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: AppColors.accent,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Text(
                                   '180 DAYS',
                                   style: TextStyle(
-                                    fontFamily: 'Inter',
+                                    fontFamily: 'SpaceMono',
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.black,
                                   ),
                                 ),
                               ),

@@ -198,9 +198,10 @@ class ProfileScreen extends ConsumerWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [AppColors.primary, AppColors.darkSurface],
+                  colors: [AppColors.darkCard, AppColors.darkBackground],
                 ),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                border: Border(bottom: BorderSide(color: AppColors.darkBorder)),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
               ),
               child: QFResponsiveContainer(
                 maxWidth: 760,
@@ -435,9 +436,8 @@ class ProfileScreen extends ConsumerWidget {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primary, Color(0xFF080C0A)],
-                        ),
+                        color: AppColors.darkCard,
+                        border: Border.all(color: AppColors.darkBorder),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: const Row(
@@ -618,10 +618,10 @@ class _MetricPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: BoxDecoration(
-            color: highlight ? const Color(0xFF0A2A1E) : Colors.white.withValues(alpha: 0.08),
+            color: highlight ? AppColors.darkSubtle : Colors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: highlight ? AppColors.accent : Colors.white.withValues(alpha: 0.2),
+              color: highlight ? AppColors.accent : AppColors.darkBorder,
             ),
           ),
           child: Column(

@@ -6,23 +6,23 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="QuickFix - Premium Electronics & Smartphone Repair Service App">
-  <meta name="theme-color" content="#003A26">
+  <meta name="description" content="QuickFix — Precision Hardware Care & 30-Min Doorstep Repair">
+  <meta name="theme-color" content="#09090B">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="QuickFix Device Care">
+  <meta name="apple-mobile-web-app-title" content="QuickFix">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>QuickFix — Doorstep Device Care & Diagnostics</title>
+  <title>quickfix. — Precision Doorstep Hardware Care</title>
   <link rel="manifest" href="manifest.json">
   <style>
     body {
-      background-color: #080C0A;
+      background-color: #09090B;
       margin: 0;
       padding: 0;
       overflow: hidden;
@@ -34,40 +34,43 @@
       align-items: center;
       justify-content: center;
       height: 100vh;
-      color: #F4F6F5;
+      color: #FAFAFA;
     }
     .spinner {
-      width: 44px;
-      height: 44px;
-      border: 3.5px solid rgba(237, 176, 0, 0.2);
-      border-top-color: #EDB000;
+      width: 36px;
+      height: 36px;
+      border: 2.5px solid rgba(255, 77, 0, 0.22);
+      border-top-color: #FF4D00;
       border-radius: 50%;
-      animation: spin 0.85s linear infinite;
+      animation: spin 0.75s linear infinite;
     }
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
     .brand-title {
-      margin-top: 18px;
-      font-size: 20px;
+      margin-top: 20px;
+      font-size: 24px;
       font-weight: 700;
-      letter-spacing: -0.5px;
+      letter-spacing: -0.8px;
     }
     .brand-title span {
-      color: #EDB000;
+      color: #FF4D00;
     }
     .brand-tag {
-      font-size: 13px;
-      color: #8C9993;
-      margin-top: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #A1A1AA;
+      margin-top: 8px;
     }
   </style>
 </head>
 <body>
   <div id="loading" class="loading-container">
     <div class="spinner"></div>
-    <div class="brand-title">Quick<span>Fix</span></div>
-    <div class="brand-tag">Premium Doorstep Device Care</div>
+    <div class="brand-title">quickfix<span>.</span></div>
+    <div class="brand-tag">Hardware Lab &bull; 30-Min Dispatch</div>
   </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>

@@ -39,6 +39,12 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       systemOverlayStyle: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      bottom: transparent
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Container(height: 1, color: context.qfDivider),
+            ),
       leadingWidth: showBack ? 64 : null,
       leading: showBack
           ? Center(
@@ -54,16 +60,16 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
                       }
                     },
                 icon: Container(
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: context.qfSubtle,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: context.qfBorder),
                   ),
                   child: Icon(
                     Icons.arrow_back_ios_new_rounded,
-                    size: 16,
+                    size: 15,
                     color: context.qfTextPrimary,
                   ),
                 ),
@@ -84,11 +90,11 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontFamily: 'Inter',
+                          fontFamily: 'SpaceGrotesk',
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: context.qfTextPrimary,
-                          letterSpacing: -0.3,
+                          letterSpacing: -0.4,
                         ),
                       ),
                       if (subtitle != null)
@@ -97,9 +103,10 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
+                            fontFamily: 'SpaceMono',
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w400,
+                            letterSpacing: 0.2,
                             color: context.qfTextSecondary,
                           ),
                         ),

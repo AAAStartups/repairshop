@@ -51,7 +51,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.darkBackground,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -69,20 +69,14 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                         child: Opacity(opacity: _opacity.value, child: child),
                       ),
                       child: Container(
-                        width: 96,
-                        height: 96,
+                        width: 88,
+                        height: 88,
                         decoration: BoxDecoration(
                           color: AppColors.accent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.accent.withValues(alpha: 0.4),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AppColors.darkBorder),
                         ),
-                        child: const Icon(Icons.check_rounded, color: AppColors.primary, size: 52),
+                        child: const Icon(Icons.check_rounded, color: AppColors.black, size: 48),
                       ),
                     ),
                   ),
@@ -93,32 +87,33 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                     child: const Text(
                       'Booking Confirmed',
                       style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
+                        fontFamily: 'SpaceGrotesk',
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.7,
                         color: Colors.white,
                       ),
                       textAlign: TextAlign.center,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
+                  const Text(
                     'Our verified technician will arrive at your address during the scheduled pickup slot.',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.85),
-                      height: 1.4,
+                      color: AppColors.darkTextSecondary,
+                      height: 1.45,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                      color: AppColors.darkCard,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppColors.darkBorder),
                     ),
                     child: Column(
                       children: [

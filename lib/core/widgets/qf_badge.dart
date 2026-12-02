@@ -30,7 +30,7 @@ class QFBadge extends StatelessWidget {
       case QFBadgeVariant.success:
         bgColor = filled
             ? (isDark ? AppColors.successTextDark : AppColors.successTextLight)
-            : (isDark ? AppColors.successTextDark : AppColors.success).withValues(alpha: 0.14);
+            : (isDark ? AppColors.successTextDark : AppColors.success).withValues(alpha: 0.12);
         textColor = filled
             ? (isDark ? AppColors.black : Colors.white)
             : (isDark ? AppColors.successTextDark : AppColors.successTextLight);
@@ -38,15 +38,15 @@ class QFBadge extends StatelessWidget {
       case QFBadgeVariant.warning:
         bgColor = filled
             ? AppColors.accent
-            : AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.16);
+            : AppColors.accent.withValues(alpha: isDark ? 0.16 : 0.10);
         textColor = filled
-            ? AppColors.primary
+            ? AppColors.black
             : (isDark ? AppColors.warningTextDark : AppColors.warningTextLight);
         break;
       case QFBadgeVariant.error:
         bgColor = filled
             ? (isDark ? AppColors.errorTextDark : AppColors.errorTextLight)
-            : (isDark ? AppColors.errorTextDark : AppColors.error).withValues(alpha: 0.14);
+            : (isDark ? AppColors.errorTextDark : AppColors.error).withValues(alpha: 0.12);
         textColor = filled
             ? (isDark ? AppColors.black : Colors.white)
             : (isDark ? AppColors.errorTextDark : AppColors.errorTextLight);
@@ -54,7 +54,7 @@ class QFBadge extends StatelessWidget {
       case QFBadgeVariant.info:
         bgColor = filled
             ? (isDark ? AppColors.infoTextDark : AppColors.infoTextLight)
-            : (isDark ? AppColors.infoTextDark : AppColors.info).withValues(alpha: 0.14);
+            : (isDark ? AppColors.infoTextDark : AppColors.info).withValues(alpha: 0.12);
         textColor = filled
             ? (isDark ? AppColors.black : Colors.white)
             : (isDark ? AppColors.infoTextDark : AppColors.infoTextLight);
@@ -62,10 +62,10 @@ class QFBadge extends StatelessWidget {
       case QFBadgeVariant.accent:
         bgColor = filled
             ? AppColors.accent
-            : AppColors.accent.withValues(alpha: isDark ? 0.2 : 0.16);
+            : AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.10);
         textColor = filled
-            ? AppColors.primary
-            : (isDark ? AppColors.warningTextDark : AppColors.primary);
+            ? AppColors.black
+            : (isDark ? AppColors.warningTextDark : AppColors.accentAccessibleLight);
         break;
       case QFBadgeVariant.neutral:
         bgColor = context.qfSubtle;
@@ -73,10 +73,10 @@ class QFBadge extends StatelessWidget {
         break;
       default:
         bgColor = filled
-            ? (isDark ? AppColors.accent : AppColors.primary)
-            : (isDark ? AppColors.primaryTextDark : AppColors.primary).withValues(alpha: 0.10);
+            ? (isDark ? AppColors.darkTextPrimary : AppColors.primary)
+            : (isDark ? AppColors.darkSubtle : AppColors.lightSubtle);
         textColor = filled
-            ? (isDark ? AppColors.primary : Colors.white)
+            ? (isDark ? AppColors.darkBackground : Colors.white)
             : context.qfBrandHighlight;
     }
 
@@ -84,7 +84,8 @@ class QFBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(8),
+        border: filled ? null : Border.all(color: context.qfBorder, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -110,11 +111,11 @@ class QFBadge extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
+                fontFamily: 'SpaceMono',
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 color: textColor,
-                letterSpacing: 0.2,
+                letterSpacing: 0.4,
               ),
             ),
           ),

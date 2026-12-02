@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
 import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
@@ -22,77 +24,69 @@ class ModelSelectionScreen extends ConsumerStatefulWidget {
 }
 
 class _ModelListItem {
-  final String? headerSeries;
-  final bool isFirstHeader;
-  final DeviceModel? model;
+  final String? seriesHeader;
+  final int seriesCount;
+  final List<DeviceModel>? rowModels;
 
-  const _ModelListItem.header(this.headerSeries, {required this.isFirstHeader}) : model = null;
-  const _ModelListItem.row(this.model)
-      : headerSeries = null,
-        isFirstHeader = false;
+  const _ModelListItem.header(this.seriesHeader, this.seriesCount)
+      : rowModels = null;
+
+  const _ModelListItem.row(this.rowModels)
+      : seriesHeader = null,
+        seriesCount = 0;
+
+  bool get isHeader => seriesHeader != null;
 }
 
 class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  Timer? _searchDebounce;
+  final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _debounce;
   String _search = '';
-  String? _selectedModelId;
   String _selectedSeries = 'All';
-  bool _isNavigating = false;
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _searchController.dispose();
+    _debounce?.cancel();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged(String value) {
-    _searchDebounce?.cancel();
-    if (value.isEmpty) {
+  void _onSearchChanged(String val) {
+    _debounce?.cancel();
+    final q = val.trim().toLowerCase();
+    if (q.isEmpty) {
       if (_search.isNotEmpty) setState(() => _search = '');
       return;
     }
-    _searchDebounce = Timer(const Duration(milliseconds: 100), () {
-      if (mounted && _search != value) {
-        setState(() => _search = value);
+    _debounce = Timer(const Duration(milliseconds: 110), () {
+      if (mounted && _search != q) {
+        setState(() => _search = q);
       }
     });
   }
 
-  void _resetFilters() {
-    _searchDebounce?.cancel();
-    _searchController.clear();
-    setState(() {
-      _search = '';
-      _selectedSeries = 'All';
-    });
-  }
-
-  Future<void> _handleSelectModel(DeviceModel model) async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    setState(() => _selectedModelId = model.id);
+  Future<void> _selectAndContinue(DeviceModel model) async {
+    HapticFeedback.lightImpact();
     ref.read(bookingFlowProvider.notifier).selectModel(model.id, model.name);
-
+    if (!mounted) return;
     await context.push('/select-repairs');
-    if (mounted) setState(() => _isNavigating = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final draft = ref.watch(bookingFlowProvider);
     final brandId = draft.brandId ?? 'apple';
-    final brandName = draft.brandName ?? 'Apple';
+    final brandName = draft.brandName ?? 'Device';
     final modelsAsync = ref.watch(deviceModelsListProvider(brandId));
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final chipRailHeight = (50.0 * textScale.clamp(1.0, 1.4)).clamp(50.0, 72.0);
+    final isDark = context.qfIsDark;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final gridCols = screenWidth >= 820 ? 2 : 1;
 
     return Scaffold(
       backgroundColor: context.qfBg,
       appBar: QFAppBar(
-        title: 'Select Device Model',
-        subtitle: '$brandName supported devices',
+        title: '$brandName Models',
+        subtitle: 'Select exact model for pricing',
       ),
       body: SafeArea(
         top: false,
@@ -101,21 +95,23 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
             QFStepIndicator(
               currentStep: 2,
               totalSteps: 7,
-              title: 'Choose Model',
-              subtitle: '$brandName Hardware Profile',
+              title: 'Select Model',
+              subtitle: brandName,
             ),
 
             // Search Bar
             Container(
               width: double.infinity,
-              color: context.qfSurface,
+              decoration: BoxDecoration(
+                color: context.qfSurface,
+                border: Border(bottom: BorderSide(color: context.qfDivider)),
+              ),
               child: QFResponsiveContainer(
-                maxWidth: 960,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                maxWidth: 1080,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                 child: TextField(
-                  controller: _searchController,
+                  controller: _searchCtrl,
                   onChanged: _onSearchChanged,
-                  textInputAction: TextInputAction.search,
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
@@ -123,17 +119,15 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                     color: context.qfTextPrimary,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Search $brandName Model',
-                    hintText: 'e.g. Pro Max, Ultra, Plus...',
-                    prefixIcon: Icon(Icons.search_rounded, color: context.qfBrandHighlight, size: 20),
+                    hintText: 'Search $brandName model (e.g. Ultra, Pro, Note 13)...',
+                    prefixIcon: Icon(Icons.search_rounded, color: context.qfTextSecondary, size: 20),
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
                             tooltip: 'Clear search',
                             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                             icon: Icon(Icons.clear_rounded, size: 18, color: context.qfTextSecondary),
                             onPressed: () {
-                              _searchDebounce?.cancel();
-                              _searchController.clear();
+                              _searchCtrl.clear();
                               setState(() => _search = '');
                             },
                           )
@@ -143,262 +137,118 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
               ),
             ),
 
+            // Model Catalog
             Expanded(
               child: QFResponsiveContainer(
-                maxWidth: 960,
+                maxWidth: 1080,
                 child: modelsAsync.when(
-                  loading: () => const SingleChildScrollView(
+                  loading: () => const Padding(
                     padding: EdgeInsets.all(16),
                     child: QFShimmerList(count: 6, itemHeight: 78),
                   ),
                   error: (_, __) => QFErrorView(
-                    title: 'Unable to load $brandName models',
-                    message: 'Please check your internet connection and retry.',
+                    title: 'Could not load $brandName models',
+                    message: 'Please check your internet connection and tap retry.',
                     onRetry: () => ref.invalidate(deviceModelsListProvider(brandId)),
                   ),
                   data: (models) {
                     if (models.isEmpty) {
                       return QFEmptyView(
-                        title: 'No models found for $brandName',
-                        message: 'Try selecting another brand from the previous step.',
-                        icon: Icons.devices_other_rounded,
+                        title: 'No models available for $brandName yet',
+                        message:
+                            'Pick another brand or let our technician inspect your model at doorstep.',
+                        icon: Icons.smartphone_rounded,
                         buttonLabel: 'Change Brand',
                         onAction: () => context.pop(),
                       );
                     }
 
-                    final seriesSet = <String>{'All'};
+                    final List<String> allSeries = ['All'];
+                    final seenSeries = <String>{};
                     for (final m in models) {
-                      if (m.series != null && m.series!.isNotEmpty) {
-                        seriesSet.add(m.series!);
-                      }
+                      final s = m.series ?? 'Other Models';
+                      if (seenSeries.add(s)) allSeries.add(s);
                     }
-                    final seriesList = seriesSet.toList();
 
-                    final query = _search.toLowerCase().trim();
+                    final activeSeries = allSeries.contains(_selectedSeries) ? _selectedSeries : 'All';
+
                     final filtered = models.where((m) {
-                      final matchesSearch = query.isEmpty || m.name.toLowerCase().contains(query);
-                      final matchesSeries = _selectedSeries == 'All' || m.series == _selectedSeries;
+                      final matchesSearch = _search.isEmpty ||
+                          m.name.toLowerCase().contains(_search) ||
+                          (m.series?.toLowerCase().contains(_search) ?? false);
+                      final matchesSeries =
+                          activeSeries == 'All' || (m.series ?? 'Other Models') == activeSeries;
                       return matchesSearch && matchesSeries;
                     }).toList();
 
-                    // Group models by series then flatten for true row-by-row ListView virtualization.
                     final Map<String, List<DeviceModel>> grouped = {};
                     for (final m in filtered) {
-                      final s = m.series ?? 'Other Models';
-                      grouped.putIfAbsent(s, () => []).add(m);
+                      final key = m.series ?? 'Other Models';
+                      grouped.putIfAbsent(key, () => []).add(m);
                     }
-                    final List<_ModelListItem> flatItems = [];
-                    var isFirst = true;
-                    for (final entry in grouped.entries) {
-                      flatItems.add(_ModelListItem.header(entry.key, isFirstHeader: isFirst));
-                      isFirst = false;
-                      for (final m in entry.value) {
-                        flatItems.add(_ModelListItem.row(m));
+
+                    final List<_ModelListItem> items = [];
+                    grouped.forEach((series, list) {
+                      items.add(_ModelListItem.header(series, list.length));
+                      for (int i = 0; i < list.length; i += gridCols) {
+                        final end = (i + gridCols).clamp(0, list.length);
+                        items.add(_ModelListItem.row(list.sublist(i, end)));
                       }
-                    }
+                    });
 
-                    return Column(
-                      children: [
-                        if (seriesList.length > 2)
-                          Container(
-                            width: double.infinity,
-                            color: context.qfSurface,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                            child: SizedBox(
-                              height: chipRailHeight,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                physics: qfScrollPhysics,
-                                itemCount: seriesList.length,
-                                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                                itemBuilder: (context, index) {
-                                  final s = seriesList[index];
-                                  final isSelected = _selectedSeries == s;
-
-                                  return QFPressable(
-                                    onTap: () => setState(() => _selectedSeries = s),
-                                    selected: isSelected,
-                                    semanticLabel: 'Filter by $s series',
-                                    excludeChildSemantics: true,
-                                    focusBorderRadius: 24,
-                                    child: Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? AppColors.primary : context.qfSubtle,
-                                          borderRadius: BorderRadius.circular(24),
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? AppColors.accent
-                                                : context.qfAccessibleBorder.withValues(alpha: 0.6),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          s,
-                                          style: TextStyle(
-                                            fontFamily: 'Inter',
-                                            fontSize: 12,
-                                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                            color: isSelected ? Colors.white : context.qfTextPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
+                    return CustomScrollView(
+                      physics: qfScrollPhysics,
+                      slivers: [
+                        if (allSeries.length > 2)
+                          SliverToBoxAdapter(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: context.qfSurface,
+                                border: Border(bottom: BorderSide(color: context.qfDivider)),
                               ),
-                            ),
-                          ),
-
-                        Expanded(
-                          child: flatItems.isEmpty
-                              ? QFEmptyView(
-                                  title: 'No matching model',
-                                  message: 'Try clearing your search or choosing "All" series.',
-                                  icon: Icons.search_off_rounded,
-                                  buttonLabel: 'Reset Filter',
-                                  onAction: _resetFilters,
-                                )
-                              : ListView.builder(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              padding: const EdgeInsets.only(bottom: 12, top: 8),
+                              child: SizedBox(
+                                height: 48,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
                                   physics: qfScrollPhysics,
-                                  itemCount: flatItems.length,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  itemCount: allSeries.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 8),
                                   itemBuilder: (context, index) {
-                                    final item = flatItems[index];
-                                    if (item.headerSeries != null) {
-                                      return Padding(
-                                        padding: EdgeInsets.only(bottom: 8, top: item.isFirstHeader ? 0 : 14),
-                                        child: Semantics(
-                                          header: true,
-                                          child: Row(
-                                            children: [
-                                              ExcludeSemantics(
-                                                child: Container(
-                                                  width: 4,
-                                                  height: 14,
-                                                  decoration: BoxDecoration(
-                                                    color: AppColors.accent,
-                                                    borderRadius: BorderRadius.circular(2),
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: Text(
-                                                  item.headerSeries!.toUpperCase(),
-                                                  style: TextStyle(
-                                                    fontFamily: 'Inter',
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: context.qfTextPrimary,
-                                                    letterSpacing: 0.6,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
+                                    final s = allSeries[index];
+                                    final isSelected = s == activeSeries;
+                                    return QFPressable(
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() => _selectedSeries = s);
+                                      },
+                                      selected: isSelected,
+                                      semanticLabel: 'Filter by $s series',
+                                      excludeChildSemantics: true,
+                                      pressedScale: 0.96,
+                                      focusBorderRadius: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? (isDark ? AppColors.darkCard : AppColors.primary)
+                                              : context.qfSubtle,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: isSelected ? AppColors.accent : context.qfBorder,
+                                            width: isSelected ? 1.5 : 1,
                                           ),
                                         ),
-                                      );
-                                    }
-
-                                    final model = item.model!;
-                                    final isSelected = _selectedModelId == model.id;
-                                    return RepaintBoundary(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(bottom: 10),
-                                        child: QFPressable(
-                                          onTap: () => _handleSelectModel(model),
-                                          selected: isSelected,
-                                          semanticLabel:
-                                              '${model.name}, OEM parts available, ${model.releaseYear ?? ''}',
-                                          excludeChildSemantics: true,
-                                          pressedScale: 0.985,
-                                          focusBorderRadius: 18,
-                                          child: Container(
-                                            padding: const EdgeInsets.all(14),
-                                            decoration: BoxDecoration(
-                                              color: context.qfCard,
-                                              borderRadius: BorderRadius.circular(18),
-                                              border: Border.all(
-                                                color: isSelected
-                                                    ? context.qfBrandHighlight
-                                                    : context.qfAccessibleBorder.withValues(alpha: 0.55),
-                                                width: isSelected ? 2 : 1,
-                                              ),
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                _DeviceModelThumbnail(
-                                                  imageUrl: model.imageUrl,
-                                                  isSelected: isSelected,
-                                                ),
-                                                const SizedBox(width: 14),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        model.name,
-                                                        style: TextStyle(
-                                                          fontFamily: 'Inter',
-                                                          fontSize: 15,
-                                                          fontWeight: FontWeight.w800,
-                                                          color: context.qfTextPrimary,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(height: 4),
-                                                      Wrap(
-                                                        spacing: 8,
-                                                        runSpacing: 4,
-                                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                                        children: [
-                                                          if (model.releaseYear != null)
-                                                            Container(
-                                                              padding: const EdgeInsets.symmetric(
-                                                                  horizontal: 6, vertical: 2),
-                                                              decoration: BoxDecoration(
-                                                                color: context.qfSubtle,
-                                                                borderRadius: BorderRadius.circular(6),
-                                                              ),
-                                                              child: Text(
-                                                                '${model.releaseYear}',
-                                                                style: TextStyle(
-                                                                  fontFamily: 'Inter',
-                                                                  fontSize: 10.5,
-                                                                  fontWeight: FontWeight.w700,
-                                                                  color: context.qfTextSecondary,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          Row(
-                                                            mainAxisSize: MainAxisSize.min,
-                                                            children: [
-                                                              Icon(Icons.check_circle_rounded,
-                                                                  size: 13, color: context.qfSuccessText),
-                                                              const SizedBox(width: 4),
-                                                              Text(
-                                                                'OEM Parts Available',
-                                                                style: TextStyle(
-                                                                  fontFamily: 'Inter',
-                                                                  fontSize: 11,
-                                                                  fontWeight: FontWeight.w700,
-                                                                  color: context.qfSuccessText,
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                Icon(
-                                                  Icons.arrow_forward_ios_rounded,
-                                                  size: 16,
-                                                  color: context.qfTextSecondary,
-                                                ),
-                                              ],
+                                        child: Center(
+                                          child: Text(
+                                            s,
+                                            style: TextStyle(
+                                              fontFamily: 'SpaceGrotesk',
+                                              fontSize: 12.5,
+                                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                              color: isSelected ? Colors.white : context.qfTextPrimary,
                                             ),
                                           ),
                                         ),
@@ -406,7 +256,103 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                     );
                                   },
                                 ),
-                        ),
+                              ),
+                            ),
+                          ),
+
+                        if (filtered.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: QFEmptyView(
+                              title: 'No "$brandName $_search" found',
+                              message:
+                                  'Try a shorter search term (e.g. "16", "S24", "Nord") or reset filters.',
+                              icon: Icons.search_off_rounded,
+                              buttonLabel: 'Show All Models',
+                              onAction: () {
+                                _searchCtrl.clear();
+                                setState(() {
+                                  _search = '';
+                                  _selectedSeries = 'All';
+                                });
+                              },
+                            ),
+                          )
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                            sliver: SliverList.builder(
+                              itemCount: items.length,
+                              itemBuilder: (context, index) {
+                                final item = items[index];
+                                if (item.isHeader) {
+                                  return Padding(
+                                    padding: EdgeInsets.only(top: index == 0 ? 2 : 16, bottom: 10),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.accent,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Semantics(
+                                            header: true,
+                                            child: Text(
+                                              '${item.seriesHeader!.toUpperCase()} (${item.seriesCount})',
+                                              style: AppTypography.mono(
+                                                dark: isDark,
+                                                color: context.qfTextPrimary,
+                                                size: 11,
+                                                letterSpacing: 0.7,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                final rowModels = item.rowModels!;
+                                if (gridCols == 1) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _buildModelCard(context, rowModels.first, draft.modelId == rowModels.first.id),
+                                  );
+                                }
+
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildModelCard(
+                                          context,
+                                          rowModels[0],
+                                          draft.modelId == rowModels[0].id,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: rowModels.length > 1
+                                            ? _buildModelCard(
+                                                context,
+                                                rowModels[1],
+                                                draft.modelId == rowModels[1].id,
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                       ],
                     );
                   },
@@ -418,70 +364,174 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
       ),
     );
   }
+
+  Widget _buildModelCard(BuildContext context, DeviceModel m, bool isSelected) {
+    final isDark = context.qfIsDark;
+    final semanticLabel =
+        'Select ${m.name}${m.releaseYear != null ? ', ${m.releaseYear}' : ''}, Genuine parts in stock';
+
+    return QFPressable(
+      onTap: () => _selectAndContinue(m),
+      selected: isSelected,
+      semanticLabel: semanticLabel,
+      excludeChildSemantics: true,
+      pressedScale: 0.98,
+      focusBorderRadius: 16,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 82),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: context.qfCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected ? AppColors.accent : context.qfBorder,
+            width: isSelected ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            _DeviceModelThumbnail(
+              imageUrl: m.imageUrl,
+              modelName: m.name,
+              isSelected: isSelected,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    m.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'SpaceGrotesk',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: context.qfTextPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (m.releaseYear != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: context.qfSubtle,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: context.qfBorder),
+                          ),
+                          child: Text(
+                            '${m.releaseYear}',
+                            style: AppTypography.mono(
+                              dark: isDark,
+                              color: context.qfTextPrimary,
+                              size: 10,
+                            ),
+                          ),
+                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_outlined, size: 13, color: context.qfSuccessText),
+                          const SizedBox(width: 4),
+                          Text(
+                            'OEM Parts Ready',
+                            style: AppTypography.mono(
+                              dark: isDark,
+                              color: context.qfSuccessText,
+                              size: 10,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              isSelected ? Icons.check_circle_rounded : Icons.arrow_forward_ios_rounded,
+              color: isSelected ? AppColors.accent : context.qfTextSecondary,
+              size: isSelected ? 22 : 15,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _DeviceModelThumbnail extends StatelessWidget {
   final String? imageUrl;
+  final String modelName;
   final bool isSelected;
 
   const _DeviceModelThumbnail({
     required this.imageUrl,
+    required this.modelName,
     required this.isSelected,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final fallbackIcon = Container(
+  Widget _buildIconPlaceholder(BuildContext context) {
+    return Container(
+      width: 58,
+      height: 58,
       decoration: BoxDecoration(
         color: isSelected ? AppColors.primary : context.qfSubtle,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isSelected ? AppColors.accent : context.qfBorder),
       ),
-      child: Center(
-        child: Icon(
-          Icons.smartphone_rounded,
-          color: isSelected ? AppColors.accent : context.qfBrandHighlight,
-          size: 24,
-        ),
+      child: Icon(
+        Icons.smartphone_rounded,
+        color: isSelected ? AppColors.accent : context.qfTextPrimary,
+        size: 24,
       ),
     );
+  }
 
-    final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl;
+    final hasRemotePhoto = url != null && url.isNotEmpty && url.startsWith('http');
 
     return Container(
-      width: 56,
-      height: 56,
-      padding: EdgeInsets.all(hasImage ? 4 : 0),
+      width: 58,
+      height: 58,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: hasImage
-            ? Colors.white
-            : (isSelected ? AppColors.primary : context.qfSubtle),
-        borderRadius: BorderRadius.circular(14),
+        color: hasRemotePhoto ? Colors.white : (isSelected ? AppColors.primary : context.qfSubtle),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isSelected
-              ? AppColors.accent
-              : context.qfBorder.withValues(alpha: 0.7),
+          color: isSelected ? AppColors.accent : context.qfBorder,
           width: isSelected ? 1.5 : 1,
         ),
       ),
-      child: hasImage
+      child: hasRemotePhoto
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               child: CachedNetworkImage(
-                imageUrl: imageUrl!,
+                imageUrl: url,
+                fit: BoxFit.contain,
                 memCacheWidth: 168,
                 memCacheHeight: 168,
-                fit: BoxFit.contain,
-                placeholder: (_, __) => Center(
-                  child: Icon(
-                    Icons.smartphone_rounded,
-                    color: AppColors.primary.withValues(alpha: 0.35),
-                    size: 22,
-                  ),
+                fadeInDuration: const Duration(milliseconds: 120),
+                placeholder: (ctx, _) => Icon(
+                  Icons.smartphone_rounded,
+                  color: AppColors.primary.withValues(alpha: 0.35),
+                  size: 22,
                 ),
-                errorWidget: (_, __, ___) => fallbackIcon,
+                errorWidget: (ctx, _, __) => _buildIconPlaceholder(ctx),
               ),
             )
-          : fallbackIcon,
+          : _buildIconPlaceholder(context),
     );
   }
 }

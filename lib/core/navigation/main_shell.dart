@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/booking/data/booking_repository.dart';
 import '../constants/app_colors.dart';
+import '../constants/app_typography.dart';
 import '../theme/theme_provider.dart';
 import '../widgets/qf_pressable.dart';
 
@@ -14,97 +15,122 @@ class MainShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bookingsAsync = ref.watch(userBookingsProvider);
-    final activeCount = (bookingsAsync.valueOrNull ?? [])
-        .where((b) {
-          final st = (b['status'] ?? '').toString().toUpperCase();
-          return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
-        })
-        .length;
+    final activeCount = bookingsAsync.whenOrNull(
+          data: (list) => list.where((b) {
+            final s = (b['status'] ?? '').toString().toUpperCase();
+            return s != 'DELIVERED' && s != 'CANCELLED';
+          }).length,
+        ) ??
+        0;
+
     final badgeText = activeCount > 0 ? '$activeCount' : null;
     final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= 768;
-    final isExpanded = width >= 1100;
+    final isDesktop = width >= 840;
+    final isDark = context.qfIsDark;
 
-    if (isWide) {
+    if (isDesktop) {
       return Scaffold(
         backgroundColor: context.qfBg,
         body: Row(
           children: [
             NavigationRail(
-              extended: isExpanded,
               backgroundColor: context.qfSurface,
               selectedIndex: navigationShell.currentIndex,
               onDestinationSelected: (i) => navigationShell.goBranch(i),
-              indicatorColor: context.qfIsDark
-                  ? AppColors.accent.withValues(alpha: 0.2)
-                  : AppColors.primary.withValues(alpha: 0.1),
+              extended: width >= 1120,
+              minWidth: 80,
+              minExtendedWidth: 224,
+              indicatorColor: context.qfSubtle,
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: context.qfBorder, width: 1),
+              ),
               leading: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isExpanded ? 16 : 8,
-                  vertical: 16,
-                ),
+                padding: const EdgeInsets.only(top: 20, bottom: 24),
                 child: Column(
-                  crossAxisAlignment: isExpanded
-                      ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.center,
                   children: [
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 36,
-                          height: 36,
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
-                            color: AppColors.primary,
+                            color: isDark ? AppColors.darkCard : AppColors.primary,
                             borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isDark ? AppColors.darkBorder : AppColors.primary,
+                            ),
                           ),
                           child: const Center(
                             child: Text(
                               'QF',
                               style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.accent,
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.white,
+                                letterSpacing: -0.6,
                               ),
                             ),
                           ),
                         ),
-                        if (isExpanded) ...[
+                        if (width >= 1120) ...[
                           const SizedBox(width: 10),
-                          Text(
-                            'QuickFix',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: context.qfTextPrimary,
-                              letterSpacing: -0.4,
+                          RichText(
+                            text: TextSpan(
+                              style: TextStyle(
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.5,
+                                color: context.qfTextPrimary,
+                              ),
+                              children: const [
+                                TextSpan(text: 'quickfix'),
+                                TextSpan(
+                                  text: '.',
+                                  style: TextStyle(color: AppColors.accent),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    IconButton(
+                      tooltip: isDark ? 'Switch to Matte Ceramic Mode' : 'Switch to Obsidian Mode',
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
+                      style: IconButton.styleFrom(
+                        backgroundColor: context.qfSubtle,
+                        side: BorderSide(color: context.qfBorder),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: Icon(
+                        isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                        color: context.qfTextPrimary,
+                        size: 19,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              trailing: Expanded(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: IconButton(
-                      tooltip: context.qfIsDark ? 'Switch to light mode' : 'Switch to dark mode',
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
-                      icon: Icon(
-                        context.qfIsDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                        color: context.qfTextSecondary,
-                      ),
-                    ),
-                  ),
-                ),
+              selectedLabelTextStyle: TextStyle(
+                fontFamily: 'SpaceGrotesk',
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: context.qfTextPrimary,
               ),
+              unselectedLabelTextStyle: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: context.qfTextSecondary,
+              ),
+              selectedIconTheme: const IconThemeData(color: AppColors.accent, size: 22),
+              unselectedIconTheme: IconThemeData(color: context.qfTextSecondary, size: 22),
               destinations: [
                 const NavigationRailDestination(
                   icon: Icon(Icons.home_outlined),
@@ -113,10 +139,34 @@ class MainShell extends ConsumerWidget {
                 ),
                 NavigationRailDestination(
                   icon: badgeText != null
-                      ? Badge(label: Text(badgeText), child: const Icon(Icons.receipt_long_outlined))
+                      ? Badge(
+                          label: Text(
+                            badgeText,
+                            style: const TextStyle(
+                              fontFamily: 'SpaceMono',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.black,
+                            ),
+                          ),
+                          backgroundColor: AppColors.accent,
+                          child: const Icon(Icons.receipt_long_outlined),
+                        )
                       : const Icon(Icons.receipt_long_outlined),
                   selectedIcon: badgeText != null
-                      ? Badge(label: Text(badgeText), child: const Icon(Icons.receipt_long_rounded))
+                      ? Badge(
+                          label: Text(
+                            badgeText,
+                            style: const TextStyle(
+                              fontFamily: 'SpaceMono',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.black,
+                            ),
+                          ),
+                          backgroundColor: AppColors.accent,
+                          child: const Icon(Icons.receipt_long_rounded),
+                        )
                       : const Icon(Icons.receipt_long_rounded),
                   label: const Text('Orders'),
                 ),
@@ -147,42 +197,39 @@ class MainShell extends ConsumerWidget {
           border: Border(
             top: BorderSide(color: context.qfDivider, width: 1),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: context.qfIsDark ? 0.25 : 0.05),
-              blurRadius: 18,
-              offset: const Offset(0, -4),
-            ),
-          ],
         ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _NavItem(
-                  icon: Icons.home_rounded,
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
                   label: 'Home',
                   isActive: navigationShell.currentIndex == 0,
                   onTap: () => navigationShell.goBranch(0),
                 ),
                 _NavItem(
-                  icon: Icons.receipt_long_rounded,
+                  icon: Icons.receipt_long_outlined,
+                  activeIcon: Icons.receipt_long_rounded,
                   label: 'Orders',
                   badge: badgeText,
                   isActive: navigationShell.currentIndex == 1,
                   onTap: () => navigationShell.goBranch(1),
                 ),
                 _NavItem(
-                  icon: Icons.headset_mic_rounded,
+                  icon: Icons.headset_mic_outlined,
+                  activeIcon: Icons.headset_mic_rounded,
                   label: 'Support',
                   isActive: navigationShell.currentIndex == 2,
                   onTap: () => navigationShell.goBranch(2),
                 ),
                 _NavItem(
-                  icon: Icons.person_rounded,
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded,
                   label: 'Profile',
                   isActive: navigationShell.currentIndex == 3,
                   onTap: () => navigationShell.goBranch(3),
@@ -198,6 +245,7 @@ class MainShell extends ConsumerWidget {
 
 class _NavItem extends StatelessWidget {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
   final bool isActive;
   final String? badge;
@@ -205,6 +253,7 @@ class _NavItem extends StatelessWidget {
 
   const _NavItem({
     required this.icon,
+    required this.activeIcon,
     required this.label,
     required this.isActive,
     this.badge,
@@ -213,18 +262,18 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = context.qfBrandHighlight;
+    final activeColor = context.qfTextPrimary;
     final inactiveColor = context.qfTextSecondary;
     final semanticLabel = badge != null ? '$label, $badge active' : label;
 
     return QFPressable(
       onTap: onTap,
-      pressedScale: 0.92,
+      pressedScale: 0.94,
       selected: isActive,
       semanticLabel: semanticLabel,
       excludeChildSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -232,18 +281,32 @@ class _NavItem extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
+                  duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isActive ? activeColor.withValues(alpha: 0.12) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
+                    color: isActive ? context.qfSubtle : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: isActive ? Border.all(color: context.qfBorder, width: 1) : null,
                   ),
                   child: Icon(
-                    icon,
+                    isActive ? activeIcon : icon,
                     color: isActive ? activeColor : inactiveColor,
-                    size: 22,
+                    size: 21,
                   ),
                 ),
+                if (isActive && badge == null)
+                  Positioned(
+                    top: 5,
+                    right: 11,
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: AppColors.accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
                 if (badge != null)
                   Positioned(
                     top: -2,
@@ -252,28 +315,27 @@ class _NavItem extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                       decoration: BoxDecoration(
                         color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         badge!,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.primary,
+                        style: AppTypography.mono(
+                          color: AppColors.black,
+                          size: 10,
+                          letterSpacing: 0,
                         ),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
-                fontFamily: 'Inter',
+                fontFamily: isActive ? 'SpaceGrotesk' : 'Inter',
                 fontSize: 11,
-                fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive ? activeColor : inactiveColor,
               ),
             ),

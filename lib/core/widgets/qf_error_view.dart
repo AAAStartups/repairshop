@@ -48,9 +48,10 @@ class QFErrorView extends StatelessWidget {
                   child: Text(
                     title,
                     style: TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: 'SpaceGrotesk',
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: -0.35,
                       color: context.qfTextPrimary,
                     ),
                     textAlign: TextAlign.center,
@@ -130,9 +131,10 @@ class QFEmptyView extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontFamily: 'Inter',
+                    fontFamily: 'SpaceGrotesk',
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
+                    letterSpacing: -0.35,
                     color: context.qfTextPrimary,
                   ),
                   textAlign: TextAlign.center,

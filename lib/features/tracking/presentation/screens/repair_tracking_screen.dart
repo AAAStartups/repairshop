@@ -430,9 +430,10 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [AppColors.primary, Color(0xFF080C0A)],
+                      colors: [AppColors.darkCard, AppColors.darkBackground],
                     ),
-                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.darkBorder),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,8 +447,8 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: AppColors.successTextDark.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(20),
+                              color: AppColors.successTextDark.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: AppColors.successTextDark),
                             ),
                             child: Row(
@@ -455,8 +456,8 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                               children: [
                                 ExcludeSemantics(
                                   child: Container(
-                                    width: 8,
-                                    height: 8,
+                                    width: 7,
+                                    height: 7,
                                     decoration: const BoxDecoration(
                                       color: AppColors.successTextDark,
                                       shape: BoxShape.circle,
@@ -467,9 +468,9 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                                 Text(
                                   'STAGE $currentStageIndex OF 12 • LIVE',
                                   style: const TextStyle(
-                                    fontFamily: 'Inter',
+                                    fontFamily: 'SpaceMono',
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.successTextDark,
                                     letterSpacing: 0.5,
                                   ),
@@ -480,13 +481,13 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              ExcludeSemantics(child: Icon(Icons.shield_outlined, color: AppColors.accent, size: 16)),
+                              ExcludeSemantics(child: Icon(Icons.shield_outlined, color: AppColors.accent, size: 15)),
                               SizedBox(width: 4),
                               Text(
-                                '₹50K Insured',
+                                '₹50K INSURED',
                                 style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11.5,
+                                  fontFamily: 'SpaceMono',
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.accent,
                                 ),
@@ -499,9 +500,9 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                       Text(
                         activeStage['title'] as String,
                         style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
+                          fontFamily: 'SpaceGrotesk',
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                           letterSpacing: -0.4,
                         ),

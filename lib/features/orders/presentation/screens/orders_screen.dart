@@ -31,9 +31,10 @@ class OrdersScreen extends ConsumerWidget {
             child: Text(
               'My Service Orders',
               style: TextStyle(
-                fontFamily: 'Inter',
+                fontFamily: 'SpaceGrotesk',
                 fontSize: 20,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
                 color: context.qfTextPrimary,
               ),
             ),
