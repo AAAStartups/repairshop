@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,44 +15,47 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProviderStateMixin {
-  late final AnimationController _logoController;
-  late final AnimationController _textController;
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _textOpacity;
+  late final AnimationController _entryController;
+  late final AnimationController _scanController;
+  late final AnimationController _progressController;
+  late final Animation<double> _emblemScale;
+  late final Animation<double> _entryOpacity;
   late final Animation<Offset> _textSlide;
+
+  Timer? _launchTimer;
+  Timer? _scanStartTimer;
 
   @override
   void initState() {
     super.initState();
 
-    _logoController = AnimationController(
+    _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: kIsWeb ? 180 : 650),
+      duration: const Duration(milliseconds: kIsWeb ? 220 : 580),
     );
-    _textController = AnimationController(
+    _scanController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: kIsWeb ? 150 : 500),
+      duration: const Duration(milliseconds: 1400),
+    );
+    _progressController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: kIsWeb ? 200 : 1050),
     );
 
-    _logoScale = Tween<double>(begin: 0.90, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: Curves.easeOutCubic),
+    _emblemScale = Tween<double>(begin: 0.88, end: 1.0).animate(
+      CurvedAnimation(parent: _entryController, curve: Curves.easeOutBack),
     );
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: Curves.easeIn),
+    _entryOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _entryController, curve: Curves.easeOut),
     );
-
-    _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _textController, curve: Curves.easeOut),
-    );
-    _textSlide = Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero).animate(
-      CurvedAnimation(parent: _textController, curve: Curves.easeOutCubic),
+    _textSlide = Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
+      CurvedAnimation(parent: _entryController, curve: Curves.easeOutCubic),
     );
 
-    _startAnimations();
+    _startLaunchSequence();
   }
 
-  Future<void> _startAnimations() async {
+  void _startLaunchSequence() {
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -59,164 +63,298 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
       ),
     );
 
-    // Pre-fetch catalog while splash shows (uses cached responses immediately when warm)
+    // Pre-fetch catalog immediately so Home renders instantly on launch
     ref.read(popularRepairsProvider);
     ref.read(brandsListProvider);
     ref.read(flagshipModelsProvider);
 
+    _entryController.forward();
+    _progressController.forward();
+
     if (kIsWeb) {
-      _logoController.forward();
-      _textController.forward();
-      await Future.delayed(const Duration(milliseconds: 180));
-      if (mounted) context.go('/home');
+      _launchTimer = Timer(const Duration(milliseconds: 220), () {
+        if (mounted) context.go('/home');
+      });
       return;
     }
 
-    await Future.delayed(const Duration(milliseconds: 80));
-    if (!mounted) return;
-    _logoController.forward();
+    _scanStartTimer = Timer(const Duration(milliseconds: 120), () {
+      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+        _scanController.repeat(reverse: true);
+      }
+    });
 
-    await Future.delayed(const Duration(milliseconds: 220));
-    if (!mounted) return;
-    _textController.forward();
-
-    await Future.delayed(const Duration(milliseconds: 800));
-    if (mounted) {
-      context.go('/home');
-    }
+    _launchTimer = Timer(const Duration(milliseconds: 1120), () {
+      if (mounted) context.go('/home');
+    });
   }
 
   @override
   void dispose() {
-    _logoController.dispose();
-    _textController.dispose();
+    _launchTimer?.cancel();
+    _scanStartTimer?.cancel();
+    _entryController.dispose();
+    _scanController.dispose();
+    _progressController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       body: SafeArea(
-        child: SizedBox.expand(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedBuilder(
-                  animation: _logoController,
-                  builder: (context, child) => Transform.scale(
-                    scale: _logoScale.value,
-                    child: Opacity(opacity: _logoOpacity.value, child: child),
-                  ),
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      color: AppColors.darkCard,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.darkBorder, width: 1),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          top: 12,
-                          right: 12,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                        const Center(
-                          child: Text(
-                            'QF',
-                            style: TextStyle(
-                              fontFamily: 'SpaceGrotesk',
-                              fontSize: 34,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.darkTextPrimary,
-                              letterSpacing: -1.4,
-                            ),
-                          ),
-                        ),
+        child: Stack(
+          children: [
+            // Subtle precision studio radial glow
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, -0.18),
+                      radius: 0.85,
+                      colors: [
+                        AppColors.accent.withValues(alpha: 0.09),
+                        AppColors.darkBackground,
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
-                AnimatedBuilder(
-                  animation: _textController,
-                  builder: (context, child) => SlideTransition(
-                    position: _textSlide,
-                    child: Opacity(opacity: _textOpacity.value, child: child),
-                  ),
-                  child: Column(
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: 'SpaceGrotesk',
-                              fontSize: 32,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.darkTextPrimary,
-                              letterSpacing: -1.0,
-                            ),
-                            children: [
-                              TextSpan(text: 'quickfix'),
-                              TextSpan(
-                                text: '.',
-                                style: TextStyle(color: AppColors.accent),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'HARDWARE LAB • 30-MIN DISPATCH',
-                        style: TextStyle(
-                          fontFamily: 'SpaceMono',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.darkTextSecondary,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: AnimatedBuilder(
+                  animation: _entryController,
+                  builder: (context, child) {
+                    return Opacity(
+                      opacity: reduceMotion ? 1.0 : _entryOpacity.value,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Transform.scale(
+                            scale: reduceMotion ? 1.0 : _emblemScale.value,
+                            child: _PrecisionHardwareEmblem(
+                              scanAnimation: reduceMotion ? kAlwaysDismissedAnimation : _scanController,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          SlideTransition(
+                            position: reduceMotion
+                                ? const AlwaysStoppedAnimation(Offset.zero)
+                                : _textSlide,
+                            child: Column(
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: RichText(
+                                    text: const TextSpan(
+                                      style: TextStyle(
+                                        fontFamily: 'SpaceGrotesk',
+                                        fontSize: 36,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.darkTextPrimary,
+                                        letterSpacing: -1.2,
+                                      ),
+                                      children: [
+                                        TextSpan(text: 'quickfix'),
+                                        TextSpan(
+                                          text: '.',
+                                          style: TextStyle(color: AppColors.accent),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  '30-Minute Doorstep Phone Repair',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.darkTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: AnimatedBuilder(
-          animation: _textController,
-          builder: (context, child) => Opacity(opacity: _textOpacity.value, child: child),
-          child: const Padding(
-            padding: EdgeInsets.only(bottom: 28),
-            child: Text(
-              'OEM CERTIFIED • 180-DAY WARRANTY',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'SpaceMono',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w400,
-                letterSpacing: 0.9,
-                color: AppColors.darkTextSecondary,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(48, 0, 48, 36),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: AnimatedBuilder(
+                    animation: _progressController,
+                    builder: (_, __) {
+                      return LinearProgressIndicator(
+                        value: reduceMotion ? 1.0 : _progressController.value,
+                        minHeight: 3,
+                        backgroundColor: AppColors.darkSubtle,
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
+                      );
+                    },
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: 14),
+              const Text(
+                'OEM CERTIFIED PARTS • 180-DAY WARRANTY',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'SpaceMono',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: 0.9,
+                  color: AppColors.darkTextSecondary,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _PrecisionHardwareEmblem extends StatelessWidget {
+  final Animation<double> scanAnimation;
+
+  const _PrecisionHardwareEmblem({required this.scanAnimation});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 98,
+      height: 98,
+      decoration: BoxDecoration(
+        color: AppColors.darkCard,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: AppColors.darkBorder, width: 1.2),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: scanAnimation,
+            builder: (_, __) {
+              return CustomPaint(
+                size: const Size(98, 98),
+                painter: _HardwareReticlePainter(scanProgress: scanAnimation.value),
+              );
+            },
+          ),
+          // Status LED
+          Positioned(
+            top: 13,
+            right: 13,
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: const BoxDecoration(
+                color: AppColors.accent,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HardwareReticlePainter extends CustomPainter {
+  final double scanProgress;
+
+  _HardwareReticlePainter({required this.scanProgress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bracketPaint = Paint()
+      ..color = AppColors.darkTextSecondary.withValues(alpha: 0.45)
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    const pad = 16.0;
+    const arm = 9.0;
+    final w = size.width;
+    final h = size.height;
+
+    // Top-left reticle bracket
+    canvas.drawPath(
+      Path()
+        ..moveTo(pad, pad + arm)
+        ..lineTo(pad, pad)
+        ..lineTo(pad + arm, pad),
+      bracketPaint,
+    );
+    // Bottom-right reticle bracket
+    canvas.drawPath(
+      Path()
+        ..moveTo(w - pad - arm, h - pad)
+        ..lineTo(w - pad, h - pad)
+        ..lineTo(w - pad, h - pad - arm),
+      bracketPaint,
+    );
+
+    // Smartphone outline
+    final phoneRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(w / 2, h / 2), width: 32, height: 50),
+      const Radius.circular(6),
+    );
+    final phonePaint = Paint()
+      ..color = AppColors.darkTextPrimary
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+    canvas.drawRRect(phoneRect, phonePaint);
+
+    // Speaker slit
+    canvas.drawLine(
+      Offset(w / 2 - 5, h / 2 - 19),
+      Offset(w / 2 + 5, h / 2 - 19),
+      Paint()
+        ..color = AppColors.darkTextSecondary
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Animated Safety Orange laser diagnostic scan line across phone glass
+    final scanY = (h / 2 - 14) + (scanProgress * 28);
+    final scanPaint = Paint()
+      ..color = AppColors.accent
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(w / 2 - 12, scanY),
+      Offset(w / 2 + 12, scanY),
+      scanPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HardwareReticlePainter oldDelegate) =>
+      oldDelegate.scanProgress != scanProgress;
 }

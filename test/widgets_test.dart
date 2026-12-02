@@ -24,6 +24,7 @@ import 'package:quickfix/features/catalog/presentation/screens/repair_selection_
 import 'package:quickfix/features/home/presentation/screens/home_screen.dart';
 import 'package:quickfix/features/orders/presentation/screens/orders_screen.dart';
 import 'package:quickfix/features/orders/presentation/screens/warranty_certificate_screen.dart';
+import 'package:quickfix/features/splash/presentation/screens/splash_screen.dart';
 import 'package:quickfix/features/support/presentation/screens/support_screen.dart';
 import 'package:quickfix/features/tracking/data/tracking_repository.dart';
 import 'package:quickfix/features/tracking/presentation/screens/repair_tracking_screen.dart';
@@ -334,12 +335,33 @@ void main() {
           brandsListProvider.overrideWith((ref) async => mockBrands),
           popularRepairsProvider.overrideWith((ref) async => mockRepairs),
           flagshipModelsProvider.overrideWith((ref) async => mockFlagships),
+          modelSearchProvider('apple').overrideWith((ref) async => mockFlagships),
         ],
       );
 
-      expect(find.text('REPAIR MODULES'), findsOneWidget);
-      expect(find.text('Display & OLED'), findsOneWidget);
+      expect(find.text('1. Pick Your Brand'), findsOneWidget);
+      expect(find.text('All 21'), findsOneWidget);
+      expect(find.text('2. What Needs Fixing?'), findsOneWidget);
+      expect(find.text('Cracked Screen'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Trending Phones Fixed Today'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Trending Phones Fixed Today'), findsOneWidget);
       expect(find.text('iPhone 16 Pro'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byType(TextField),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byType(TextField), 'apple');
+      await tester.pump(const Duration(milliseconds: 220));
+      await tester.pump();
+      expect(find.text('Apple →'), findsOneWidget);
+      expect(find.text('Matching Phones'), findsOneWidget);
     });
 
     testWidgets('RepairSelectionScreen configurator passes WCAG guidelines in Light & Dark mode', (tester) async {
@@ -434,6 +456,26 @@ void main() {
 
       expect(find.text('Hardware Lifecycle (4 Phases)'), findsOneWidget);
       expect(find.text('Dispatch & Pickup'), findsOneWidget);
+    });
+
+    testWidgets('SplashScreen renders precision hardware emblem and cancels timers on dispose', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            brandsListProvider.overrideWith((ref) async => const []),
+            popularRepairsProvider.overrideWith((ref) async => const []),
+            flagshipModelsProvider.overrideWith((ref) async => const []),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: const SplashScreen(),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('30-Minute Doorstep Phone Repair'), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
     });
   });
 }
