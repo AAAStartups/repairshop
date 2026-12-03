@@ -14,9 +14,10 @@ import '../../core/widgets/qf_responsive.dart';
 import '../../core/widgets/qf_shimmer.dart';
 import '../auth/staff_auth_controller.dart';
 
-final orderQueueProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+final orderQueueProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, filter) async {
   final client = ref.watch(techApiClientProvider);
-  final res = await client.get('/orders/queue');
+  final res = await client.get('/orders/queue', queryParameters: {'filter': filter});
   if (res.statusCode == 200 && res.data['success'] == true) {
     return Map<String, dynamic>.from(res.data as Map);
   }
@@ -33,6 +34,15 @@ class TechnicianDashboardScreen extends ConsumerStatefulWidget {
 
 class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardScreen> {
   final Set<String> _advancingIds = {};
+  final _searchCtrl = TextEditingController();
+  String _filter = 'active';
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _advanceStage(
     String bookingNumber, {
@@ -53,7 +63,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       );
       if (mounted) {
         if (res.statusCode == 200 && res.data['success'] == true) {
-          ref.invalidate(orderQueueProvider);
+          ref.invalidate(orderQueueProvider(_filter));
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -85,7 +95,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
 
   @override
   Widget build(BuildContext context) {
-    final queueAsync = ref.watch(orderQueueProvider);
+    final queueAsync = ref.watch(orderQueueProvider(_filter));
     final auth = ref.watch(staffAuthProvider);
     final isDark = context.qfIsDark;
 
@@ -94,17 +104,32 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       appBar: AppBar(
         backgroundColor: context.qfSurface,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text('Technician Portal', style: AppTypography.title(dark: isDark)),
-            Text(
-              'Live Field Dispatch & QC',
-              style: AppTypography.mono(
-                dark: isDark,
-                color: context.qfTextSecondary,
-                size: 10.5,
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.accent),
               ),
+              child: const Icon(Icons.engineering_rounded, color: AppColors.accent, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Technician Dispatch', style: AppTypography.title(dark: isDark).copyWith(fontSize: 17)),
+                Text(
+                  'LIVE FIELD TELEMETRY',
+                  style: AppTypography.mono(
+                    dark: isDark,
+                    color: context.qfTextSecondary,
+                    size: 10,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -119,7 +144,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
           ),
           IconButton(
             tooltip: 'Refresh queue',
-            onPressed: () => ref.invalidate(orderQueueProvider),
+            onPressed: () => ref.invalidate(orderQueueProvider(_filter)),
             icon: Icon(Icons.refresh_rounded, color: context.qfTextPrimary),
           ),
           IconButton(
@@ -136,7 +161,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       body: SafeArea(
         top: false,
         child: QFResponsiveContainer(
-          maxWidth: 1000,
+          maxWidth: 1020,
           child: queueAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(20),
@@ -145,15 +170,24 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
             error: (e, _) => QFErrorView(
               title: 'Could not load dispatch queue',
               message: e.toString(),
-              onRetry: () => ref.invalidate(orderQueueProvider),
+              onRetry: () => ref.invalidate(orderQueueProvider(_filter)),
             ),
             data: (data) {
               final tech = data['technicianSummary'] as Map<String, dynamic>?;
               final List<dynamic> rawJobs = data['jobs'] ?? [];
-              final jobs = rawJobs.cast<Map<String, dynamic>>();
+              final allJobs = rawJobs.cast<Map<String, dynamic>>();
+              final q = _query.trim().toLowerCase();
+              final jobs = q.isEmpty
+                  ? allJobs
+                  : allJobs.where((j) {
+                      return (j['bookingNumber']?.toString().toLowerCase().contains(q) ?? false) ||
+                          (j['device']?.toString().toLowerCase().contains(q) ?? false) ||
+                          (j['customerName']?.toString().toLowerCase().contains(q) ?? false) ||
+                          (j['address']?.toString().toLowerCase().contains(q) ?? false);
+                    }).toList();
 
               return RefreshIndicator(
-                onRefresh: () async => ref.invalidate(orderQueueProvider),
+                onRefresh: () async => ref.invalidate(orderQueueProvider(_filter)),
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
@@ -192,7 +226,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${auth.user?.role ?? 'TECHNICIAN'} • ${tech?['vehicle'] ?? 'QuickFix Express Unit'}',
+                                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'QuickFix Express Unit'}',
                                   style: AppTypography.mono(
                                     dark: true,
                                     color: AppColors.darkTextSecondary,
@@ -214,7 +248,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                                 const QFAnimatedPulse(size: 7, color: AppColors.success),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '${jobs.length} ACTIVE',
+                                  '${allJobs.length} ${_filter.toUpperCase()}',
                                   style: AppTypography.mono(
                                     dark: true,
                                     color: AppColors.success,
@@ -227,14 +261,50 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Active Queue'),
+                          selected: _filter == 'active',
+                          onSelected: (_) => setState(() => _filter = 'active'),
+                        ),
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: const Text('Completed'),
+                          selected: _filter == 'completed',
+                          onSelected: (_) => setState(() => _filter = 'completed'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: InputDecoration(
+                        hintText: 'Filter by #QF-..., customer, device, or area...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _query = '');
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     if (jobs.isEmpty)
                       QFEmptyView(
-                        title: 'Dispatch queue clear',
-                        message: 'All scheduled repairs have been completed.',
+                        title: _filter == 'active' ? 'Dispatch queue clear' : 'No completed jobs yet',
+                        message: _filter == 'active'
+                            ? 'All scheduled repairs have been completed.'
+                            : 'Completed repairs will appear here.',
                         icon: Icons.check_circle_outline_rounded,
                         buttonLabel: 'Refresh Queue',
-                        onAction: () => ref.invalidate(orderQueueProvider),
+                        onAction: () => ref.invalidate(orderQueueProvider(_filter)),
                       )
                     else
                       ...jobs.map((job) {
@@ -281,6 +351,7 @@ class _DispatchJobCard extends StatefulWidget {
 class _DispatchJobCardState extends State<_DispatchJobCard> {
   final _sealCtrl = TextEditingController();
   final List<bool> _checks = [false, false, false];
+  bool _showTimeline = false;
 
   @override
   void dispose() {
@@ -315,6 +386,8 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
     final nextStageTitle = job['nextStageTitle']?.toString();
     final amount = (job['totalAmount'] as num?)?.toInt() ?? 0;
     final services = (job['services'] as List?)?.join(' + ') ?? 'Repair';
+    final notes = job['problemNotes']?.toString();
+    final timeline = (job['timeline'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final needsSeal = stageIdx == 5;
     final needsChecklist = stageIdx == 4 || stageIdx == 9;
 
@@ -350,9 +423,17 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               ),
               QFBadge(
                 label: 'Stage $stageIdx/12',
-                variant: QFBadgeVariant.accent,
+                variant: stageIdx >= 12 ? QFBadgeVariant.success : QFBadgeVariant.accent,
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: (stageIdx / 12).clamp(0.0, 1.0),
+            backgroundColor: context.qfSubtle,
+            color: AppColors.accent,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(4),
           ),
           const SizedBox(height: 10),
           Text(
@@ -365,10 +446,14 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
             style: AppTypography.caption(dark: isDark),
           ),
           const SizedBox(height: 4),
-          Text(
-            address,
-            style: AppTypography.caption(dark: isDark),
-          ),
+          Text(address, style: AppTypography.caption(dark: isDark)),
+          if (notes != null && notes.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Customer Note: $notes',
+              style: AppTypography.caption(dark: isDark).copyWith(fontStyle: FontStyle.italic),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -389,6 +474,53 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               ),
             ],
           ),
+          if (timeline.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () => setState(() => _showTimeline = !_showTimeline),
+              icon: Icon(_showTimeline ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
+              label: Text(_showTimeline ? 'Hide 12-Stage Log' : 'View 12-Stage Log'),
+            ),
+            if (_showTimeline)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: context.qfSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: timeline.map((t) {
+                    final done = t['isCompleted'] == true;
+                    final cur = t['isCurrent'] == true;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Icon(
+                            done
+                                ? Icons.check_circle_rounded
+                                : (cur ? Icons.radio_button_checked_rounded : Icons.circle_outlined),
+                            size: 14,
+                            color: done
+                                ? AppColors.success
+                                : (cur ? AppColors.accent : context.qfTextSecondary),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${t['stageIndex']}. ${t['title']}',
+                              style: AppTypography.caption(dark: isDark).copyWith(
+                                fontWeight: cur ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+          ],
           if (needsSeal) ...[
             const SizedBox(height: 12),
             TextField(
@@ -414,7 +546,7 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
                   ),
                 ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             'Current: $stageTitle',
             style: AppTypography.mono(

@@ -10,29 +10,38 @@ orderRouter.get(
   "/queue",
   authenticate,
   requireRole("TECHNICIAN", "ADMIN"),
-  async (_req: AuthenticatedRequest, res: Response) => {
-  try {
-    const [bookings, topTech] = await Promise.all([
-      prisma.booking.findMany({
-        where: {
-          status: { notIn: ["CANCELLED", "PAYMENT_COMPLETED"] },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 25,
-        include: {
-          user: true,
-          deviceModel: { include: { brand: true } },
-          address: true,
-          assignedTech: true,
-          repairItems: { include: { repairService: true } },
-          timelineEvents: { orderBy: { stageIndex: "asc" } },
-        },
-      }),
-      prisma.technician.findFirst({
-        where: { isActive: true },
-        orderBy: { rating: "desc" },
-      }),
-    ]);
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const filter = typeof req.query.filter === "string" ? req.query.filter.trim() : "active";
+      const whereClause =
+        filter === "completed"
+          ? { status: "PAYMENT_COMPLETED" }
+          : { status: { notIn: ["CANCELLED", "PAYMENT_COMPLETED"] } };
+
+      const [bookings, topTech, myTech] = await Promise.all([
+        prisma.booking.findMany({
+          where: whereClause,
+          orderBy: { createdAt: "desc" },
+          take: 35,
+          include: {
+            user: true,
+            deviceModel: { include: { brand: true } },
+            address: true,
+            assignedTech: true,
+            repairItems: { include: { repairService: true } },
+            timelineEvents: { orderBy: { stageIndex: "asc" } },
+          },
+        }),
+        prisma.technician.findFirst({
+          where: { isActive: true },
+          orderBy: { rating: "desc" },
+        }),
+        prisma.technician.findUnique({
+          where: { phoneNumber: req.user!.phoneNumber },
+        }),
+      ]);
+
+      const activeTech = myTech || topTech;
 
     const jobs = bookings.map((b) => {
       const currentEvent =
@@ -41,6 +50,15 @@ orderRouter.get(
       const nextEvent = b.timelineEvents.find(
         (t) => t.stageIndex === stageIdx + 1
       );
+      let deviceImages: string[] = [];
+      try {
+        if (b.deviceImagesJson) {
+          const parsed = JSON.parse(b.deviceImagesJson);
+          if (Array.isArray(parsed)) deviceImages = parsed.map(String);
+        }
+      } catch {
+        deviceImages = [];
+      }
       return {
         id: b.id,
         bookingNumber: b.bookingNumber,
@@ -54,6 +72,7 @@ orderRouter.get(
         scheduledDate: b.scheduledDate,
         timeSlot: b.timeSlot,
         problemNotes: b.problemNotes,
+        deviceImages,
         services: b.repairItems.map((r) => r.repairService.title),
         totalAmount: b.totalAmount,
         status: b.status,
@@ -61,6 +80,13 @@ orderRouter.get(
         currentStageCode: currentEvent?.stageCode || "BOOKING_CONFIRMED",
         currentStageTitle: currentEvent?.title || "Booking Confirmed",
         nextStageTitle: nextEvent?.title || null,
+        timeline: b.timelineEvents.map((t) => ({
+          stageIndex: t.stageIndex,
+          title: t.title,
+          description: t.description,
+          isCompleted: t.isCompleted,
+          isCurrent: t.isCurrent,
+        })),
         technician: b.assignedTech
           ? {
               id: b.assignedTech.id,
@@ -76,13 +102,14 @@ orderRouter.get(
     return res.json({
       success: true,
       count: jobs.length,
-      technicianSummary: topTech
+      technicianSummary: activeTech
         ? {
-            id: topTech.id,
-            name: topTech.fullName,
-            phone: topTech.phoneNumber,
-            rating: topTech.rating,
-            vehicle: topTech.vehicleType || "QuickFix Express Unit",
+            id: activeTech.id,
+            name: activeTech.fullName,
+            phone: activeTech.phoneNumber,
+            rating: activeTech.rating,
+            totalJobs: activeTech.totalJobs,
+            vehicle: activeTech.vehicleType || "QuickFix Express Unit",
           }
         : null,
       jobs,
