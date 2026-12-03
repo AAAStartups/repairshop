@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   String _rawQuery = '';
   String _debouncedQuery = '';
+  bool _isNavigating = false;
 
   @override
   void initState() {
@@ -143,30 +145,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  void _startCategoryFlow(String? category) {
-    HapticFeedback.lightImpact();
-    ref.read(bookingFlowProvider.notifier).startWithCategory(category);
-    context.push('/select-brand');
+  Future<void> _startCategoryFlow(String? category) async {
+    if (_isNavigating) return;
+    _isNavigating = true;
+    try {
+      HapticFeedback.lightImpact();
+      ref.read(bookingFlowProvider.notifier).startWithCategory(category);
+      await context.push('/select-brand');
+    } finally {
+      if (mounted) _isNavigating = false;
+    }
   }
 
-  void _startBrandFlow(BrandModel brand) {
-    HapticFeedback.lightImpact();
-    final controller = ref.read(bookingFlowProvider.notifier);
-    controller.resetDraft();
-    controller.selectBrand(brand.id, brand.name);
-    context.push('/select-model');
+  Future<void> _startBrandFlow(BrandModel brand) async {
+    if (_isNavigating) return;
+    _isNavigating = true;
+    try {
+      HapticFeedback.lightImpact();
+      final controller = ref.read(bookingFlowProvider.notifier);
+      controller.resetDraft();
+      controller.selectBrand(brand.id, brand.name);
+      await context.push('/select-model');
+    } finally {
+      if (mounted) _isNavigating = false;
+    }
   }
 
-  void _startModelFlow(DeviceModel model) {
-    HapticFeedback.lightImpact();
-    final controller = ref.read(bookingFlowProvider.notifier);
-    controller.resetDraft();
-    controller.selectBrand(
-      model.brandId,
-      model.brandName ?? model.brandId.toUpperCase(),
-    );
-    controller.selectModel(model.id, model.name);
-    context.push('/select-repairs');
+  Future<void> _startModelFlow(DeviceModel model) async {
+    if (_isNavigating) return;
+    _isNavigating = true;
+    try {
+      HapticFeedback.lightImpact();
+      final controller = ref.read(bookingFlowProvider.notifier);
+      controller.resetDraft();
+      controller.selectBrand(
+        model.brandId,
+        model.brandName ?? model.brandId.toUpperCase(),
+      );
+      controller.selectModel(model.id, model.name);
+      await context.push('/select-repairs');
+    } finally {
+      if (mounted) _isNavigating = false;
+    }
   }
 
   List<BrandModel> _pickVisibleTopBrands(List<BrandModel> loaded) {
@@ -1079,10 +1099,12 @@ class _HoverTileSurfaceState extends State<_HoverTileSurface> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (_) {
+      onEnter: (event) {
+        if (event.kind != PointerDeviceKind.mouse) return;
         if (mounted && !_hovered) setState(() => _hovered = true);
       },
-      onExit: (_) {
+      onExit: (event) {
+        if (event.kind != PointerDeviceKind.mouse) return;
         if (mounted && _hovered) setState(() => _hovered = false);
       },
       child: AnimatedContainer(

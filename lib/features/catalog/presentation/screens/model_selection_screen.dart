@@ -43,6 +43,7 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
   Timer? _debounce;
   String _search = '';
   String _selectedSeries = 'All';
+  bool _isNavigating = false;
 
   @override
   void dispose() {
@@ -66,10 +67,16 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
   }
 
   Future<void> _selectAndContinue(DeviceModel model) async {
-    HapticFeedback.lightImpact();
-    ref.read(bookingFlowProvider.notifier).selectModel(model.id, model.name);
-    if (!mounted) return;
-    await context.push('/select-repairs');
+    if (_isNavigating) return;
+    _isNavigating = true;
+    try {
+      HapticFeedback.lightImpact();
+      ref.read(bookingFlowProvider.notifier).selectModel(model.id, model.name);
+      if (!mounted) return;
+      await context.push('/select-repairs');
+    } finally {
+      if (mounted) _isNavigating = false;
+    }
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
@@ -18,68 +19,111 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/support/presentation/screens/support_screen.dart';
 import '../navigation/main_shell.dart';
 
+Page<void> _qfPage(
+  GoRouterState state,
+  Widget child, {
+  bool fadeOnly = false,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 210),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      if (fadeOnly) {
+        return FadeTransition(opacity: curved, child: child);
+      }
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.045, 0.0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 final appRouter = GoRouter(
   initialLocation: '/splash',
   routes: [
     GoRoute(
       path: '/splash',
-      builder: (context, state) => const SplashScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const SplashScreen(), fadeOnly: true),
     ),
     GoRoute(
       path: '/auth/login',
-      builder: (context, state) => const LoginScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const LoginScreen()),
     ),
     GoRoute(
       path: '/select-brand',
-      builder: (context, state) => const BrandSelectionScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const BrandSelectionScreen()),
     ),
     GoRoute(
       path: '/select-model',
-      builder: (context, state) => const ModelSelectionScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const ModelSelectionScreen()),
     ),
     GoRoute(
       path: '/select-repairs',
-      builder: (context, state) => const RepairSelectionScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const RepairSelectionScreen()),
     ),
     GoRoute(
       path: '/describe-problem',
-      builder: (context, state) => const ProblemDescriptionScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const ProblemDescriptionScreen()),
     ),
     GoRoute(
       path: '/pickup-address',
-      builder: (context, state) => const PickupAddressScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const PickupAddressScreen()),
     ),
     GoRoute(
       path: '/pickup-slot',
-      builder: (context, state) => const PickupSchedulingScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const PickupSchedulingScreen()),
     ),
     GoRoute(
       path: '/booking-summary',
-      builder: (context, state) => const BookingSummaryScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const BookingSummaryScreen()),
     ),
     GoRoute(
       path: '/booking-success/:orderId',
-      builder: (context, state) => BookingSuccessScreen(
-        orderId: state.pathParameters['orderId'] ?? 'QF-00000',
+      pageBuilder: (context, state) => _qfPage(
+        state,
+        BookingSuccessScreen(
+          orderId: state.pathParameters['orderId'] ?? 'QF-00000',
+        ),
       ),
     ),
     GoRoute(
       path: '/track-repair/:orderId',
-      builder: (context, state) => RepairTrackingScreen(
-        orderId: state.pathParameters['orderId'] ?? 'QF-00000',
+      pageBuilder: (context, state) => _qfPage(
+        state,
+        RepairTrackingScreen(
+          orderId: state.pathParameters['orderId'] ?? 'QF-00000',
+        ),
       ),
     ),
     GoRoute(
       path: '/warranty/:orderId',
-      builder: (context, state) => WarrantyCertificateScreen(
-        orderId: state.pathParameters['orderId'] ?? 'QF-00000',
-        deviceName: state.uri.queryParameters['device'],
-        amount: double.tryParse(state.uri.queryParameters['amount'] ?? ''),
+      pageBuilder: (context, state) => _qfPage(
+        state,
+        WarrantyCertificateScreen(
+          orderId: state.pathParameters['orderId'] ?? 'QF-00000',
+          deviceName: state.uri.queryParameters['device'],
+          amount: double.tryParse(state.uri.queryParameters['amount'] ?? ''),
+        ),
       ),
     ),
     GoRoute(
       path: '/technician',
-      builder: (context, state) => const TechnicianDashboardScreen(),
+      pageBuilder: (context, state) => _qfPage(state, const TechnicianDashboardScreen()),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => MainShell(navigationShell: navigationShell),
@@ -88,7 +132,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/home',
-              builder: (context, state) => const HomeScreen(),
+              pageBuilder: (context, state) => _qfPage(state, const HomeScreen(), fadeOnly: true),
             ),
           ],
         ),
@@ -96,7 +140,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/orders',
-              builder: (context, state) => const OrdersScreen(),
+              pageBuilder: (context, state) => _qfPage(state, const OrdersScreen(), fadeOnly: true),
             ),
           ],
         ),
@@ -104,7 +148,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/support',
-              builder: (context, state) => const SupportScreen(),
+              pageBuilder: (context, state) => _qfPage(state, const SupportScreen(), fadeOnly: true),
             ),
           ],
         ),
@@ -112,7 +156,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/profile',
-              builder: (context, state) => const ProfileScreen(),
+              pageBuilder: (context, state) => _qfPage(state, const ProfileScreen(), fadeOnly: true),
             ),
           ],
         ),

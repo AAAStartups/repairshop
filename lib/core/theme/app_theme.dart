@@ -3,12 +3,60 @@ import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
 import '../constants/app_spacing.dart';
 
+/// Unified smooth single-motion transition used identically across Web, iOS, and Android.
+/// Keeps the background route stationary while gently sliding & fading the top route on GPU,
+/// preventing double-zoom jitter, flash, and swipe/pop double movement.
+class _QFSmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _QFSmoothPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) return child;
+
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curved),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.05, 0.0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
+const PageTransitionsTheme _qfPageTransitionsTheme = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: _QFSmoothPageTransitionsBuilder(),
+    TargetPlatform.iOS: _QFSmoothPageTransitionsBuilder(),
+    TargetPlatform.macOS: _QFSmoothPageTransitionsBuilder(),
+    TargetPlatform.windows: _QFSmoothPageTransitionsBuilder(),
+    TargetPlatform.linux: _QFSmoothPageTransitionsBuilder(),
+    TargetPlatform.fuchsia: _QFSmoothPageTransitionsBuilder(),
+  },
+);
+
 class AppTheme {
   static ThemeData get light {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: AppTypography.fontFamily,
+      pageTransitionsTheme: _qfPageTransitionsTheme,
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         secondary: AppColors.accent,
@@ -127,6 +175,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: AppTypography.fontFamily,
+      pageTransitionsTheme: _qfPageTransitionsTheme,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.darkTextPrimary,
         secondary: AppColors.accent,

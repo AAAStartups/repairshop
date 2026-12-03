@@ -14,41 +14,34 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProviderStateMixin {
-  late final AnimationController _entryController;
   late final AnimationController _scanController;
   late final AnimationController _progressController;
-  late final Animation<double> _emblemScale;
-  late final Animation<double> _entryOpacity;
-  late final Animation<Offset> _textSlide;
 
   Timer? _launchTimer;
-  Timer? _scanStartTimer;
+  Timer? _warmupTimer;
+
+  static const _topBrandAssets = [
+    'assets/brands/apple.png',
+    'assets/brands/samsung.png',
+    'assets/brands/oneplus.png',
+    'assets/brands/xiaomi.png',
+    'assets/brands/redmi.png',
+    'assets/brands/vivo.png',
+    'assets/brands/realme.png',
+    'assets/brands/oppo.png',
+  ];
 
   @override
   void initState() {
     super.initState();
 
-    _entryController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 520),
-    );
     _scanController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 900),
     );
     _progressController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    );
-
-    _emblemScale = Tween<double>(begin: 0.88, end: 1.0).animate(
-      CurvedAnimation(parent: _entryController, curve: Curves.easeOutBack),
-    );
-    _entryOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _entryController, curve: Curves.easeOut),
-    );
-    _textSlide = Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
-      CurvedAnimation(parent: _entryController, curve: Curves.easeOutCubic),
+      duration: const Duration(milliseconds: 720),
     );
 
     _startLaunchSequence();
@@ -62,21 +55,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
       ),
     );
 
-    // Pre-fetch catalog immediately so Home renders cleanly across Web, iOS, and Android
-    ref.read(popularRepairsProvider);
-    ref.read(brandsListProvider);
-    ref.read(flagshipModelsProvider);
-
-    _entryController.forward();
     _progressController.forward();
 
-    _scanStartTimer = Timer(const Duration(milliseconds: 120), () {
-      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!MediaQuery.disableAnimationsOf(context)) {
         _scanController.repeat(reverse: true);
       }
     });
 
-    _launchTimer = Timer(const Duration(milliseconds: 1060), () {
+    // Defer API & PNG texture decoding slightly after Frame 1 so the scan beam stays 60fps
+    _warmupTimer = Timer(const Duration(milliseconds: 60), () {
+      if (!mounted) return;
+      ref.read(popularRepairsProvider);
+      ref.read(brandsListProvider);
+      ref.read(flagshipModelsProvider);
+      for (final asset in _topBrandAssets) {
+        precacheImage(AssetImage(asset), context).catchError((_) {});
+      }
+    });
+
+    _launchTimer = Timer(const Duration(milliseconds: 780), () {
       if (mounted) context.go('/home');
     });
   }
@@ -84,8 +83,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   @override
   void dispose() {
     _launchTimer?.cancel();
-    _scanStartTimer?.cancel();
-    _entryController.dispose();
+    _warmupTimer?.cancel();
     _scanController.dispose();
     _progressController.dispose();
     super.dispose();
@@ -109,7 +107,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                       center: const Alignment(0, -0.18),
                       radius: 0.85,
                       colors: [
-                        AppColors.accent.withValues(alpha: 0.09),
+                        AppColors.accent.withValues(alpha: 0.08),
                         AppColors.darkBackground,
                       ],
                     ),
@@ -121,66 +119,48 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: AnimatedBuilder(
-                  animation: _entryController,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: reduceMotion ? 1.0 : _entryOpacity.value,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Transform.scale(
-                            scale: reduceMotion ? 1.0 : _emblemScale.value,
-                            child: _PrecisionHardwareEmblem(
-                              scanAnimation: reduceMotion ? kAlwaysDismissedAnimation : _scanController,
-                            ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _PrecisionHardwareEmblem(
+                      scanAnimation: reduceMotion
+                          ? kAlwaysDismissedAnimation
+                          : _scanController,
+                    ),
+                    const SizedBox(height: 28),
+                    Semantics(
+                      header: true,
+                      child: RichText(
+                        text: const TextSpan(
+                          style: TextStyle(
+                            fontFamily: 'SpaceGrotesk',
+                            fontSize: 40,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.darkTextPrimary,
+                            letterSpacing: -1.3,
                           ),
-                          const SizedBox(height: 28),
-                          SlideTransition(
-                            position: reduceMotion
-                                ? const AlwaysStoppedAnimation(Offset.zero)
-                                : _textSlide,
-                            child: Column(
-                              children: [
-                                Semantics(
-                                  header: true,
-                                  child: RichText(
-                                    text: const TextSpan(
-                                      style: TextStyle(
-                                        fontFamily: 'SpaceGrotesk',
-                                        fontSize: 40,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.darkTextPrimary,
-                                        letterSpacing: -1.3,
-                                      ),
-                                      children: [
-                                        TextSpan(text: 'quickfix'),
-                                        TextSpan(
-                                          text: '.',
-                                          style: TextStyle(color: AppColors.accent),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  '30-Minute Doorstep Phone Repair',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.darkTextSecondary,
-                                  ),
-                                ),
-                              ],
+                          children: [
+                            TextSpan(text: 'quickfix'),
+                            TextSpan(
+                              text: '.',
+                              style: TextStyle(color: AppColors.accent),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '30-Minute Doorstep Phone Repair',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.darkTextSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -194,20 +174,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: AnimatedBuilder(
-                    animation: _progressController,
-                    builder: (_, __) {
-                      return LinearProgressIndicator(
-                        value: reduceMotion ? 1.0 : _progressController.value,
-                        minHeight: 3,
-                        backgroundColor: AppColors.darkSubtle,
-                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
-                      );
-                    },
+              RepaintBoundary(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: AnimatedBuilder(
+                      animation: _progressController,
+                      builder: (_, __) {
+                        return LinearProgressIndicator(
+                          value: reduceMotion ? 1.0 : _progressController.value,
+                          minHeight: 3,
+                          backgroundColor: AppColors.darkSubtle,
+                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -249,14 +231,12 @@ class _PrecisionHardwareEmblem extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          AnimatedBuilder(
-            animation: scanAnimation,
-            builder: (_, __) {
-              return CustomPaint(
-                size: const Size(118, 118),
-                painter: _HardwareReticlePainter(scanProgress: scanAnimation.value),
-              );
-            },
+          // Static hardware chassis + phone frame (painted once & cached cleanly on GPU)
+          const RepaintBoundary(
+            child: CustomPaint(
+              size: Size(118, 118),
+              painter: _StaticHardwareChassisPainter(),
+            ),
           ),
           // Status LED
           Positioned(
@@ -271,16 +251,35 @@ class _PrecisionHardwareEmblem extends StatelessWidget {
               ),
             ),
           ),
+          // Lightweight hardware-composited scan line (no CustomPaint redraw per frame)
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: scanAnimation,
+              builder: (_, child) {
+                final offsetY = -16.0 + (scanAnimation.value * 32.0);
+                return Transform.translate(
+                  offset: Offset(0, offsetY),
+                  child: child,
+                );
+              },
+              child: Container(
+                width: 28,
+                height: 2.8,
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _HardwareReticlePainter extends CustomPainter {
-  final double scanProgress;
-
-  _HardwareReticlePainter({required this.scanProgress});
+class _StaticHardwareChassisPainter extends CustomPainter {
+  const _StaticHardwareChassisPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -295,7 +294,6 @@ class _HardwareReticlePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Top-left reticle bracket
     canvas.drawPath(
       Path()
         ..moveTo(pad, pad + arm)
@@ -303,7 +301,6 @@ class _HardwareReticlePainter extends CustomPainter {
         ..lineTo(pad + arm, pad),
       bracketPaint,
     );
-    // Bottom-right reticle bracket
     canvas.drawPath(
       Path()
         ..moveTo(w - pad - arm, h - pad)
@@ -312,7 +309,6 @@ class _HardwareReticlePainter extends CustomPainter {
       bracketPaint,
     );
 
-    // Smartphone outline
     final phoneRect = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(w / 2, h / 2), width: 38, height: 60),
       const Radius.circular(7),
@@ -323,7 +319,6 @@ class _HardwareReticlePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     canvas.drawRRect(phoneRect, phonePaint);
 
-    // Speaker slit
     canvas.drawLine(
       Offset(w / 2 - 6, h / 2 - 23),
       Offset(w / 2 + 6, h / 2 - 23),
@@ -332,21 +327,8 @@ class _HardwareReticlePainter extends CustomPainter {
         ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
-
-    // Animated Safety Orange laser diagnostic scan line across phone glass
-    final scanY = (h / 2 - 17) + (scanProgress * 34);
-    final scanPaint = Paint()
-      ..color = AppColors.accent
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(w / 2 - 14, scanY),
-      Offset(w / 2 + 14, scanY),
-      scanPaint,
-    );
   }
 
   @override
-  bool shouldRepaint(_HardwareReticlePainter oldDelegate) =>
-      oldDelegate.scanProgress != scanProgress;
+  bool shouldRepaint(_StaticHardwareChassisPainter oldDelegate) => false;
 }

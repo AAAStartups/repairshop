@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../constants/app_colors.dart';
 
 class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
+  static DateTime? _lastBackTap;
+
   final String? title;
   final String? subtitle;
   final Widget? titleWidget;
@@ -53,6 +55,12 @@ class QFAppBar extends StatelessWidget implements PreferredSizeWidget {
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: onBack ??
                     () {
+                      final now = DateTime.now();
+                      if (_lastBackTap != null &&
+                          now.difference(_lastBackTap!).inMilliseconds < 380) {
+                        return;
+                      }
+                      _lastBackTap = now;
                       if (context.canPop()) {
                         context.pop();
                       } else {
