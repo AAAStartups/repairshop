@@ -36,7 +36,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   String _rawQuery = '';
   String _debouncedQuery = '';
-  bool _isNavigating = false;
+  DateTime? _lastNavTap;
+
+  bool _canNavigate() {
+    final now = DateTime.now();
+    if (_lastNavTap != null && now.difference(_lastNavTap!).inMilliseconds < 380) {
+      return false;
+    }
+    _lastNavTap = now;
+    return true;
+  }
 
   @override
   void initState() {
@@ -145,48 +154,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  Future<void> _startCategoryFlow(String? category) async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    try {
-      HapticFeedback.lightImpact();
-      ref.read(bookingFlowProvider.notifier).startWithCategory(category);
-      await context.push('/select-brand');
-    } finally {
-      if (mounted) _isNavigating = false;
-    }
+  void _startCategoryFlow(String? category) {
+    if (!_canNavigate()) return;
+    HapticFeedback.lightImpact();
+    ref.read(bookingFlowProvider.notifier).startWithCategory(category);
+    context.push('/select-brand');
   }
 
-  Future<void> _startBrandFlow(BrandModel brand) async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    try {
-      HapticFeedback.lightImpact();
-      final controller = ref.read(bookingFlowProvider.notifier);
-      controller.resetDraft();
-      controller.selectBrand(brand.id, brand.name);
-      await context.push('/select-model');
-    } finally {
-      if (mounted) _isNavigating = false;
-    }
+  void _startBrandFlow(BrandModel brand) {
+    if (!_canNavigate()) return;
+    HapticFeedback.lightImpact();
+    final controller = ref.read(bookingFlowProvider.notifier);
+    controller.resetDraft();
+    controller.selectBrand(brand.id, brand.name);
+    context.push('/select-model');
   }
 
-  Future<void> _startModelFlow(DeviceModel model) async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    try {
-      HapticFeedback.lightImpact();
-      final controller = ref.read(bookingFlowProvider.notifier);
-      controller.resetDraft();
-      controller.selectBrand(
-        model.brandId,
-        model.brandName ?? model.brandId.toUpperCase(),
-      );
-      controller.selectModel(model.id, model.name);
-      await context.push('/select-repairs');
-    } finally {
-      if (mounted) _isNavigating = false;
-    }
+  void _startModelFlow(DeviceModel model) {
+    if (!_canNavigate()) return;
+    HapticFeedback.lightImpact();
+    final controller = ref.read(bookingFlowProvider.notifier);
+    controller.resetDraft();
+    controller.selectBrand(
+      model.brandId,
+      model.brandName ?? model.brandId.toUpperCase(),
+    );
+    controller.selectModel(model.id, model.name);
+    context.push('/select-repairs');
   }
 
   List<BrandModel> _pickVisibleTopBrands(List<BrandModel> loaded) {

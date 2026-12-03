@@ -27,7 +27,16 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
   String _search = '';
-  bool _isNavigating = false;
+  DateTime? _lastNavTap;
+
+  bool _canNavigate() {
+    final now = DateTime.now();
+    if (_lastNavTap != null && now.difference(_lastNavTap!).inMilliseconds < 380) {
+      return false;
+    }
+    _lastNavTap = now;
+    return true;
+  }
 
   @override
   void dispose() {
@@ -64,16 +73,11 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
   }
 
   Future<void> _selectAndContinue(BrandModel brand) async {
-    if (_isNavigating) return;
-    _isNavigating = true;
-    try {
-      HapticFeedback.lightImpact();
-      ref.read(bookingFlowProvider.notifier).selectBrand(brand.id, brand.name);
-      if (!mounted) return;
-      await context.push('/select-model');
-    } finally {
-      if (mounted) _isNavigating = false;
-    }
+    if (!_canNavigate()) return;
+    HapticFeedback.lightImpact();
+    ref.read(bookingFlowProvider.notifier).selectBrand(brand.id, brand.name);
+    if (!mounted) return;
+    context.push('/select-model');
   }
 
   @override
