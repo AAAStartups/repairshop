@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { authenticate, AuthenticatedRequest, getJwtSecret } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 
 export const authRouter = Router();
 
@@ -147,7 +148,11 @@ const verifyOtpSchema = z.object({
 });
 
 // POST /api/auth/send-otp
-authRouter.post("/send-otp", async (req: Request, res: Response) => {
+const sendOtpIpLimiter = rateLimit({ prefix: "auth_send_otp_ip", max: 15, windowMs: 10 * 60 * 1000 });
+const verifyOtpIpLimiter = rateLimit({ prefix: "auth_verify_otp_ip", max: 25, windowMs: 10 * 60 * 1000 });
+const staffLoginIpLimiter = rateLimit({ prefix: "staff_login_ip", max: 15, windowMs: 10 * 60 * 1000 });
+
+authRouter.post("/send-otp", sendOtpIpLimiter, async (req: Request, res: Response) => {
   try {
     const { phoneNumber } = sendOtpSchema.parse(req.body);
     const normalized = normalizePhone(phoneNumber);
@@ -170,7 +175,7 @@ authRouter.post("/send-otp", async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/verify-otp
-authRouter.post("/verify-otp", async (req: Request, res: Response) => {
+authRouter.post("/verify-otp", verifyOtpIpLimiter, async (req: Request, res: Response) => {
   try {
     const { phoneNumber, otp, fullName } = verifyOtpSchema.parse(req.body);
     const normalized = normalizePhone(phoneNumber);
@@ -379,7 +384,7 @@ function isAuthorizedForPortal(role: string, portal: "TECHNICIAN" | "ADMIN"): bo
 }
 
 // POST /api/auth/staff/send-otp
-authRouter.post("/staff/send-otp", async (req: Request, res: Response) => {
+authRouter.post("/staff/send-otp", sendOtpIpLimiter, async (req: Request, res: Response) => {
   try {
     const { phoneNumber, portal } = staffSendOtpSchema.parse(req.body);
     const user = await prisma.user.findFirst({
@@ -413,7 +418,7 @@ authRouter.post("/staff/send-otp", async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/staff/verify-otp
-authRouter.post("/staff/verify-otp", async (req: Request, res: Response) => {
+authRouter.post("/staff/verify-otp", verifyOtpIpLimiter, async (req: Request, res: Response) => {
   try {
     const { phoneNumber, otp, portal } = staffVerifyOtpSchema.parse(req.body);
     const user = await prisma.user.findFirst({
@@ -460,7 +465,7 @@ authRouter.post("/staff/verify-otp", async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/staff/direct-login (Disabled cleanly when DISABLE_DIRECT_STAFF_LOGIN=true)
-authRouter.post("/staff/direct-login", async (req: Request, res: Response) => {
+authRouter.post("/staff/direct-login", staffLoginIpLimiter, async (req: Request, res: Response) => {
   try {
     if (process.env.DISABLE_DIRECT_STAFF_LOGIN === "true") {
       return res.status(403).json({

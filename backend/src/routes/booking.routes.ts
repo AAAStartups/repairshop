@@ -3,6 +3,7 @@ import { Router, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { authenticate, AuthenticatedRequest } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 
 export const bookingRouter = Router();
 
@@ -77,8 +78,10 @@ function generateBookingNumber(): string {
   return `QF-2026-${hex}`;
 }
 
+const bookingCreateLimiter = rateLimit({ prefix: "booking_create_ip", max: 20, windowMs: 10 * 60 * 1000 });
+
 // POST /api/bookings - Create new authenticated booking atomically
-bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const data = createBookingSchema.parse(req.body);
     const userId = req.user!.userId;

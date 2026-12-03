@@ -1,5 +1,8 @@
+import crypto from "node:crypto";
 import express, { Application, NextFunction, Request, Response } from "express";
 import cors from "cors";
+import { prisma } from "./db.js";
+import { reportBackendError } from "./monitoring/sentry.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { catalogRouter } from "./routes/catalog.routes.js";
 import { bookingRouter } from "./routes/booking.routes.js";
@@ -9,9 +12,11 @@ import { adminRouter } from "./routes/admin.routes.js";
 
 export const app: Application = express();
 
-// Security Headers
+// Security Headers & Request ID
 app.disable("x-powered-by");
-app.use((_req: Request, res: Response, next: NextFunction) => {
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const reqId = (req.headers["x-request-id"] as string) || crypto.randomBytes(8).toString("hex");
+  res.setHeader("X-Request-Id", reqId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -51,14 +56,28 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-// Health Check
-app.get("/api/health", (_req: Request, res: Response) => {
-  res.json({
-    status: "healthy",
-    service: "QuickFix Core API Engine",
-    timestamp: new Date().toISOString(),
-    version: "1.0.0",
-  });
+// Health & DB Readiness Check
+app.get("/api/health", async (_req: Request, res: Response) => {
+  const startedAt = Date.now();
+  try {
+    await prisma.$queryRawUnsafe("SELECT 1");
+    return res.json({
+      status: "healthy",
+      db: "connected",
+      dbLatencyMs: Date.now() - startedAt,
+      service: "QuickFix Core API Engine",
+      timestamp: new Date().toISOString(),
+      version: "1.0.0",
+    });
+  } catch {
+    return res.status(503).json({
+      status: "degraded",
+      db: "unreachable",
+      service: "QuickFix Core API Engine",
+      timestamp: new Date().toISOString(),
+      version: "1.0.0",
+    });
+  }
 });
 
 // Routes
@@ -74,11 +93,14 @@ app.use((_req: Request, res: Response) => {
   res.status(404).json({ success: false, message: "QuickFix API route not found" });
 });
 
-// Global Error Handler (avoid leaking stack traces in production)
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+// Global Error Handler (avoid leaking stack traces in production + report to Sentry/logs)
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   const isProd = process.env.NODE_ENV === "production";
+  const requestId = res.getHeader("X-Request-Id")?.toString();
+  void reportBackendError(err, { requestId, method: req.method, path: req.originalUrl });
   res.status(500).json({
     success: false,
+    requestId,
     message: isProd ? "Internal server error" : err.message,
   });
 });
