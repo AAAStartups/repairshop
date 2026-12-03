@@ -38,16 +38,23 @@ void main() {
       expect(result.isSuccess, isFalse);
     });
 
-    test('QuickFixLocationResult constructs address text correctly', () {
+    test('QuickFixLocationResult constructs address text and short label correctly', () async {
       const loc = QuickFixLocationResult(
         isSuccess: true,
-        street: '100 Feet Road',
-        subLocality: 'Indiranagar',
-        city: 'Bengaluru',
-        postalCode: '560038',
+        street: 'Bandra West',
+        subLocality: 'Bandra West',
+        city: 'Mumbai',
+        postalCode: '400050',
       );
-      expect(loc.fullAddressText, equals('100 Feet Road, Indiranagar, Bengaluru, 560038'));
+      expect(loc.fullAddressText, equals('Bandra West, Bandra West, Mumbai, 400050'));
+      expect(loc.shortDisplayLabel, equals('Bandra West, Mumbai'));
       expect(loc.isServiceable, isTrue);
+
+      final notifier = UserLocationNotifier();
+      await notifier.setManualLocation('Kurla West, Mumbai 400070');
+      expect(notifier.state.hasLocation, isTrue);
+      expect(notifier.state.city, equals('Mumbai'));
+      expect(notifier.state.postalCode, equals('400070'));
     });
 
     test('TrackingRepository handles offline track calls gracefully', () async {

@@ -22,7 +22,7 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
   final _flatCtrl = TextEditingController();
   final _streetCtrl = TextEditingController();
   final _landmarkCtrl = TextEditingController();
-  final _cityCtrl = TextEditingController(text: 'Bengaluru');
+  final _cityCtrl = TextEditingController();
   final _pincodeCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
 
@@ -36,11 +36,24 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
   void initState() {
     super.initState();
     final draft = ref.read(bookingFlowProvider);
+    final userLoc = ref.read(userLocationProvider);
     if (draft.flatNo != null) _flatCtrl.text = draft.flatNo!;
-    if (draft.streetAddress != null) _streetCtrl.text = draft.streetAddress!;
+    if (draft.streetAddress != null) {
+      _streetCtrl.text = draft.streetAddress!;
+    } else if (userLoc.street != null && userLoc.street!.isNotEmpty) {
+      _streetCtrl.text = userLoc.street!;
+    }
     if (draft.landmark != null) _landmarkCtrl.text = draft.landmark!;
-    if (draft.city != null) _cityCtrl.text = draft.city!;
-    if (draft.pincode != null) _pincodeCtrl.text = draft.pincode!;
+    if (draft.city != null && draft.city!.isNotEmpty) {
+      _cityCtrl.text = draft.city!;
+    } else if (userLoc.city != null && userLoc.city!.isNotEmpty) {
+      _cityCtrl.text = userLoc.city!;
+    }
+    if (draft.pincode != null && draft.pincode!.isNotEmpty) {
+      _pincodeCtrl.text = draft.pincode!;
+    } else if (userLoc.postalCode != null && userLoc.postalCode!.isNotEmpty) {
+      _pincodeCtrl.text = userLoc.postalCode!;
+    }
     if (draft.contactPhone != null) _phoneCtrl.text = draft.contactPhone!;
     if (draft.addressType != null) _addressType = draft.addressType!;
   }
@@ -85,7 +98,7 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Detected: ${result.subLocality ?? result.city} (${result.postalCode}) • ${result.hubName ?? 'Active Hub'}',
+                  'Detected: ${result.shortDisplayLabel}${result.postalCode != null ? ' (${result.postalCode})' : ''}',
                   style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 12),
                 ),
               ),

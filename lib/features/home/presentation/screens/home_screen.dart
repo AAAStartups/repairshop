@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quickfix/core/constants/app_colors.dart';
 import 'package:quickfix/core/constants/app_typography.dart';
+import 'package:quickfix/core/services/location_service.dart';
 import 'package:quickfix/core/theme/theme_provider.dart';
 import 'package:quickfix/core/widgets/qf_animated_pulse.dart';
+import 'package:quickfix/core/widgets/qf_button.dart';
 import 'package:quickfix/core/widgets/qf_pressable.dart';
 import 'package:quickfix/core/widgets/qf_responsive.dart';
 import 'package:quickfix/core/widgets/qf_shimmer.dart';
@@ -33,9 +35,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   String _rawQuery = '';
   String _debouncedQuery = '';
-  String _selectedLocation = 'Indiranagar, Bengaluru';
-  String _shortArea = 'Indiranagar';
-  String _etaMins = '30m';
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) ref.read(userLocationProvider.notifier).initIfNeeded();
+    });
+  }
 
   static const _topBrandOrder = [
     'apple',
@@ -192,154 +199,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) {
-        const locations = [
-          {'area': 'Indiranagar, Bengaluru', 'short': 'Indiranagar', 'eta': '30m', 'sub': '14 technicians nearby'},
-          {'area': 'Koramangala, Bengaluru', 'short': 'Koramangala', 'eta': '25m', 'sub': '18 technicians nearby'},
-          {'area': 'HSR Layout, Bengaluru', 'short': 'HSR Layout', 'eta': '30m', 'sub': '12 technicians nearby'},
-          {'area': 'Whitefield, Bengaluru', 'short': 'Whitefield', 'eta': '45m', 'sub': '9 technicians nearby'},
-          {'area': 'Jayanagar, Bengaluru', 'short': 'Jayanagar', 'eta': '35m', 'sub': '15 technicians nearby'},
-          {'area': 'Marathahalli, Bengaluru', 'short': 'Marathahalli', 'eta': '30m', 'sub': '11 technicians nearby'},
-        ];
-
-        return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          decoration: BoxDecoration(
-            color: ctx.qfSurface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: ctx.qfBorder)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: QFResponsiveContainer(
-              maxWidth: 640,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: ctx.qfBorder,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Select Your Area', style: AppTypography.title(dark: ctx.qfIsDark)),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Free doorstep pickup & return in Bengaluru',
-                                style: AppTypography.caption(dark: ctx.qfIsDark),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Close',
-                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: Icon(Icons.close_rounded, color: ctx.qfTextSecondary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      physics: qfScrollPhysics,
-                      child: Column(
-                        children: locations.map((loc) {
-                          final area = loc['area']!;
-                          final isCur = area == _selectedLocation;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: QFPressable(
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                setState(() {
-                                  _selectedLocation = area;
-                                  _shortArea = loc['short']!;
-                                  _etaMins = loc['eta']!;
-                                });
-                                Navigator.pop(ctx);
-                              },
-                              selected: isCur,
-                              semanticLabel: '$area, ${loc['sub']}, ${loc['eta']} arrival',
-                              excludeChildSemantics: true,
-                              child: Container(
-                                constraints: const BoxConstraints(minHeight: 58),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: isCur ? ctx.qfSubtle : ctx.qfCard,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: isCur ? AppColors.accent : ctx.qfBorder,
-                                    width: isCur ? 1.5 : 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isCur
-                                          ? Icons.radio_button_checked_rounded
-                                          : Icons.radio_button_unchecked_rounded,
-                                      color: isCur ? ctx.qfAccentText : ctx.qfTextSecondary,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(area, style: AppTypography.bodyMedium(dark: ctx.qfIsDark)),
-                                          const SizedBox(height: 2),
-                                          Text(loc['sub']!, style: AppTypography.caption(dark: ctx.qfIsDark)),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: ctx.qfSubtle,
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: ctx.qfBorder),
-                                      ),
-                                      child: Text(
-                                        loc['eta']!,
-                                        style: AppTypography.mono(
-                                          dark: ctx.qfIsDark,
-                                          color: ctx.qfTextPrimary,
-                                          size: 11,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => const _RealLocationSheet(),
     );
   }
 
@@ -347,6 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final isDark = context.qfIsDark;
     final auth = ref.watch(authProvider);
+    final locState = ref.watch(userLocationProvider);
     final brandsAsync = ref.watch(brandsListProvider);
     final popularRepairsAsync = ref.watch(popularRepairsProvider);
     final flagshipsAsync = ref.watch(flagshipModelsProvider);
@@ -375,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: QFResponsiveContainer(
                 maxWidth: 1080,
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-                child: _buildTopHeaderBar(context, auth, isDark),
+                child: _buildTopHeaderBar(context, auth, locState, isDark),
               ),
             ),
 
@@ -581,7 +442,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildTopHeaderBar(BuildContext context, dynamic auth, bool isDark) {
+  Widget _buildTopHeaderBar(
+    BuildContext context,
+    dynamic auth,
+    UserLocationState locState,
+    bool isDark,
+  ) {
     final showThemeInline = MediaQuery.sizeOf(context).width < 840;
     final String initials = auth.isAuthenticated && auth.user?.name != null
         ? auth.user!.name!.trim().isNotEmpty
@@ -596,7 +462,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             alignment: Alignment.centerLeft,
             child: QFPressable(
               onTap: () => _showLocationSheet(context),
-              semanticLabel: 'Service area $_selectedLocation, $_etaMins arrival. Tap to change.',
+              semanticLabel: locState.hasLocation
+                  ? 'Current location ${locState.displayLabel}. Tap to update.'
+                  : 'Set your current location',
               excludeChildSemantics: true,
               child: Container(
                 height: 48,
@@ -609,18 +477,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const ExcludeSemantics(
-                      child: QFAnimatedPulse(
-                        size: 7,
-                        glowRadius: 12,
-                        color: AppColors.accent,
-                        showCoreGlow: false,
+                    if (locState.isLoading)
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: context.qfAccentText,
+                        ),
+                      )
+                    else
+                      Icon(
+                        locState.hasLocation
+                            ? Icons.location_on_rounded
+                            : Icons.my_location_rounded,
+                        size: 16,
+                        color: context.qfAccentText,
                       ),
-                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        '$_shortArea • $_etaMins',
+                        locState.isLoading ? 'Detecting...' : locState.displayLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1447,6 +1324,211 @@ class _TrendingPhonesStrip extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RealLocationSheet extends ConsumerStatefulWidget {
+  const _RealLocationSheet();
+
+  @override
+  ConsumerState<_RealLocationSheet> createState() => _RealLocationSheetState();
+}
+
+class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
+  final _manualCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _manualCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _detectNow() async {
+    HapticFeedback.lightImpact();
+    final ok = await ref.read(userLocationProvider.notifier).detectCurrentLocation();
+    if (!mounted) return;
+    if (ok) {
+      final loc = ref.read(userLocationProvider);
+      ref.read(bookingFlowProvider.notifier).updateAddress(
+            city: loc.city,
+            pincode: loc.postalCode,
+            streetAddress: loc.street,
+          );
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _saveManual() async {
+    final text = _manualCtrl.text.trim();
+    if (text.isEmpty) return;
+    HapticFeedback.lightImpact();
+    await ref.read(userLocationProvider.notifier).setManualLocation(text);
+    if (!mounted) return;
+    final loc = ref.read(userLocationProvider);
+    ref.read(bookingFlowProvider.notifier).updateAddress(
+          city: loc.city,
+          pincode: loc.postalCode,
+          streetAddress: loc.street,
+        );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.qfIsDark;
+    final locState = ref.watch(userLocationProvider);
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      decoration: BoxDecoration(
+        color: context.qfSurface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: context.qfBorder)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: QFResponsiveContainer(
+          maxWidth: 640,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context.qfBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Your Current Location',
+                              style: AppTypography.title(dark: isDark),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              locState.hasLocation
+                                  ? 'Saved: ${locState.displayLabel}'
+                                  : 'Allow location access or type your city & pincode',
+                              style: AppTypography.caption(dark: isDark),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onPressed: () => Navigator.pop(context),
+                      icon: Icon(Icons.close_rounded, color: context.qfTextSecondary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                QFButton(
+                  label: locState.isLoading
+                      ? 'Detecting Current Location...'
+                      : 'Use My Current Location',
+                  prefixIcon: Icons.my_location_rounded,
+                  isLoading: locState.isLoading,
+                  variant: QFButtonVariant.primary,
+                  onPressed: locState.isLoading ? null : _detectNow,
+                ),
+                if (locState.errorMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: context.qfErrorText.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: context.qfErrorText.withValues(alpha: 0.4)),
+                      ),
+                      child: Text(
+                        locState.errorMessage!,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.qfErrorText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: context.qfDivider)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'OR ENTER MANUALLY',
+                        style: AppTypography.mono(
+                          dark: isDark,
+                          color: context.qfTextSecondary,
+                          size: 10,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: context.qfDivider)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _manualCtrl,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saveManual(),
+                  style: AppTypography.bodyMedium(dark: isDark),
+                  decoration: InputDecoration(
+                    labelText: 'Area, City or Pincode',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: 'e.g. Bandra West, Mumbai 400050',
+                    prefixIcon: Icon(Icons.location_on_outlined, color: context.qfTextSecondary),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                QFButton(
+                  label: 'Save Location',
+                  variant: QFButtonVariant.secondary,
+                  onPressed: _saveManual,
+                ),
+                if (locState.hasLocation) ...[
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () async {
+                      await ref.read(userLocationProvider.notifier).clearLocation();
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                    child: const Text('Clear Saved Location'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

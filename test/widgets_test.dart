@@ -339,10 +339,19 @@ void main() {
         ],
       );
 
+      expect(find.text('Current Location'), findsOneWidget);
       expect(find.text('1. Pick Your Brand'), findsOneWidget);
       expect(find.text('All 21'), findsOneWidget);
       expect(find.text('2. What Needs Fixing?'), findsOneWidget);
       expect(find.text('Cracked Screen'), findsOneWidget);
+
+      await tester.tap(find.text('Current Location'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your Current Location'), findsOneWidget);
+      expect(find.text('Use My Current Location'), findsOneWidget);
+      expect(find.text('Indiranagar, Bengaluru'), findsNothing);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
         find.text('Trending Phones Fixed Today'),
