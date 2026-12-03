@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/kapton_logo.dart';
 import '../../core/widgets/qf_animated_pulse.dart';
 import '../../core/widgets/qf_badge.dart';
 import '../../core/widgets/qf_button.dart';
@@ -198,7 +199,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Future<void> _showCreateTechDialog() async {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
-    final vehicleCtrl = TextEditingController(text: 'QuickFix Express EV');
+    final vehicleCtrl = TextEditingController(text: 'KaptonLab Express EV');
     String role = 'TECHNICIAN';
 
     await showDialog<void>(
@@ -502,21 +503,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         elevation: 0,
         title: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.accent),
-              ),
-              child: const Icon(Icons.admin_panel_settings_rounded, color: AppColors.accent, size: 18),
-            ),
+            const KaptonLogoMark(size: 36, badge: 'OPS'),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('QuickFix Command', style: AppTypography.title(dark: isDark).copyWith(fontSize: 17)),
+                KaptonWordmark(fontSize: 17, dark: isDark),
                 Row(
                   children: [
                     const QFAnimatedPulse(size: 6, color: AppColors.success),

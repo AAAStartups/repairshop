@@ -212,7 +212,7 @@ void main() {
 
     testWidgets('LoginScreen meets WCAG tap target and contrast guidelines in Light & Dark mode', (tester) async {
       await pumpAndVerifyScreenA11y(tester, const LoginScreen());
-      expect(find.text('Welcome to QuickFix'), findsOneWidget);
+      expect(find.text('Welcome to kaptonlab'), findsOneWidget);
       expect(find.text('Get Verification Code'), findsOneWidget);
     });
 
@@ -491,7 +491,7 @@ void main() {
       );
 
       await tester.pump(const Duration(milliseconds: 60));
-      expect(find.text('30-Minute Doorstep Phone Repair'), findsOneWidget);
+      expect(find.text('Precision Doorstep Device Care'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
     });
   });

@@ -9,6 +9,7 @@ import 'package:quickfix/core/constants/app_colors.dart';
 import 'package:quickfix/core/constants/app_typography.dart';
 import 'package:quickfix/core/services/location_service.dart';
 import 'package:quickfix/core/theme/theme_provider.dart';
+import 'package:quickfix/core/widgets/kapton_logo.dart';
 import 'package:quickfix/core/widgets/qf_animated_pulse.dart';
 import 'package:quickfix/core/widgets/qf_button.dart';
 import 'package:quickfix/core/widgets/qf_pressable.dart';
@@ -276,49 +277,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkCard : AppColors.primary,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: AppColors.accent,
-                                  width: 1.4,
-                                ),
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  'QF',
-                                  style: TextStyle(
-                                    fontFamily: 'SpaceGrotesk',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    letterSpacing: -0.6,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            const KaptonLogoMark(size: 36),
                             const SizedBox(width: 9),
-                            RichText(
-                              text: TextSpan(
-                                style: TextStyle(
-                                  fontFamily: 'SpaceGrotesk',
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.7,
-                                  color: context.qfTextPrimary,
-                                ),
-                                children: const [
-                                  TextSpan(text: 'quickfix'),
-                                  TextSpan(
-                                    text: '.',
-                                    style: TextStyle(color: AppColors.accent),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            KaptonWordmark(fontSize: 22, dark: isDark),
                           ],
                         ),
                         Container(

@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/kapton_logo.dart';
 import '../../core/widgets/qf_animated_pulse.dart';
 import '../../core/widgets/qf_badge.dart';
 import '../../core/widgets/qf_button.dart';
@@ -106,21 +107,12 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
         elevation: 0,
         title: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.accent),
-              ),
-              child: const Icon(Icons.engineering_rounded, color: AppColors.accent, size: 18),
-            ),
+            const KaptonLogoMark(size: 36, badge: 'PRO'),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Technician Dispatch', style: AppTypography.title(dark: isDark).copyWith(fontSize: 17)),
+                KaptonWordmark(fontSize: 17, dark: isDark),
                 Text(
                   'LIVE FIELD TELEMETRY',
                   style: AppTypography.mono(
@@ -200,16 +192,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.accent),
-                            ),
-                            child: const Icon(Icons.engineering_rounded, color: AppColors.accent),
-                          ),
+                          const KaptonLogoMark(size: 48, badge: 'PRO'),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -226,7 +209,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'QuickFix Express Unit'}',
+                                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'KaptonLab Express Unit'}',
                                   style: AppTypography.mono(
                                     dark: true,
                                     color: AppColors.darkTextSecondary,

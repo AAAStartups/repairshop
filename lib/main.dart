@@ -36,7 +36,7 @@ class QuickFixApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
 
     return MaterialApp.router(
-      title: 'QuickFix',
+      title: 'kaptonlab',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const _QFScrollBehavior(),
       theme: AppTheme.light,

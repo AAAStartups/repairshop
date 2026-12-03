@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/kapton_logo.dart';
 import '../../core/widgets/qf_button.dart';
 import '../../core/widgets/qf_responsive.dart';
 import 'staff_auth_controller.dart';
@@ -36,10 +37,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
       appBar: AppBar(
         backgroundColor: context.qfSurface,
         elevation: 0,
-        title: Text(
-          'QuickFix Tech',
-          style: AppTypography.title(dark: isDark),
-        ),
+        title: KaptonWordmark(fontSize: 19, dark: isDark),
         actions: [
           IconButton(
             tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
@@ -73,16 +71,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.accent),
-                          ),
-                          child: const Icon(Icons.engineering_rounded, color: AppColors.accent),
-                        ),
+                        const KaptonLogoMark(size: 46, badge: 'PRO'),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

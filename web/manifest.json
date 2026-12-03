@@ -1,11 +1,11 @@
 {
-    "name": "QuickFix",
-    "short_name": "QuickFix",
+    "name": "kaptonlab",
+    "short_name": "kaptonlab",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#09090B",
     "theme_color": "#09090B",
-    "description": "QuickFix — 30-Minute Doorstep Phone Repair & OEM Parts Care",
+    "description": "kaptonlab — Precision Doorstep Phone Repair & OEM Parts Care",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

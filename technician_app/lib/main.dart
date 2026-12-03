@@ -47,7 +47,7 @@ class QuickFixTechApp extends ConsumerWidget {
     final router = ref.watch(_techRouterProvider);
 
     return MaterialApp.router(
-      title: 'QuickFix Technician',
+      title: 'kaptonlab.pro',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
