@@ -378,7 +378,7 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
       pressedScale: 0.98,
       focusBorderRadius: 16,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 82),
+        constraints: const BoxConstraints(minHeight: 94),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: context.qfCard,
@@ -482,8 +482,8 @@ class _DeviceModelThumbnail extends StatelessWidget {
 
   Widget _buildIconPlaceholder(BuildContext context) {
     return Container(
-      width: 58,
-      height: 58,
+      width: 68,
+      height: 74,
       decoration: BoxDecoration(
         color: isSelected ? AppColors.primary : context.qfSubtle,
         borderRadius: BorderRadius.circular(12),
@@ -492,7 +492,7 @@ class _DeviceModelThumbnail extends StatelessWidget {
       child: Icon(
         Icons.smartphone_rounded,
         color: isSelected ? AppColors.accent : context.qfTextPrimary,
-        size: 24,
+        size: 28,
       ),
     );
   }
@@ -503,8 +503,8 @@ class _DeviceModelThumbnail extends StatelessWidget {
     final hasRemotePhoto = url != null && url.isNotEmpty && url.startsWith('http');
 
     return Container(
-      width: 58,
-      height: 58,
+      width: 68,
+      height: 74,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: hasRemotePhoto ? Colors.white : (isSelected ? AppColors.primary : context.qfSubtle),
@@ -520,13 +520,13 @@ class _DeviceModelThumbnail extends StatelessWidget {
               child: CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.contain,
-                memCacheWidth: 168,
-                memCacheHeight: 168,
+                memCacheWidth: 204,
+                memCacheHeight: 222,
                 fadeInDuration: const Duration(milliseconds: 120),
                 placeholder: (ctx, _) => Icon(
                   Icons.smartphone_rounded,
                   color: AppColors.primary.withValues(alpha: 0.35),
-                  size: 22,
+                  size: 26,
                 ),
                 errorWidget: (ctx, _, __) => _buildIconPlaceholder(ctx),
               ),

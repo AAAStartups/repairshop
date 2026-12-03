@@ -52,6 +52,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     'redmi',
     'vivo',
     'realme',
+    'oppo',
   ];
 
   static const _fallbackBrands = [
@@ -62,6 +63,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     BrandModel(id: 'redmi', name: 'Redmi', isPopular: true),
     BrandModel(id: 'vivo', name: 'Vivo', isPopular: true),
     BrandModel(id: 'realme', name: 'Realme', isPopular: true),
+    BrandModel(id: 'oppo', name: 'Oppo', isPopular: true),
   ];
 
   static const List<Map<String, dynamic>> _repairIssues = [
@@ -167,7 +169,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     context.push('/select-repairs');
   }
 
-  List<BrandModel> _pickVisibleSevenBrands(List<BrandModel> loaded) {
+  List<BrandModel> _pickVisibleTopBrands(List<BrandModel> loaded) {
     if (loaded.isEmpty) return _fallbackBrands;
     final byId = {for (final b in loaded) b.id.toLowerCase(): b};
     final ordered = <BrandModel>[];
@@ -176,10 +178,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (match != null) ordered.add(match);
     }
     for (final b in loaded) {
-      if (ordered.length >= 7) break;
+      if (ordered.length >= 8) break;
       if (!ordered.any((e) => e.id == b.id)) ordered.add(b);
     }
-    return ordered.take(7).toList();
+    return ordered.take(8).toList();
   }
 
   String _priceForIssue(String category, String fallback, List<RepairServiceModel> popular) {
@@ -215,7 +217,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.watch(userBookingsProvider)
         : const AsyncValue<List<dynamic>>.data([]);
 
-    final visibleBrands = _pickVisibleSevenBrands(brandsAsync.valueOrNull ?? const []);
+    final visibleBrands = _pickVisibleTopBrands(brandsAsync.valueOrNull ?? const []);
     final popularServices = popularRepairsAsync.valueOrNull ?? const <RepairServiceModel>[];
     final flagships = flagshipsAsync.valueOrNull ?? const <DeviceModel>[];
     final activeBooking = (bookingsAsync.valueOrNull ?? const []).cast<dynamic>().where((b) {
@@ -253,34 +255,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: 14),
                     ],
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
+                      spacing: 12,
+                      runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isDark ? AppColors.darkCard : AppColors.primary,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppColors.accent,
+                                  width: 1.4,
+                                ),
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  'QF',
+                                  style: TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    letterSpacing: -0.6,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            RichText(
+                              text: TextSpan(
+                                style: TextStyle(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.7,
+                                  color: context.qfTextPrimary,
+                                ),
+                                children: const [
+                                  TextSpan(text: 'quickfix'),
+                                  TextSpan(
+                                    text: '.',
+                                    style: TextStyle(color: AppColors.accent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: context.qfSurface,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(9),
                             border: Border.all(color: context.qfBorder),
                           ),
                           child: Text(
-                            'quickfix.',
+                            '₹0 Advance • 180-Day Warranty',
                             style: TextStyle(
-                              fontFamily: 'SpaceGrotesk',
+                              fontFamily: 'Inter',
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: context.qfTextPrimary,
+                              fontWeight: FontWeight.w600,
+                              color: context.qfSuccessText,
                             ),
-                          ),
-                        ),
-                        Text(
-                          '₹0 Advance • 180-Day Warranty',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: context.qfSuccessText,
                           ),
                         ),
                       ],
@@ -649,7 +690,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-        final cols = (constraints.maxWidth < 340 || textScale >= 1.35) ? 2 : 4;
+        final cols = (constraints.maxWidth < 290 || textScale >= 1.55) ? 2 : 3;
+        final isWideCard = constraints.maxWidth >= 680;
         const spacing = 10.0;
         final itemWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
 
@@ -665,68 +707,77 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   semanticLabel: 'Repair ${brand.name} phone',
                   excludeChildSemantics: true,
                   child: _HoverTileSurface(
-                    borderRadius: 14,
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                    constraints: const BoxConstraints(minHeight: 84),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: context.qfBorder),
-                          ),
-                          child: Image.asset(
-                            brand.assetPath,
-                            fit: BoxFit.contain,
-                            cacheWidth: 112,
-                            errorBuilder: (_, __, ___) {
-                              if (brand.logoUrl != null && brand.logoUrl!.startsWith('http')) {
-                                return CachedNetworkImage(
-                                  imageUrl: brand.logoUrl!,
-                                  fit: BoxFit.contain,
-                                  memCacheWidth: 112,
-                                  errorWidget: (_, __, ___) => Center(
-                                    child: Text(
-                                      brand.name[0],
-                                      style: AppTypography.subtitle(color: AppColors.primary),
-                                    ),
-                                  ),
-                                );
-                              }
-                              return Center(
-                                child: Text(
-                                  brand.name[0],
-                                  style: AppTypography.subtitle(color: AppColors.primary),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          brand.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'SpaceGrotesk',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: context.qfTextPrimary,
-                          ),
-                        ),
-                      ],
+                    borderRadius: 16,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isWideCard ? 14 : 8,
+                      vertical: isWideCard ? 12 : 9,
                     ),
+                    constraints: BoxConstraints(minHeight: isWideCard ? 86 : 112),
+                    child: isWideCard
+                        ? Row(
+                            children: [
+                              Container(
+                                width: 112,
+                                height: 62,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: context.qfBorder),
+                                ),
+                                child: _buildBrandAssetOrNetwork(brand, cacheWidth: 320),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(
+                                  brand.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.qfTextPrimary,
+                                  ),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded, color: context.qfTextSecondary, size: 20),
+                            ],
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                height: 62,
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(color: context.qfBorder),
+                                ),
+                                child: _buildBrandAssetOrNetwork(brand, cacheWidth: 320),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                brand.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.qfTextPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ),
             ),
-            // 8th Tile: All 21 Brands
+            // 9th Tile: All 21 Brands
             SizedBox(
               width: itemWidth,
               child: QFPressable(
@@ -734,42 +785,105 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 semanticLabel: 'Browse all 21 supported brands',
                 excludeChildSemantics: true,
                 child: _HoverTileSurface(
-                  borderRadius: 14,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                  constraints: const BoxConstraints(minHeight: 84),
-                  backgroundColor: context.qfSubtle,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
-                        ),
-                        child: Icon(Icons.apps_rounded, color: context.qfAccentText, size: 20),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'All 21',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: context.qfAccentText,
-                        ),
-                      ),
-                    ],
+                  borderRadius: 16,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWideCard ? 14 : 8,
+                    vertical: isWideCard ? 12 : 9,
                   ),
+                  constraints: BoxConstraints(minHeight: isWideCard ? 86 : 112),
+                  backgroundColor: context.qfSubtle,
+                  child: isWideCard
+                      ? Row(
+                          children: [
+                            Container(
+                              width: 112,
+                              height: 62,
+                              decoration: BoxDecoration(
+                                color: AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+                              ),
+                              child: Icon(Icons.apps_rounded, color: context.qfAccentText, size: 28),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                'All 21 Brands',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.qfAccentText,
+                                ),
+                              ),
+                            ),
+                            Icon(Icons.arrow_forward_rounded, color: context.qfAccentText, size: 20),
+                          ],
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              height: 62,
+                              decoration: BoxDecoration(
+                                color: AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+                              ),
+                              child: Icon(Icons.apps_rounded, color: context.qfAccentText, size: 28),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'All 21',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: context.qfAccentText,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBrandAssetOrNetwork(BrandModel brand, {int cacheWidth = 320}) {
+    return Image.asset(
+      brand.assetPath,
+      fit: BoxFit.contain,
+      cacheWidth: cacheWidth,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) {
+        if (brand.logoUrl != null && brand.logoUrl!.startsWith('http')) {
+          return CachedNetworkImage(
+            imageUrl: brand.logoUrl!,
+            fit: BoxFit.contain,
+            memCacheWidth: cacheWidth,
+            errorWidget: (_, __, ___) => Center(
+              child: Text(
+                brand.name[0],
+                style: AppTypography.subtitle(color: AppColors.primary),
+              ),
+            ),
+          );
+        }
+        return Center(
+          child: Text(
+            brand.name[0],
+            style: AppTypography.subtitle(color: AppColors.primary),
+          ),
         );
       },
     );
@@ -1046,21 +1160,48 @@ class _InlineSearchResults extends ConsumerWidget {
                       semanticLabel: 'Browse all ${b.name} phones',
                       excludeChildSemantics: true,
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         decoration: BoxDecoration(
                           color: context.qfCard,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: context.qfBorder),
                         ),
-                        child: Text(
-                          '${b.name} →',
-                          style: TextStyle(
-                            fontFamily: 'SpaceGrotesk',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: context.qfTextPrimary,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 28,
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(color: context.qfBorder),
+                              ),
+                              child: Image.asset(
+                                b.assetPath,
+                                fit: BoxFit.contain,
+                                cacheWidth: 140,
+                                errorBuilder: (_, __, ___) => Center(
+                                  child: Text(
+                                    b.name[0],
+                                    style: AppTypography.caption(color: AppColors.primary),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${b.name} →',
+                              style: TextStyle(
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: context.qfTextPrimary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1119,7 +1260,7 @@ class _InlineSearchResults extends ConsumerWidget {
                             semanticLabel: 'Repair ${m.brandName ?? ''} ${m.name}',
                             excludeChildSemantics: true,
                             child: Container(
-                              constraints: const BoxConstraints(minHeight: 58),
+                              constraints: const BoxConstraints(minHeight: 68),
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: context.qfCard,
@@ -1129,29 +1270,29 @@ class _InlineSearchResults extends ConsumerWidget {
                               child: Row(
                                 children: [
                                   Container(
-                                    width: 40,
-                                    height: 40,
+                                    width: 50,
+                                    height: 56,
                                     padding: const EdgeInsets.all(4),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(10),
                                       border: Border.all(color: context.qfBorder),
                                     ),
                                     child: m.imageUrl != null && m.imageUrl!.startsWith('http')
                                         ? CachedNetworkImage(
                                             imageUrl: m.imageUrl!,
                                             fit: BoxFit.contain,
-                                            memCacheWidth: 112,
+                                            memCacheWidth: 160,
                                             errorWidget: (_, __, ___) => const Icon(
                                               Icons.smartphone_rounded,
                                               color: AppColors.primary,
-                                              size: 18,
+                                              size: 22,
                                             ),
                                           )
                                         : const Icon(
                                             Icons.smartphone_rounded,
                                             color: AppColors.primary,
-                                            size: 18,
+                                            size: 22,
                                           ),
                                   ),
                                   const SizedBox(width: 12),
@@ -1233,7 +1374,7 @@ class _TrendingPhonesStrip extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 88,
+          height: 106,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             scrollDirection: Axis.horizontal,
@@ -1252,13 +1393,13 @@ class _TrendingPhonesStrip extends StatelessWidget {
                 child: _HoverTileSurface(
                   borderRadius: 14,
                   padding: const EdgeInsets.all(10),
-                  constraints: const BoxConstraints(minWidth: 192, minHeight: 88),
+                  constraints: const BoxConstraints(minWidth: 212, minHeight: 104),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 48,
-                        height: 64,
+                        width: 60,
+                        height: 78,
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -1269,18 +1410,18 @@ class _TrendingPhonesStrip extends StatelessWidget {
                             ? CachedNetworkImage(
                                 imageUrl: m.imageUrl!,
                                 fit: BoxFit.contain,
-                                memCacheWidth: 120,
-                                memCacheHeight: 140,
+                                memCacheWidth: 180,
+                                memCacheHeight: 220,
                                 errorWidget: (_, __, ___) => const Icon(
                                   Icons.smartphone_rounded,
                                   color: AppColors.primary,
-                                  size: 22,
+                                  size: 24,
                                 ),
                               )
                             : const Icon(
                                 Icons.smartphone_rounded,
                                 color: AppColors.primary,
-                                size: 22,
+                                size: 24,
                               ),
                       ),
                       const SizedBox(width: 10),

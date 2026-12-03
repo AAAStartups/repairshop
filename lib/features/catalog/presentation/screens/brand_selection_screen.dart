@@ -57,9 +57,9 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
   }
 
   double _gridAspectRatioForWidth(double width, int cols) {
-    if (cols == 2) return 1.08;
-    if (cols == 3) return 1.05;
-    return 1.1;
+    if (cols == 2) return 1.02;
+    if (cols == 3) return 0.96;
+    return 1.0;
   }
 
   Future<void> _selectAndContinue(BrandModel brand) async {
@@ -75,7 +75,7 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
     final brandsAsync = ref.watch(brandsListProvider);
     final isDark = context.qfIsDark;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final popularHeight = (104.0 * textScale.clamp(1.0, 1.45)).clamp(104.0, 152.0);
+    final popularHeight = (138.0 * textScale.clamp(1.0, 1.45)).clamp(138.0, 196.0);
 
     return Scaffold(
       backgroundColor: context.qfBg,
@@ -209,8 +209,8 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                           pressedScale: 0.95,
                                           focusBorderRadius: 14,
                                           child: Container(
-                                            width: 92,
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                            width: 126,
+                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
                                             decoration: BoxDecoration(
                                               color: isSelected
                                                   ? (isDark ? AppColors.darkCard : AppColors.primary)
@@ -228,7 +228,8 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                               children: [
                                                 _BrandLogoContainer(
                                                   brand: brand,
-                                                  size: 46,
+                                                  width: double.infinity,
+                                                  height: 68,
                                                   isSelected: isSelected,
                                                 ),
                                                 const SizedBox(height: 8),
@@ -239,7 +240,7 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                                   textAlign: TextAlign.center,
                                                   style: TextStyle(
                                                     fontFamily: 'SpaceGrotesk',
-                                                    fontSize: 12,
+                                                    fontSize: 13.5,
                                                     fontWeight: FontWeight.w700,
                                                     color: isSelected
                                                         ? Colors.white
@@ -352,7 +353,7 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                       pressedScale: 0.96,
                                       focusBorderRadius: 16,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                                         decoration: BoxDecoration(
                                           color: isSelected
                                               ? (isDark ? AppColors.darkCard : AppColors.primary)
@@ -370,10 +371,11 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                           children: [
                                             _BrandLogoContainer(
                                               brand: brand,
-                                              size: 56,
+                                              width: double.infinity,
+                                              height: 76,
                                               isSelected: isSelected,
                                             ),
-                                            const SizedBox(height: 12),
+                                            const SizedBox(height: 10),
                                             Text(
                                               brand.name,
                                               maxLines: 1,
@@ -429,12 +431,14 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
 
 class _BrandLogoContainer extends StatelessWidget {
   final BrandModel brand;
-  final double size;
+  final double width;
+  final double height;
   final bool isSelected;
 
   const _BrandLogoContainer({
     required this.brand,
-    required this.size,
+    required this.width,
+    required this.height,
     required this.isSelected,
   });
 
@@ -445,7 +449,7 @@ class _BrandLogoContainer extends StatelessWidget {
         letter,
         style: TextStyle(
           fontFamily: 'SpaceGrotesk',
-          fontSize: size * 0.42,
+          fontSize: height * 0.42,
           fontWeight: FontWeight.w700,
           color: AppColors.primary,
         ),
@@ -459,8 +463,8 @@ class _BrandLogoContainer extends StatelessWidget {
       return CachedNetworkImage(
         imageUrl: url,
         fit: BoxFit.contain,
-        memCacheWidth: 184,
-        memCacheHeight: 184,
+        memCacheWidth: 320,
+        memCacheHeight: 200,
         placeholder: (_, __) => _buildInitialFallback(),
         errorWidget: (_, __, ___) => _buildInitialFallback(),
       );
@@ -471,9 +475,12 @@ class _BrandLogoContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(size * 0.14),
+      width: width,
+      height: height,
+      padding: EdgeInsets.symmetric(
+        horizontal: height * 0.14,
+        vertical: height * 0.11,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -485,7 +492,7 @@ class _BrandLogoContainer extends StatelessWidget {
       child: Image.asset(
         brand.assetPath,
         fit: BoxFit.contain,
-        cacheWidth: 184,
+        cacheWidth: 320,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => _buildNetworkFallback(),
       ),

@@ -53,11 +53,11 @@ class MainShell extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 34,
-                          height: 34,
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: isDark ? AppColors.darkCard : AppColors.primary,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                             border: Border.all(
                               color: isDark ? AppColors.darkBorder : AppColors.primary,
                             ),
@@ -67,7 +67,7 @@ class MainShell extends ConsumerWidget {
                               'QF',
                               style: TextStyle(
                                 fontFamily: 'SpaceGrotesk',
-                                fontSize: 13.5,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.white,
                                 letterSpacing: -0.6,
@@ -81,9 +81,9 @@ class MainShell extends ConsumerWidget {
                             text: TextSpan(
                               style: TextStyle(
                                 fontFamily: 'SpaceGrotesk',
-                                fontSize: 18,
+                                fontSize: 21,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: -0.5,
+                                letterSpacing: -0.6,
                                 color: context.qfTextPrimary,
                               ),
                               children: const [

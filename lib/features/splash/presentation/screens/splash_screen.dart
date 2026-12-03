@@ -156,10 +156,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                                     text: const TextSpan(
                                       style: TextStyle(
                                         fontFamily: 'SpaceGrotesk',
-                                        fontSize: 36,
+                                        fontSize: 40,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.darkTextPrimary,
-                                        letterSpacing: -1.2,
+                                        letterSpacing: -1.3,
                                       ),
                                       children: [
                                         TextSpan(text: 'quickfix'),
@@ -247,12 +247,12 @@ class _PrecisionHardwareEmblem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 98,
-      height: 98,
+      width: 118,
+      height: 118,
       decoration: BoxDecoration(
         color: AppColors.darkCard,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.darkBorder, width: 1.2),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: AppColors.darkBorder, width: 1.4),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -261,18 +261,18 @@ class _PrecisionHardwareEmblem extends StatelessWidget {
             animation: scanAnimation,
             builder: (_, __) {
               return CustomPaint(
-                size: const Size(98, 98),
+                size: const Size(118, 118),
                 painter: _HardwareReticlePainter(scanProgress: scanAnimation.value),
               );
             },
           ),
           // Status LED
           Positioned(
-            top: 13,
-            right: 13,
+            top: 16,
+            right: 16,
             child: Container(
-              width: 7,
-              height: 7,
+              width: 8,
+              height: 8,
               decoration: const BoxDecoration(
                 color: AppColors.accent,
                 shape: BoxShape.circle,
@@ -294,12 +294,12 @@ class _HardwareReticlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bracketPaint = Paint()
       ..color = AppColors.darkTextSecondary.withValues(alpha: 0.45)
-      ..strokeWidth = 1.4
+      ..strokeWidth = 1.6
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    const pad = 16.0;
-    const arm = 9.0;
+    const pad = 18.0;
+    const arm = 11.0;
     final w = size.width;
     final h = size.height;
 
@@ -322,34 +322,34 @@ class _HardwareReticlePainter extends CustomPainter {
 
     // Smartphone outline
     final phoneRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(w / 2, h / 2), width: 32, height: 50),
-      const Radius.circular(6),
+      Rect.fromCenter(center: Offset(w / 2, h / 2), width: 38, height: 60),
+      const Radius.circular(7),
     );
     final phonePaint = Paint()
       ..color = AppColors.darkTextPrimary
-      ..strokeWidth = 2.0
+      ..strokeWidth = 2.2
       ..style = PaintingStyle.stroke;
     canvas.drawRRect(phoneRect, phonePaint);
 
     // Speaker slit
     canvas.drawLine(
-      Offset(w / 2 - 5, h / 2 - 19),
-      Offset(w / 2 + 5, h / 2 - 19),
+      Offset(w / 2 - 6, h / 2 - 23),
+      Offset(w / 2 + 6, h / 2 - 23),
       Paint()
         ..color = AppColors.darkTextSecondary
-        ..strokeWidth = 1.6
+        ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
 
     // Animated Safety Orange laser diagnostic scan line across phone glass
-    final scanY = (h / 2 - 14) + (scanProgress * 28);
+    final scanY = (h / 2 - 17) + (scanProgress * 34);
     final scanPaint = Paint()
       ..color = AppColors.accent
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
-      Offset(w / 2 - 12, scanY),
-      Offset(w / 2 + 12, scanY),
+      Offset(w / 2 - 14, scanY),
+      Offset(w / 2 + 14, scanY),
       scanPaint,
     );
   }
