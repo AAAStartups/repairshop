@@ -16,10 +16,15 @@ export interface AuthenticatedRequest extends Request {
     userId: string;
     phoneNumber: string;
     role: string;
+    tokenVersion?: number;
   };
 }
 
-export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+export async function authenticate(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(401).json({ success: false, message: "Missing or invalid authorization token" });
@@ -33,11 +38,30 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
       userId: string;
       phoneNumber: string;
       role: string;
+      tokenVersion?: number;
     };
     if (!decoded?.userId) {
       return res.status(401).json({ success: false, message: "Invalid token payload" });
     }
-    req.user = decoded;
+
+    const dbUser = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { role: true, isVerified: true, tokenVersion: true },
+    });
+
+    if (!dbUser || !dbUser.isVerified) {
+      return res.status(401).json({ success: false, message: "Account is inactive or unverified" });
+    }
+    if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== dbUser.tokenVersion) {
+      return res.status(401).json({ success: false, message: "Session has been logged out or revoked" });
+    }
+
+    req.user = {
+      userId: decoded.userId,
+      phoneNumber: decoded.phoneNumber,
+      role: dbUser.role,
+      tokenVersion: dbUser.tokenVersion,
+    };
     next();
   } catch {
     return res.status(401).json({ success: false, message: "Token expired or invalid" });
@@ -49,29 +73,21 @@ export function requireRole(...allowedRoles: string[]) {
     if (!req.user?.userId) {
       return res.status(401).json({ success: false, message: "Authentication required" });
     }
-    try {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: req.user.userId },
-        select: { role: true, isVerified: true },
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. Required role: ${allowedRoles.join(" or ")}`,
       });
-      if (!dbUser || !dbUser.isVerified) {
-        return res.status(403).json({ success: false, message: "Account is not verified or no longer active" });
-      }
-      if (!allowedRoles.includes(dbUser.role)) {
-        return res.status(403).json({
-          success: false,
-          message: `Access denied. Required role: ${allowedRoles.join(" or ")}`,
-        });
-      }
-      req.user.role = dbUser.role;
-      next();
-    } catch {
-      return res.status(500).json({ success: false, message: "Failed to verify authorization role" });
     }
+    next();
   };
 }
 
-export function optionalAuthenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+export async function optionalAuthenticate(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return next();
@@ -85,9 +101,25 @@ export function optionalAuthenticate(req: AuthenticatedRequest, res: Response, n
       userId: string;
       phoneNumber: string;
       role: string;
+      tokenVersion?: number;
     };
     if (decoded?.userId) {
-      req.user = decoded;
+      const dbUser = await prisma.user.findUnique({
+        where: { id: decoded.userId },
+        select: { role: true, isVerified: true, tokenVersion: true },
+      });
+      if (
+        dbUser &&
+        dbUser.isVerified &&
+        (decoded.tokenVersion === undefined || decoded.tokenVersion === dbUser.tokenVersion)
+      ) {
+        req.user = {
+          userId: decoded.userId,
+          phoneNumber: decoded.phoneNumber,
+          role: dbUser.role,
+          tokenVersion: dbUser.tokenVersion,
+        };
+      }
     }
   } catch {
     // optional token failure can continue as guest

@@ -16,11 +16,25 @@ model User {
   role         String      @default("CUSTOMER") // CUSTOMER, TECHNICIAN, ADMIN
   avatarUrl    String?
   isVerified   Boolean     @default(false)
+  tokenVersion Int         @default(1)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   addresses    Address[]
   bookings     Booking[]
+}
+
+model OtpChallenge {
+  id          String    @id @default(uuid())
+  phoneNumber String
+  portal      String    @default("CUSTOMER") // CUSTOMER, TECHNICIAN, ADMIN
+  codeHash    String
+  attempts    Int       @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([phoneNumber, portal, createdAt])
 }
 
 model Address {

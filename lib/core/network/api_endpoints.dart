@@ -23,16 +23,16 @@ class ApiEndpoints {
   static const String popularRepairs = '/catalog/repairs/popular';
   static const String searchModels = '/catalog/search';
   static const String flagshipModels = '/catalog/flagships';
-  static String brandModels(String brandId) => '/catalog/brands/$brandId/models';
-  static String modelRepairs(String modelId) => '/catalog/models/$modelId/repairs';
+  static String brandModels(String brandId) => '/catalog/brands/${Uri.encodeComponent(brandId)}/models';
+  static String modelRepairs(String modelId) => '/catalog/models/${Uri.encodeComponent(modelId)}/repairs';
 
   // Bookings & Orders
   static const String bookings = '/bookings';
-  static String cancelBooking(String id) => '/bookings/$id/cancel';
-  static String rescheduleBooking(String id) => '/bookings/$id/reschedule';
+  static String cancelBooking(String id) => '/bookings/${Uri.encodeComponent(id)}/cancel';
+  static String rescheduleBooking(String id) => '/bookings/${Uri.encodeComponent(id)}/reschedule';
   static const String orderQueue = '/orders/queue';
-  static String trackOrder(String orderId) => '/orders/$orderId/track';
-  static String advanceOrderStage(String orderId) => '/orders/$orderId/advance-stage';
+  static String trackOrder(String orderId) => '/orders/${Uri.encodeComponent(orderId)}/track';
+  static String advanceOrderStage(String orderId) => '/orders/${Uri.encodeComponent(orderId)}/advance-stage';
 
   // Cloud Storage
   static const String storageUpload = '/storage/upload';

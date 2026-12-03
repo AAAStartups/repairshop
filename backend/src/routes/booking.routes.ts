@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { Router, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
@@ -7,19 +8,22 @@ export const bookingRouter = Router();
 
 const createBookingSchema = z.object({
   deviceModelId: z.string().min(1, "Device model is required"),
-  repairServiceIds: z.array(z.string()).min(1, "At least one repair service must be selected"),
+  repairServiceIds: z.array(z.string().min(1)).min(1, "At least one repair service must be selected").max(15),
   partTier: z.enum(["OEM", "COMPATIBLE"]).optional().default("OEM"),
-  problemNotes: z.string().optional(),
-  deviceImages: z.array(z.string()).optional(),
+  problemNotes: z.string().max(1000).optional(),
+  deviceImages: z
+    .array(z.string().url().refine((u) => u.startsWith("https://"), "Only HTTPS image URLs allowed"))
+    .max(6)
+    .optional(),
   scheduledDate: z.string().min(1, "Scheduled date is required"),
-  timeSlot: z.string().min(1, "Time slot is required"),
+  timeSlot: z.string().min(1, "Time slot is required").max(80),
   address: z.object({
-    label: z.string().default("Home"),
-    addressLine1: z.string().min(3, "Address is required"),
-    addressLine2: z.string().optional(),
-    city: z.string().default("Bengaluru"),
-    state: z.string().default("Karnataka"),
-    postalCode: z.string().min(6, "Valid 6-digit postal code required"),
+    label: z.string().trim().min(1).max(30).default("Home"),
+    addressLine1: z.string().trim().min(3, "Address is required").max(200),
+    addressLine2: z.string().trim().max(200).optional(),
+    city: z.string().trim().min(2).max(60).default("Bengaluru"),
+    state: z.string().trim().min(2).max(60).default("Karnataka"),
+    postalCode: z.string().trim().min(4).max(10),
     latitude: z.number().optional(),
     longitude: z.number().optional(),
   }),
@@ -31,6 +35,19 @@ const TIER_ELIGIBLE_CATEGORIES = new Set([
   "CHARGING",
   "CAMERA",
   "BACK_GLASS",
+]);
+
+const LOCKED_CUSTOMER_MUTATION_STATUSES = new Set([
+  "DEVICE_SEALED",
+  "IN_TRANSIT_TO_LAB",
+  "LAB_DIAGNOSTICS",
+  "REPAIR_IN_PROGRESS",
+  "QC_TESTING",
+  "DISPATCHED_FOR_RETURN",
+  "DELIVERED",
+  "DELIVERED_AND_VERIFIED",
+  "PAYMENT_COMPLETED",
+  "CANCELLED",
 ]);
 
 function computeTierPriceAndWarranty(
@@ -55,30 +72,49 @@ function computeTierPriceAndWarranty(
   };
 }
 
-// POST /api/bookings - Create new guest or authenticated booking
+function generateBookingNumber(): string {
+  const hex = crypto.randomBytes(3).toString("hex").toUpperCase();
+  return `QF-2026-${hex}`;
+}
+
+// POST /api/bookings - Create new authenticated booking atomically
 bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const data = createBookingSchema.parse(req.body);
     const userId = req.user!.userId;
+    const parsedDate = new Date(data.scheduledDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ success: false, message: "Invalid scheduledDate format" });
+    }
 
-    // Verify device
-    const device = await prisma.deviceModel.findUnique({
-      where: { id: data.deviceModelId },
+    const uniqueRepairIds = Array.from(new Set(data.repairServiceIds));
+
+    // Verify active device & brand
+    const device = await prisma.deviceModel.findFirst({
+      where: {
+        id: data.deviceModelId,
+        isActive: true,
+        brand: { isActive: true },
+      },
       include: { brand: true },
     });
     if (!device) {
-      return res.status(404).json({ success: false, message: "Device model not found" });
+      return res.status(404).json({ success: false, message: "Active device model not found" });
     }
 
-    // Verify repairs
+    // Verify all requested repair services are active and belong to this model
     const repairs = await prisma.repairService.findMany({
       where: {
-        id: { in: data.repairServiceIds },
+        id: { in: uniqueRepairIds },
         modelId: device.id,
+        isActive: true,
       },
     });
-    if (repairs.length === 0) {
-      return res.status(400).json({ success: false, message: "No valid repair services found" });
+    if (repairs.length !== uniqueRepairIds.length) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more selected repair services are invalid or inactive",
+      });
     }
 
     const pricedRepairs = repairs.map((r) => {
@@ -104,111 +140,106 @@ bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Res
       .filter((p) => p && p.length > 0)
       .join(" | ");
 
-    // Save Address
-    const address = await prisma.address.create({
-      data: {
-        userId,
-        label: data.address.label,
-        addressLine1: data.address.addressLine1,
-        addressLine2: data.address.addressLine2,
-        city: data.address.city,
-        state: data.address.state,
-        postalCode: data.address.postalCode,
-        latitude: data.address.latitude,
-        longitude: data.address.longitude,
-      },
-    });
-
-    // Auto-assign top active technician nearby
     const technician = await prisma.technician.findFirst({
       where: { isActive: true },
       orderBy: { rating: "desc" },
     });
 
-    // Unique Booking Number (e.g. QF-2026-8921)
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const bookingNumber = `QF-2026-${randomSuffix}`;
+    // Transactional booking + address + repair items + 12 timeline stages with collision retry
+    let createdBooking: any = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const bookingNumber = generateBookingNumber();
+      try {
+        createdBooking = await prisma.$transaction(async (tx) => {
+          const address = await tx.address.create({
+            data: {
+              userId,
+              label: data.address.label,
+              addressLine1: data.address.addressLine1,
+              addressLine2: data.address.addressLine2,
+              city: data.address.city,
+              state: data.address.state,
+              postalCode: data.address.postalCode,
+              latitude: data.address.latitude,
+              longitude: data.address.longitude,
+            },
+          });
 
-    const booking = await prisma.booking.create({
-      data: {
-        bookingNumber,
-        userId,
-        deviceModelId: device.id,
-        addressId: address.id,
-        scheduledDate: new Date(data.scheduledDate),
-        timeSlot: data.timeSlot,
-        problemNotes: combinedNotes || null,
-        deviceImagesJson: data.deviceImages ? JSON.stringify(data.deviceImages) : null,
-        totalAmount,
-        advancePaid: 0.0, // QuickFix Zero Advance Policy
-        status: "BOOKING_CONFIRMED",
-        paymentStatus: "PENDING",
-        assignedTechId: technician?.id || null,
-        repairItems: {
-          create: pricedRepairs.map((item) => ({
-            repairServiceId: item.repair.id,
-            priceAtBooking: item.priceAtBooking,
-            warrantyDays: item.warrantyDays,
-          })),
-        },
-      },
-      include: {
-        deviceModel: { include: { brand: true } },
-        address: true,
-        assignedTech: true,
-        repairItems: { include: { repairService: true } },
-      },
-    });
+          const stages = [
+            { stageIndex: 1, stageCode: "BOOKING_CONFIRMED", title: "Booking Confirmed", description: "Your doorstep pickup order has been scheduled.", isCompleted: true, isCurrent: false },
+            { stageIndex: 2, stageCode: "TECH_ASSIGNED", title: "Technician Assigned", description: `${technician?.fullName || "Certified Technician"} has been assigned to your service ticket.`, isCompleted: true, isCurrent: true },
+            { stageIndex: 3, stageCode: "EN_ROUTE_TO_PICKUP", title: "En Route for Pickup", description: "Technician is on the way to your doorstep with ESD toolkits.", isCompleted: false, isCurrent: false },
+            { stageIndex: 4, stageCode: "PICKUP_INSPECTION", title: "Doorstep 42-Point Inspection", description: "Initial hardware health checklist and photographic documentation.", isCompleted: false, isCurrent: false },
+            { stageIndex: 5, stageCode: "DEVICE_SEALED", title: "Device Sealed in Pouch", description: "Tamper-proof security barcode bag sealed in your presence.", isCompleted: false, isCurrent: false },
+            { stageIndex: 6, stageCode: "IN_TRANSIT_TO_LAB", title: "In Transit to Cleanroom Lab", description: "Secure transport with GPS monitoring to our central facility.", isCompleted: false, isCurrent: false },
+            { stageIndex: 7, stageCode: "LAB_DIAGNOSTICS", title: "Class-100 Cleanroom Diagnostics", description: "Thermal camera & micro-soldering short-circuit analysis.", isCompleted: false, isCurrent: false },
+            { stageIndex: 8, stageCode: "REPAIR_IN_PROGRESS", title: "OEM Parts Replacement", description: "Precision factory adhesive curing and component install.", isCompleted: false, isCurrent: false },
+            { stageIndex: 9, stageCode: "QC_TESTING", title: "Quality Assurance Calibration", description: "Display colorimeter, battery cycle and waterproofing test.", isCompleted: false, isCurrent: false },
+            { stageIndex: 10, stageCode: "DISPATCHED_FOR_RETURN", title: "Dispatched for Return", description: "Repaired device packaged and assigned to courier.", isCompleted: false, isCurrent: false },
+            { stageIndex: 11, stageCode: "DELIVERED_AND_VERIFIED", title: "Doorstep Return & Demo", description: "Customer testing and satisfaction verification.", isCompleted: false, isCurrent: false },
+            { stageIndex: 12, stageCode: "PAYMENT_COMPLETED", title: "Post-Service Payment & Warranty", description: "Zero advance payment fulfilled. Warranty issued.", isCompleted: false, isCurrent: false },
+          ];
 
-    // Seed the 12 lifecycle stages for real-time tracking
-    const stages = [
-      { index: 1, code: "BOOKING_CONFIRMED", title: "Booking Confirmed", desc: "Your doorstep pickup order has been scheduled.", completed: true, current: false },
-      { index: 2, code: "TECH_ASSIGNED", title: "Technician Assigned", desc: `${technician?.fullName || "Certified Technician"} has been assigned to your service ticket.`, completed: true, current: true },
-      { index: 3, code: "EN_ROUTE_TO_PICKUP", title: "En Route for Pickup", desc: "Technician is on the way to your doorstep with ESD toolkits.", completed: false, current: false },
-      { index: 4, code: "PICKUP_INSPECTION", title: "Doorstep 42-Point Inspection", desc: "Initial hardware health checklist and photographic documentation.", completed: false, current: false },
-      { index: 5, code: "DEVICE_SEALED", title: "Device Sealed in Pouch", desc: "Tamper-proof security barcode bag sealed in your presence.", completed: false, current: false },
-      { index: 6, code: "IN_TRANSIT_TO_LAB", title: "In Transit to Cleanroom Lab", desc: "Secure transport with GPS monitoring to our central facility.", completed: false, current: false },
-      { index: 7, code: "LAB_DIAGNOSTICS", title: "Class-100 Cleanroom Diagnostics", desc: "Thermal camera & micro-soldering short-circuit analysis.", completed: false, current: false },
-      { index: 8, code: "REPAIR_IN_PROGRESS", title: "OEM Parts Replacement", desc: "Precision factory adhesive curing and component install.", completed: false, current: false },
-      { index: 9, code: "QC_TESTING", title: "Quality Assurance Calibration", desc: "Display colorimeter, battery cycle and waterproofing test.", completed: false, current: false },
-      { index: 10, code: "DISPATCHED_FOR_RETURN", title: "Dispatched for Return", desc: "Repaired device packaged and assigned to courier.", completed: false, current: false },
-      { index: 11, code: "DELIVERED_AND_VERIFIED", title: "Doorstep Return & Demo", desc: "Customer testing and satisfaction verification.", completed: false, current: false },
-      { index: 12, code: "PAYMENT_COMPLETED", title: "Post-Service Payment & Warranty", desc: "Zero advance payment fulfilled. 180-Day Guarantee issued.", completed: false, current: false },
-    ];
-
-    for (const s of stages) {
-      await prisma.orderTimelineEvent.create({
-        data: {
-          bookingId: booking.id,
-          stageIndex: s.index,
-          stageCode: s.code,
-          title: s.title,
-          description: s.desc,
-          isCompleted: s.completed,
-          isCurrent: s.current,
-        },
-      });
+          return tx.booking.create({
+            data: {
+              bookingNumber,
+              userId,
+              deviceModelId: device.id,
+              addressId: address.id,
+              scheduledDate: parsedDate,
+              timeSlot: data.timeSlot,
+              problemNotes: combinedNotes || null,
+              deviceImagesJson: data.deviceImages ? JSON.stringify(data.deviceImages) : null,
+              totalAmount,
+              advancePaid: 0.0,
+              status: "BOOKING_CONFIRMED",
+              paymentStatus: "PENDING",
+              assignedTechId: technician?.id || null,
+              repairItems: {
+                create: pricedRepairs.map((item) => ({
+                  repairServiceId: item.repair.id,
+                  priceAtBooking: item.priceAtBooking,
+                  warrantyDays: item.warrantyDays,
+                })),
+              },
+              timelineEvents: {
+                create: stages,
+              },
+            },
+            include: {
+              deviceModel: { include: { brand: true } },
+              address: true,
+              assignedTech: true,
+              repairItems: { include: { repairService: true } },
+            },
+          });
+        });
+        break;
+      } catch (err: any) {
+        if (err?.code === "P2002" && attempt < 2) continue;
+        throw err;
+      }
     }
 
     return res.status(201).json({
       success: true,
       message: "Booking created successfully",
       booking: {
-        id: booking.id,
-        bookingNumber: booking.bookingNumber,
-        device: `${booking.deviceModel.brand.name} ${booking.deviceModel.name}`,
-        totalAmount: booking.totalAmount,
-        advancePaid: booking.advancePaid,
-        status: booking.status,
-        scheduledDate: booking.scheduledDate,
-        timeSlot: booking.timeSlot,
-        address: `${booking.address.addressLine1}, ${booking.address.city} - ${booking.address.postalCode}`,
-        technician: booking.assignedTech
+        id: createdBooking.id,
+        bookingNumber: createdBooking.bookingNumber,
+        device: `${createdBooking.deviceModel.brand.name} ${createdBooking.deviceModel.name}`,
+        totalAmount: createdBooking.totalAmount,
+        advancePaid: createdBooking.advancePaid,
+        status: createdBooking.status,
+        scheduledDate: createdBooking.scheduledDate,
+        timeSlot: createdBooking.timeSlot,
+        address: `${createdBooking.address.addressLine1}, ${createdBooking.address.city} - ${createdBooking.address.postalCode}`,
+        technician: createdBooking.assignedTech
           ? {
-              name: booking.assignedTech.fullName,
-              phone: booking.assignedTech.phoneNumber,
-              rating: booking.assignedTech.rating,
-              vehicle: booking.assignedTech.vehicleType,
+              name: createdBooking.assignedTech.fullName,
+              phone: createdBooking.assignedTech.phoneNumber,
+              rating: createdBooking.assignedTech.rating,
+              vehicle: createdBooking.assignedTech.vehicleType,
             }
           : null,
       },
@@ -261,13 +292,17 @@ bookingRouter.get("/", authenticate, async (req: AuthenticatedRequest, res: Resp
 
 const rescheduleSchema = z.object({
   scheduledDate: z.string().min(1, "New pickup date is required"),
-  timeSlot: z.string().min(1, "New time slot is required"),
+  timeSlot: z.string().min(1, "New time slot is required").max(80),
 });
 
-// PATCH /api/bookings/:id/reschedule - Reschedule an active booking owned by the signed-in user
+// PATCH /api/bookings/:id/reschedule
 bookingRouter.patch("/:id/reschedule", authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const data = rescheduleSchema.parse(req.body);
+    const parsedDate = new Date(data.scheduledDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ success: false, message: "Invalid scheduledDate format" });
+    }
     const { id } = req.params;
     const booking = await prisma.booking.findFirst({
       where: {
@@ -279,15 +314,17 @@ bookingRouter.patch("/:id/reschedule", authenticate, async (req: AuthenticatedRe
     if (!booking) {
       return res.status(404).json({ success: false, message: "Booking not found" });
     }
-    const upper = booking.status.toUpperCase();
-    if (upper === "CANCELLED" || upper === "DELIVERED" || upper === "DELIVERED_AND_VERIFIED" || upper === "PAYMENT_COMPLETED") {
-      return res.status(400).json({ success: false, message: "Completed or cancelled bookings cannot be rescheduled" });
+    if (LOCKED_CUSTOMER_MUTATION_STATUSES.has(booking.status.toUpperCase())) {
+      return res.status(400).json({
+        success: false,
+        message: "Bookings in transit, in lab repair, completed, or cancelled cannot be rescheduled",
+      });
     }
 
     const updated = await prisma.booking.update({
       where: { id: booking.id },
       data: {
-        scheduledDate: new Date(data.scheduledDate),
+        scheduledDate: parsedDate,
         timeSlot: data.timeSlot,
       },
     });
@@ -307,7 +344,7 @@ bookingRouter.patch("/:id/reschedule", authenticate, async (req: AuthenticatedRe
   }
 });
 
-// PATCH /api/bookings/:id/cancel - Cancel an active booking owned by the signed-in user
+// PATCH /api/bookings/:id/cancel
 bookingRouter.patch("/:id/cancel", authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
@@ -322,22 +359,26 @@ bookingRouter.patch("/:id/cancel", authenticate, async (req: AuthenticatedReques
       return res.status(404).json({ success: false, message: "Booking not found" });
     }
     const upper = booking.status.toUpperCase();
-    if (upper === "DELIVERED" || upper === "DELIVERED_AND_VERIFIED" || upper === "PAYMENT_COMPLETED") {
-      return res.status(400).json({ success: false, message: "Completed bookings cannot be cancelled" });
-    }
     if (upper === "CANCELLED") {
       return res.json({ success: true, message: "Booking is already cancelled" });
     }
+    if (LOCKED_CUSTOMER_MUTATION_STATUSES.has(upper)) {
+      return res.status(400).json({
+        success: false,
+        message: "Bookings sealed for lab repair or completed cannot be cancelled by customer; please contact support.",
+      });
+    }
 
-    await prisma.booking.update({
-      where: { id: booking.id },
-      data: { status: "CANCELLED" },
-    });
-
-    await prisma.orderTimelineEvent.updateMany({
-      where: { bookingId: booking.id, isCurrent: true },
-      data: { isCurrent: false },
-    });
+    await prisma.$transaction([
+      prisma.booking.update({
+        where: { id: booking.id },
+        data: { status: "CANCELLED" },
+      }),
+      prisma.orderTimelineEvent.updateMany({
+        where: { bookingId: booking.id, isCurrent: true },
+        data: { isCurrent: false },
+      }),
+    ]);
 
     return res.json({
       success: true,

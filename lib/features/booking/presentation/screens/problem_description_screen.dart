@@ -87,7 +87,14 @@ class _ProblemDescriptionScreenState extends ConsumerState<ProblemDescriptionScr
           );
         }
       } else {
-        setState(() => _photos.add(image.path));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(res.data?['message']?.toString() ?? 'Photo upload failed. Please retry.'),
+              backgroundColor: context.qfErrorText,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

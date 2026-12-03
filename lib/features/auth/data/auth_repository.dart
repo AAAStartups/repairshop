@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/api_client.dart';
@@ -83,6 +84,16 @@ class AuthRepository {
             createdAt: DateTime.now(),
           );
         }
+        await prefs.remove('quickfix_jwt_token');
+        await prefs.remove('quickfix_user_phone');
+        return null;
+      } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        if (status == 401 || status == 403 || status == 404) {
+          await prefs.remove('quickfix_jwt_token');
+          await prefs.remove('quickfix_user_phone');
+          return null;
+        }
       } catch (_) {}
 
       return UserModel(
@@ -158,6 +169,9 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
+    try {
+      await _client.post('/auth/logout');
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('quickfix_jwt_token');
     await prefs.remove('quickfix_user_phone');

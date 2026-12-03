@@ -119,8 +119,8 @@ orderRouter.get(
   }
 });
 
-// GET /api/orders/:id/track - Fetch live 12-stage tracking timeline from database
-orderRouter.get("/:id/track", async (req: Request, res: Response) => {
+// GET /api/orders/:id/track - Fetch live 12-stage tracking timeline (owner, technician, or admin)
+orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
 
@@ -139,6 +139,10 @@ orderRouter.get("/:id/track", async (req: Request, res: Response) => {
 
     if (!booking) {
       return res.status(404).json({ success: false, message: "Order not found in database" });
+    }
+    const isStaff = req.user!.role === "ADMIN" || req.user!.role === "TECHNICIAN";
+    if (!isStaff && booking.userId !== req.user!.userId) {
+      return res.status(403).json({ success: false, message: "Access denied for this order" });
     }
 
     const currentStage = booking.timelineEvents.find((t) => t.isCurrent) || booking.timelineEvents[0];
