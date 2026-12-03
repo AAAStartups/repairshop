@@ -729,41 +729,6 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 14),
 
                   QFPressable(
-                    onTap: () => context.push('/technician'),
-                    semanticLabel: 'Switch to Technician Field Portal',
-                    excludeChildSemantics: true,
-                    focusBorderRadius: 16,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.darkCard,
-                        border: Border.all(color: AppColors.darkBorder),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.engineering_rounded, color: AppColors.accent, size: 20),
-                          SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              'Switch to Technician Field Portal',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  QFPressable(
                     onTap: () => ref.read(authProvider.notifier).logout(),
                     semanticLabel: 'Sign Out',
                     excludeChildSemantics: true,

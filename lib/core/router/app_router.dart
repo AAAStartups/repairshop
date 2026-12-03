@@ -13,7 +13,6 @@ import '../../features/booking/presentation/screens/booking_summary_screen.dart'
 import '../../features/booking/presentation/screens/booking_success_screen.dart';
 import '../../features/tracking/presentation/screens/repair_tracking_screen.dart';
 import '../../features/orders/presentation/screens/warranty_certificate_screen.dart';
-import '../../features/technician/presentation/screens/technician_dashboard_screen.dart';
 import '../../features/orders/presentation/screens/orders_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/support/presentation/screens/support_screen.dart';
@@ -120,10 +119,6 @@ final appRouter = GoRouter(
           amount: double.tryParse(state.uri.queryParameters['amount'] ?? ''),
         ),
       ),
-    ),
-    GoRoute(
-      path: '/technician',
-      pageBuilder: (context, state) => _qfPage(state, const TechnicianDashboardScreen()),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => MainShell(navigationShell: navigationShell),

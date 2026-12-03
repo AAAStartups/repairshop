@@ -1,11 +1,16 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../db.js";
-import { authenticate, AuthenticatedRequest } from "../middleware/auth.js";
+import { authenticate, AuthenticatedRequest, requireRole } from "../middleware/auth.js";
+import { z } from "zod";
 
 export const orderRouter = Router();
 
-// GET /api/orders/queue - Live technician dispatch queue from database
-orderRouter.get("/queue", async (_req: Request, res: Response) => {
+// GET /api/orders/queue - Live technician dispatch queue (TECHNICIAN / ADMIN only)
+orderRouter.get(
+  "/queue",
+  authenticate,
+  requireRole("TECHNICIAN", "ADMIN"),
+  async (_req: AuthenticatedRequest, res: Response) => {
   try {
     const [bookings, topTech] = await Promise.all([
       prisma.booking.findMany({
@@ -165,10 +170,20 @@ orderRouter.get("/:id/track", async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/orders/:id/advance-stage (Technician / Dispatch milestone progression)
-orderRouter.post("/:id/advance-stage", async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
+const advanceStageSchema = z.object({
+  sealCode: z.string().trim().max(40).optional(),
+  checklistSummary: z.string().trim().max(200).optional(),
+});
+
+// POST /api/orders/:id/advance-stage (Technician / Admin milestone progression)
+orderRouter.post(
+  "/:id/advance-stage",
+  authenticate,
+  requireRole("TECHNICIAN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { id } = req.params;
+      const body = advanceStageSchema.parse(req.body ?? {});
 
     const booking = await prisma.booking.findFirst({
       where: {
@@ -182,10 +197,12 @@ orderRouter.post("/:id/advance-stage", async (req: Request, res: Response) => {
     if (!booking) {
       return res.status(404).json({ success: false, message: "Order not found in database" });
     }
+    if (booking.status === "CANCELLED") {
+      return res.status(400).json({ success: false, message: "Cannot advance a cancelled order" });
+    }
 
-    const sealCode = typeof req.body?.sealCode === "string" ? req.body.sealCode.trim() : "";
-    const checklistSummary =
-      typeof req.body?.checklistSummary === "string" ? req.body.checklistSummary.trim() : "";
+    const sealCode = body.sealCode || "";
+    const checklistSummary = body.checklistSummary || "";
 
     const currentEvent = booking.timelineEvents.find((e) => e.isCurrent);
     if (!currentEvent || currentEvent.stageIndex >= 12) {

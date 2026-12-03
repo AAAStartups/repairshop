@@ -1,0 +1,63 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class TechApiConfig {
+  static const String productionBaseUrl = 'https://backend-five-eta-72.vercel.app/api';
+  static const String defaultBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: productionBaseUrl,
+  );
+  static const String tokenKey = 'quickfix_tech_jwt_token';
+}
+
+final techApiClientProvider = Provider<TechApiClient>((ref) {
+  return TechApiClient();
+});
+
+class TechApiClient {
+  late final Dio _dio;
+
+  TechApiClient({String? baseUrl}) {
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: baseUrl ?? TechApiConfig.defaultBaseUrl,
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 12),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ),
+    );
+
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final prefs = await SharedPreferences.getInstance();
+          final token = prefs.getString(TechApiConfig.tokenKey);
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          return handler.next(options);
+        },
+        onError: (DioException e, handler) async {
+          final status = e.response?.statusCode;
+          if (status == 401) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.remove(TechApiConfig.tokenKey);
+          }
+          debugPrint('[QuickFix Tech API] ${e.requestOptions.method} ${e.requestOptions.uri}: $status ${e.message}');
+          return handler.next(e);
+        },
+      ),
+    );
+  }
+
+  Future<Response> get(String path, {Map<String, dynamic>? queryParameters}) =>
+      _dio.get(path, queryParameters: queryParameters);
+
+  Future<Response> post(String path, {dynamic data}) =>
+      _dio.post(path, data: data);
+}

@@ -185,7 +185,31 @@ async function main() {
       isActive: true,
     },
   });
-  console.log(`Seeded User: ${demoUser.fullName} & Tech: ${demoTech.fullName}`);
+
+  const demoTechUser = await prisma.user.upsert({
+    where: { phoneNumber: "+919988776655" },
+    update: { role: "TECHNICIAN", isVerified: true },
+    create: {
+      phoneNumber: "+919988776655",
+      fullName: "Rajesh Kannan",
+      email: "rajesh.tech@quickfix.care",
+      role: "TECHNICIAN",
+      isVerified: true,
+    },
+  });
+
+  const demoAdminUser = await prisma.user.upsert({
+    where: { phoneNumber: "+919900112233" },
+    update: { role: "ADMIN", isVerified: true },
+    create: {
+      phoneNumber: "+919900112233",
+      fullName: "QuickFix Ops Admin",
+      email: "admin@quickfix.care",
+      role: "ADMIN",
+      isVerified: true,
+    },
+  });
+  console.log(`Seeded User: ${demoUser.fullName}, Tech: ${demoTech.fullName} (${demoTechUser.role}), Admin: ${demoAdminUser.fullName}`);
 
   const brandLogosPath = path.resolve(process.cwd(), "prisma/catalog-brands.json");
   const brandLogos: Record<string, string> = fs.existsSync(brandLogosPath)

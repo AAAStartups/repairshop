@@ -20,20 +20,25 @@ const SUPABASE_URL = process.env.SUPABASE_URL || "https://alenvqljzoobubcpsuxa.s
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const BUCKET_NAME = "device-photos";
 
+const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+
 const uploadSchema = z.object({
   fileName: z.string().optional(),
   fileData: z.string().min(1, "fileData (base64) is required"),
-  contentType: z.string().default("image/jpeg"),
+  contentType: z
+    .string()
+    .default("image/jpeg")
+    .refine((v) => ALLOWED_IMAGE_MIME.has(v.toLowerCase()), "Only JPEG, PNG, or WEBP images are allowed"),
 });
 
 // POST /api/storage/upload - Upload diagnostic image to Cloudinary (with fallback)
 storageRouter.post("/upload", async (req: Request, res: Response) => {
   try {
-    const { fileName, fileData, contentType } = uploadSchema.parse(req.body);
-
+    const { fileData, contentType } = uploadSchema.parse(req.body);
+    const safeMime = contentType.toLowerCase();
     const base64Data = fileData.replace(/^data:image\/\w+;base64,/, "");
-    const ext = contentType.includes("png") ? "png" : "jpg";
-    const uniqueName = fileName || `device_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    const ext = safeMime.includes("png") ? "png" : safeMime.includes("webp") ? "webp" : "jpg";
+    const uniqueName = `device_${Date.now()}_${Math.random().toString(36).substring(2, 10)}.${ext}`;
 
     // 1. Primary: Cloudinary Storage
     const hasCloudinary = Boolean(

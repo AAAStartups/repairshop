@@ -1,0 +1,448 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_typography.dart';
+import '../../core/network/api_client.dart';
+import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/qf_animated_pulse.dart';
+import '../../core/widgets/qf_badge.dart';
+import '../../core/widgets/qf_button.dart';
+import '../../core/widgets/qf_error_view.dart';
+import '../../core/widgets/qf_responsive.dart';
+import '../../core/widgets/qf_shimmer.dart';
+import '../auth/staff_auth_controller.dart';
+
+final orderQueueProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  final client = ref.watch(techApiClientProvider);
+  final res = await client.get('/orders/queue');
+  if (res.statusCode == 200 && res.data['success'] == true) {
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+  throw Exception(res.data?['message'] ?? 'Unable to load dispatch queue');
+});
+
+class TechnicianDashboardScreen extends ConsumerStatefulWidget {
+  const TechnicianDashboardScreen({super.key});
+
+  @override
+  ConsumerState<TechnicianDashboardScreen> createState() =>
+      _TechnicianDashboardScreenState();
+}
+
+class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardScreen> {
+  final Set<String> _advancingIds = {};
+
+  Future<void> _advanceStage(
+    String bookingNumber, {
+    String? sealCode,
+    String? checklistSummary,
+  }) async {
+    if (_advancingIds.contains(bookingNumber)) return;
+    setState(() => _advancingIds.add(bookingNumber));
+    try {
+      final client = ref.read(techApiClientProvider);
+      final res = await client.post(
+        '/orders/$bookingNumber/advance-stage',
+        data: {
+          if (sealCode != null && sealCode.trim().isNotEmpty) 'sealCode': sealCode.trim(),
+          if (checklistSummary != null && checklistSummary.trim().isNotEmpty)
+            'checklistSummary': checklistSummary.trim(),
+        },
+      );
+      if (mounted) {
+        if (res.statusCode == 200 && res.data['success'] == true) {
+          ref.invalidate(orderQueueProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Order #$bookingNumber → ${res.data['stageTitle'] ?? 'Next Stage'}',
+                style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600),
+              ),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(res.data?['message']?.toString() ?? 'Failed to advance stage'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error advancing stage: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _advancingIds.remove(bookingNumber));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final queueAsync = ref.watch(orderQueueProvider);
+    final auth = ref.watch(staffAuthProvider);
+    final isDark = context.qfIsDark;
+
+    return Scaffold(
+      backgroundColor: context.qfBg,
+      appBar: AppBar(
+        backgroundColor: context.qfSurface,
+        elevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Technician Portal', style: AppTypography.title(dark: isDark)),
+            Text(
+              'Live Field Dispatch & QC',
+              style: AppTypography.mono(
+                dark: isDark,
+                color: context.qfTextSecondary,
+                size: 10.5,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+            onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
+            icon: Icon(
+              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              color: context.qfTextPrimary,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Refresh queue',
+            onPressed: () => ref.invalidate(orderQueueProvider),
+            icon: Icon(Icons.refresh_rounded, color: context.qfTextPrimary),
+          ),
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: () => ref.read(staffAuthProvider.notifier).logout(),
+            icon: Icon(Icons.logout_rounded, color: context.qfErrorText),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: context.qfDivider),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: QFResponsiveContainer(
+          maxWidth: 1000,
+          child: queueAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(20),
+              child: QFShimmerList(count: 4, itemHeight: 150),
+            ),
+            error: (e, _) => QFErrorView(
+              title: 'Could not load dispatch queue',
+              message: e.toString(),
+              onRetry: () => ref.invalidate(orderQueueProvider),
+            ),
+            data: (data) {
+              final tech = data['technicianSummary'] as Map<String, dynamic>?;
+              final List<dynamic> rawJobs = data['jobs'] ?? [];
+              final jobs = rawJobs.cast<Map<String, dynamic>>();
+
+              return RefreshIndicator(
+                onRefresh: () async => ref.invalidate(orderQueueProvider),
+                child: ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkCard,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.darkBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.accent),
+                            ),
+                            child: const Icon(Icons.engineering_rounded, color: AppColors.accent),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  auth.user?.fullName ?? tech?['name'] ?? 'Field Technician',
+                                  style: const TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${auth.user?.role ?? 'TECHNICIAN'} • ${tech?['vehicle'] ?? 'QuickFix Express Unit'}',
+                                  style: AppTypography.mono(
+                                    dark: true,
+                                    color: AppColors.darkTextSecondary,
+                                    size: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const QFAnimatedPulse(size: 7, color: AppColors.success),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${jobs.length} ACTIVE',
+                                  style: AppTypography.mono(
+                                    dark: true,
+                                    color: AppColors.success,
+                                    size: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (jobs.isEmpty)
+                      QFEmptyView(
+                        title: 'Dispatch queue clear',
+                        message: 'All scheduled repairs have been completed.',
+                        icon: Icons.check_circle_outline_rounded,
+                        buttonLabel: 'Refresh Queue',
+                        onAction: () => ref.invalidate(orderQueueProvider),
+                      )
+                    else
+                      ...jobs.map((job) {
+                        final bn = job['bookingNumber']?.toString() ?? 'QF-ORDER';
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _DispatchJobCard(
+                            job: job,
+                            isAdvancing: _advancingIds.contains(bn),
+                            onAdvance: ({sealCode, checklistSummary}) => _advanceStage(
+                              bn,
+                              sealCode: sealCode,
+                              checklistSummary: checklistSummary,
+                            ),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DispatchJobCard extends StatefulWidget {
+  final Map<String, dynamic> job;
+  final bool isAdvancing;
+  final Future<void> Function({String? sealCode, String? checklistSummary}) onAdvance;
+
+  const _DispatchJobCard({
+    required this.job,
+    required this.isAdvancing,
+    required this.onAdvance,
+  });
+
+  @override
+  State<_DispatchJobCard> createState() => _DispatchJobCardState();
+}
+
+class _DispatchJobCardState extends State<_DispatchJobCard> {
+  final _sealCtrl = TextEditingController();
+  final List<bool> _checks = [false, false, false];
+
+  @override
+  void dispose() {
+    _sealCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _launchMaps(String address, dynamic lat, dynamic lng) async {
+    final query = (lat != null && lng != null) ? '$lat,$lng' : Uri.encodeComponent(address);
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _callCustomer(String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (clean.isEmpty) return;
+    await launchUrl(Uri(scheme: 'tel', path: clean), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final job = widget.job;
+    final isDark = context.qfIsDark;
+    final bn = job['bookingNumber']?.toString() ?? 'QF-ORDER';
+    final device = job['device']?.toString() ?? 'Smartphone';
+    final customerName = job['customerName']?.toString() ?? 'Customer';
+    final customerPhone = job['customerPhone']?.toString() ?? '';
+    final address = job['address']?.toString() ?? '';
+    final slot = job['timeSlot']?.toString() ?? '';
+    final stageIdx = (job['currentStageIndex'] as num?)?.toInt() ?? 1;
+    final stageTitle = job['currentStageTitle']?.toString() ?? 'Confirmed';
+    final nextStageTitle = job['nextStageTitle']?.toString();
+    final amount = (job['totalAmount'] as num?)?.toInt() ?? 0;
+    final services = (job['services'] as List?)?.join(' + ') ?? 'Repair';
+    final needsSeal = stageIdx == 5;
+    final needsChecklist = stageIdx == 4 || stageIdx == 9;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: context.qfCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.qfBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DISPATCH #$bn',
+                      style: AppTypography.mono(
+                        dark: isDark,
+                        color: context.qfAccentText,
+                        size: 11,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(device, style: AppTypography.title(dark: isDark)),
+                  ],
+                ),
+              ),
+              QFBadge(
+                label: 'Stage $stageIdx/12',
+                variant: QFBadgeVariant.accent,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            services,
+            style: AppTypography.bodyMedium(dark: isDark).copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$customerName • ₹$amount • $slot',
+            style: AppTypography.caption(dark: isDark),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            address,
+            style: AppTypography.caption(dark: isDark),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: customerPhone.isEmpty ? null : () => _callCustomer(customerPhone),
+                  icon: const Icon(Icons.call_rounded, size: 16),
+                  label: const Text('Call Customer'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _launchMaps(address, job['latitude'], job['longitude']),
+                  icon: const Icon(Icons.navigation_rounded, size: 16),
+                  label: const Text('Navigate'),
+                ),
+              ),
+            ],
+          ),
+          if (needsSeal) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _sealCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tamper-Proof Pouch Seal Code',
+                hintText: 'e.g. SEAL-BLR-8821',
+              ),
+            ),
+          ],
+          if (needsChecklist) ...[
+            const SizedBox(height: 10),
+            ...['Display / Touch Check', 'Battery & Charging Check', 'Biometrics / Audio Check']
+                .asMap()
+                .entries
+                .map(
+                  (e) => CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: _checks[e.key],
+                    onChanged: (v) => setState(() => _checks[e.key] = v ?? false),
+                    title: Text(e.value, style: AppTypography.caption(dark: isDark)),
+                  ),
+                ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            'Current: $stageTitle',
+            style: AppTypography.mono(
+              dark: isDark,
+              color: context.qfTextSecondary,
+              size: 11,
+            ),
+          ),
+          if (nextStageTitle != null) ...[
+            const SizedBox(height: 10),
+            QFButton(
+              label: 'Advance → $nextStageTitle',
+              variant: QFButtonVariant.accent,
+              isLoading: widget.isAdvancing,
+              onPressed: widget.isAdvancing
+                  ? null
+                  : () {
+                      HapticFeedback.mediumImpact();
+                      final count = _checks.where((c) => c).length;
+                      widget.onAdvance(
+                        sealCode: _sealCtrl.text,
+                        checklistSummary: needsChecklist ? '$count/3 QC verified' : null,
+                      );
+                    },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

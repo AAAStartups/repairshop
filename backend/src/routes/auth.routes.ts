@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "../db.js";
-import { authenticate, AuthenticatedRequest } from "../middleware/auth.js";
+import { authenticate, AuthenticatedRequest, getJwtSecret } from "../middleware/auth.js";
 
 export const authRouter = Router();
 
@@ -91,11 +91,10 @@ authRouter.post("/verify-otp", async (req: Request, res: Response) => {
       });
     }
 
-    const JWT_SECRET = process.env.JWT_SECRET || "quickfix_super_secure_jwt_secret_dev_2026_key";
     const token = jwt.sign(
       { userId: user.id, phoneNumber: user.phoneNumber, role: user.role },
-      JWT_SECRET,
-      { expiresIn: "30d" }
+      getJwtSecret(),
+      { algorithm: "HS256", expiresIn: "30d" }
     );
 
     return res.json({
@@ -227,6 +226,126 @@ authRouter.post("/addresses", authenticate, async (req: AuthenticatedRequest, re
       },
     });
     return res.status(201).json({ success: true, address: created });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Staff (Technician & Admin) Restricted OTP Login — pre-registered accounts only
+// ---------------------------------------------------------------------------
+const staffSendOtpSchema = z.object({
+  phoneNumber: z.string().trim().min(10, "Phone number must be at least 10 digits").max(20),
+  portal: z.enum(["TECHNICIAN", "ADMIN"]),
+});
+
+const staffVerifyOtpSchema = z.object({
+  phoneNumber: z.string().trim().min(10).max(20),
+  otp: z.string().length(6, "OTP must be 6 digits"),
+  portal: z.enum(["TECHNICIAN", "ADMIN"]),
+});
+
+function phoneCandidates(raw: string): string[] {
+  const trimmed = raw.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  const out = new Set<string>([trimmed]);
+  if (digits.length === 10) {
+    out.add(digits);
+    out.add(`+91${digits}`);
+  } else if (digits.length === 12 && digits.startsWith("91")) {
+    out.add(`+${digits}`);
+    out.add(digits.slice(2));
+  }
+  return Array.from(out);
+}
+
+function isAuthorizedForPortal(role: string, portal: "TECHNICIAN" | "ADMIN"): boolean {
+  if (portal === "ADMIN") return role === "ADMIN";
+  return role === "TECHNICIAN" || role === "ADMIN";
+}
+
+// POST /api/auth/staff/send-otp
+authRouter.post("/staff/send-otp", async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber, portal } = staffSendOtpSchema.parse(req.body);
+    const candidates = phoneCandidates(phoneNumber);
+
+    const user = await prisma.user.findFirst({
+      where: { phoneNumber: { in: candidates } },
+    });
+
+    if (!user || !user.isVerified || !isAuthorizedForPortal(user.role, portal)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. This number is not registered for the ${portal} portal.`,
+      });
+    }
+
+    const now = Date.now();
+    const key = `staff:${user.phoneNumber}`;
+    const timestamps = (otpRequestTimestamps.get(key) || []).filter(
+      (ts) => now - ts < WINDOW_MS
+    );
+    if (timestamps.length >= MAX_REQUESTS) {
+      const oldest = timestamps[0];
+      const waitSeconds = Math.ceil((WINDOW_MS - (now - oldest)) / 1000);
+      return res.status(429).json({
+        success: false,
+        message: `Too many OTP requests. Please try again in ${waitSeconds} seconds.`,
+        retryAfterSeconds: waitSeconds,
+      });
+    }
+    timestamps.push(now);
+    otpRequestTimestamps.set(key, timestamps);
+
+    console.log(`📲 [STAFF OTP] Portal=${portal} Phone=${user.phoneNumber}`);
+    return res.json({
+      success: true,
+      message: `Staff OTP sent to ${user.phoneNumber}`,
+      expiresInSeconds: 300,
+    });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+  }
+});
+
+// POST /api/auth/staff/verify-otp
+authRouter.post("/staff/verify-otp", async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber, otp, portal } = staffVerifyOtpSchema.parse(req.body);
+    if (otp !== "123456") {
+      return res.status(400).json({ success: false, message: "Invalid OTP. Use 123456 in dev mode." });
+    }
+
+    const candidates = phoneCandidates(phoneNumber);
+    const user = await prisma.user.findFirst({
+      where: { phoneNumber: { in: candidates } },
+    });
+
+    if (!user || !user.isVerified || !isAuthorizedForPortal(user.role, portal)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. Account lacks ${portal} authorization.`,
+      });
+    }
+
+    const token = jwt.sign(
+      { userId: user.id, phoneNumber: user.phoneNumber, role: user.role },
+      getJwtSecret(),
+      { algorithm: "HS256", expiresIn: "30d" }
+    );
+
+    return res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        phoneNumber: user.phoneNumber,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+      },
+    });
   } catch (error: any) {
     return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
   }
