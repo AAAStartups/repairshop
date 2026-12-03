@@ -52,7 +52,6 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/brands/
-    - public/assets/brands/
   fonts:
     - family: Inter
       fonts:

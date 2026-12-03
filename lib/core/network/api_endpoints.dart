@@ -1,8 +1,12 @@
 class ApiEndpoints {
-  // Base API configuration
-  // When running on physical device with 'adb reverse tcp:5000 tcp:5000', localhost:5000 connects to host PC.
-  static const String defaultBaseUrl = 'http://127.0.0.1:5000/api';
-  static const String emulatorBaseUrl = 'http://10.0.2.2:5000/api';
+  // Unified production API used identically across Web, iOS, and Android.
+  // Override locally when needed via: --dart-define=API_BASE_URL=http://10.0.2.2:5000/api
+  static const String productionBaseUrl = 'https://backend-five-eta-72.vercel.app/api';
+  static const String defaultBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: productionBaseUrl,
+  );
+  static const String localAndroidEmulatorBaseUrl = 'http://10.0.2.2:5000/api';
 
   // Endpoints
   static const String health = '/health';

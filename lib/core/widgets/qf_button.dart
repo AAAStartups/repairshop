@@ -1,5 +1,4 @@
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
@@ -552,7 +551,7 @@ class _QFButtonState extends State<QFButton> with TickerProviderStateMixin {
       ),
     );
 
-    if (isGlass && !kIsWeb) {
+    if (isGlass) {
       return RepaintBoundary(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +30,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
 
     _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: kIsWeb ? 220 : 580),
+      duration: const Duration(milliseconds: 520),
     );
     _scanController = AnimationController(
       vsync: this,
@@ -39,7 +38,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
     );
     _progressController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: kIsWeb ? 200 : 1050),
+      duration: const Duration(milliseconds: 1000),
     );
 
     _emblemScale = Tween<double>(begin: 0.88, end: 1.0).animate(
@@ -63,7 +62,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
       ),
     );
 
-    // Pre-fetch catalog immediately so Home renders instantly on launch
+    // Pre-fetch catalog immediately so Home renders cleanly across Web, iOS, and Android
     ref.read(popularRepairsProvider);
     ref.read(brandsListProvider);
     ref.read(flagshipModelsProvider);
@@ -71,20 +70,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
     _entryController.forward();
     _progressController.forward();
 
-    if (kIsWeb) {
-      _launchTimer = Timer(const Duration(milliseconds: 220), () {
-        if (mounted) context.go('/home');
-      });
-      return;
-    }
-
     _scanStartTimer = Timer(const Duration(milliseconds: 120), () {
       if (mounted && !MediaQuery.disableAnimationsOf(context)) {
         _scanController.repeat(reverse: true);
       }
     });
 
-    _launchTimer = Timer(const Duration(milliseconds: 1120), () {
+    _launchTimer = Timer(const Duration(milliseconds: 1060), () {
       if (mounted) context.go('/home');
     });
   }

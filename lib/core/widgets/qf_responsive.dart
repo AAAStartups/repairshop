@@ -1,11 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 
-/// Platform-tuned scroll physics: native clamping momentum on Web/Desktop
-/// and crisp bouncing on iOS/Android touch devices.
+/// Unified responsive scroll physics across Web, iOS, and Android.
 ScrollPhysics get qfScrollPhysics =>
-    kIsWeb ? const ClampingScrollPhysics() : const BouncingScrollPhysics();
+    const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 
 /// Constrains page content width on wide viewports (tablets/desktop web)
 /// while keeping full edge-to-edge behavior on phones.

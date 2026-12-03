@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickfix/core/network/api_client.dart';
+import 'package:quickfix/core/network/api_endpoints.dart';
 import 'package:quickfix/core/services/location_service.dart';
 import 'package:quickfix/features/catalog/data/catalog_repository.dart';
 import 'package:quickfix/features/booking/data/booking_repository.dart';
@@ -8,6 +9,12 @@ import 'package:quickfix/features/tracking/data/tracking_repository.dart';
 
 void main() {
   group('QuickFix API Layer & Repository Tests', () {
+    test('ApiClient uses unified production endpoint across Web, iOS, and Android by default', () {
+      final client = ApiClient();
+      expect(ApiEndpoints.defaultBaseUrl, equals('https://backend-five-eta-72.vercel.app/api'));
+      expect(client.baseUrl, equals('https://backend-five-eta-72.vercel.app/api'));
+    });
+
     test('CatalogRepository handles offline error and returns empty list', () async {
       final client = ApiClient(customBaseUrl: 'http://localhost:59999/api'); // unreachable
       final repo = CatalogRepository(client);

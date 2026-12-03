@@ -1,11 +1,11 @@
 {
-    "name": "quickfix",
-    "short_name": "quickfix",
+    "name": "QuickFix",
+    "short_name": "QuickFix",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#09090B",
+    "theme_color": "#09090B",
+    "description": "QuickFix — 30-Minute Doorstep Phone Repair & OEM Parts Care",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
