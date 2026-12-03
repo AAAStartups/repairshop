@@ -6,6 +6,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
+import '../../../auth/data/auth_repository.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../auth/presentation/widgets/qf_phone_auth_card.dart';
 import '../../../booking/data/booking_repository.dart';
@@ -73,17 +74,310 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                QFButton(
-                  label: 'Got It',
-                  height: 48,
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-              ],
+                  QFButton(
+                    label: 'Got It',
+                    height: 48,
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _showEditProfileSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    required String currentName,
+    String? currentEmail,
+  }) async {
+    final nameCtrl = TextEditingController(text: currentName == 'QuickFix Member' ? '' : currentName);
+    final emailCtrl = TextEditingController(text: currentEmail ?? '');
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Container(
+          padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
+          decoration: BoxDecoration(
+            color: ctx.qfSurface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: QFResponsiveContainer(
+              maxWidth: 540,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Edit Member Profile',
+                          style: TextStyle(
+                            fontFamily: 'SpaceGrotesk',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: ctx.qfTextPrimary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close_rounded, color: ctx.qfTextSecondary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Full Name',
+                      hintText: 'Enter your name',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Email (Optional)',
+                      hintText: 'name@example.com',
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  QFButton(
+                    label: 'Save Profile',
+                    variant: QFButtonVariant.accent,
+                    height: 50,
+                    isLoading: saving,
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            final name = nameCtrl.text.trim();
+                            if (name.length < 2) return;
+                            setSheetState(() => saving = true);
+                            final ok = await ref.read(authProvider.notifier).updateProfile(
+                                  fullName: name,
+                                  email: emailCtrl.text.trim(),
+                                );
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(ok ? 'Profile updated.' : 'Could not update profile.'),
+                                backgroundColor: ok ? AppColors.primary : context.qfErrorText,
+                              ),
+                            );
+                          },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+  }
+
+  Future<void> _showSavedAddressesSheet(BuildContext context, WidgetRef ref) async {
+    final lineCtrl = TextEditingController();
+    final cityCtrl = TextEditingController();
+    final pinCtrl = TextEditingController();
+    String label = 'Home';
+    bool adding = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final addresses = ref.watch(savedAddressesProvider).valueOrNull ?? const [];
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
+            decoration: BoxDecoration(
+              color: ctx.qfSurface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: QFResponsiveContainer(
+                maxWidth: 560,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Saved Pickup Addresses',
+                              style: TextStyle(
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: ctx.qfTextPrimary,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Close',
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: Icon(Icons.close_rounded, color: ctx.qfTextSecondary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (addresses.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'No saved addresses yet. Add one below for 1-tap pickup checkout.',
+                            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: ctx.qfTextSecondary),
+                          ),
+                        )
+                      else
+                        ...addresses.map((a) {
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: ctx.qfCard,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: ctx.qfBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.location_on_rounded, size: 18, color: ctx.qfAccentText),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (a['label'] ?? 'Home').toString(),
+                                        style: TextStyle(
+                                          fontFamily: 'SpaceGrotesk',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: ctx.qfTextPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${a['addressLine1'] ?? ''}, ${a['city'] ?? ''} - ${a['postalCode'] ?? ''}',
+                                        style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: ctx.qfTextSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Add New Address',
+                        style: TextStyle(
+                          fontFamily: 'SpaceGrotesk',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: ctx.qfTextPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: ['Home', 'Work', 'Other'].map((tag) {
+                          return ChoiceChip(
+                            label: Text(tag),
+                            selected: label == tag,
+                            onSelected: (_) => setSheetState(() => label = tag),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: lineCtrl,
+                        decoration: const InputDecoration(labelText: 'Flat / Street Address'),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: cityCtrl,
+                              decoration: const InputDecoration(labelText: 'City'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: pinCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'Pincode'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      QFButton(
+                        label: 'Save Address',
+                        variant: QFButtonVariant.accent,
+                        height: 48,
+                        isLoading: adding,
+                        onPressed: adding
+                            ? null
+                            : () async {
+                                if (lineCtrl.text.trim().length < 3 ||
+                                    cityCtrl.text.trim().length < 2 ||
+                                    pinCtrl.text.trim().length < 4) {
+                                  return;
+                                }
+                                setSheetState(() => adding = true);
+                                final ok = await ref.read(authRepositoryProvider).saveAddress(
+                                      label: label,
+                                      addressLine1: lineCtrl.text.trim(),
+                                      city: cityCtrl.text.trim(),
+                                      postalCode: pinCtrl.text.trim(),
+                                    );
+                                if (!ctx.mounted) return;
+                                setSheetState(() => adding = false);
+                                if (ok) {
+                                  lineCtrl.clear();
+                                  cityCtrl.clear();
+                                  pinCtrl.clear();
+                                  ref.invalidate(savedAddressesProvider);
+                                }
+                              },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    lineCtrl.dispose();
+    cityCtrl.dispose();
+    pinCtrl.dispose();
   }
 
   @override
@@ -163,6 +457,7 @@ class ProfileScreen extends ConsumerWidget {
     }
 
     final bookings = ref.watch(userBookingsProvider).valueOrNull ?? [];
+    final savedAddresses = ref.watch(savedAddressesProvider).valueOrNull ?? [];
     final activeCount = bookings.where((b) {
       final st = (b['status'] ?? '').toString().toUpperCase();
       return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
@@ -176,7 +471,8 @@ class ProfileScreen extends ConsumerWidget {
     final userPhone = auth.user?.phone ?? '';
 
     final menuItems = [
-      {'id': 'personal', 'icon': Icons.person_outline_rounded, 'title': 'Account Information', 'badge': null},
+      {'id': 'personal', 'icon': Icons.person_outline_rounded, 'title': 'Edit Member Profile', 'badge': null},
+      {'id': 'addresses', 'icon': Icons.bookmark_outline_rounded, 'title': 'Saved Pickup Addresses', 'badge': '${savedAddresses.length}'},
       {'id': 'orders', 'icon': Icons.receipt_long_rounded, 'title': 'Invoices & Repair History', 'badge': '${bookings.length}'},
       {'id': 'warranty', 'icon': Icons.verified_user_outlined, 'title': '180-Day Warranty Policy', 'badge': 'Active'},
       {'id': 'support', 'icon': Icons.headset_mic_rounded, 'title': 'Dedicated Concierge Support', 'badge': '24/7 Priority'},
@@ -389,11 +685,15 @@ class ProfileScreen extends ConsumerWidget {
                                     context.go('/support');
                                     break;
                                   case 'personal':
-                                    _showInfoSheet(
+                                    _showEditProfileSheet(
                                       context,
-                                      title: 'Account Information',
-                                      body: 'Signed in as $userName\nRegistered Mobile: ${userPhone.isEmpty ? 'Verified via OTP' : userPhone}',
+                                      ref,
+                                      currentName: userName,
+                                      currentEmail: auth.user?.email,
                                     );
+                                    break;
+                                  case 'addresses':
+                                    _showSavedAddressesSheet(context, ref);
                                     break;
                                   case 'warranty':
                                     _showInfoSheet(

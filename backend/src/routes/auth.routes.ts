@@ -142,3 +142,92 @@ authRouter.get("/me", authenticate, async (req: AuthenticatedRequest, res: Respo
     return res.status(500).json({ success: false, message: error.message });
   }
 });
+
+const updateProfileSchema = z.object({
+  fullName: z.string().trim().min(2, "Name must be at least 2 characters").max(80).optional(),
+  email: z.union([z.string().trim().email("Enter a valid email"), z.literal("")]).optional(),
+});
+
+// PATCH /api/auth/profile - Update signed-in member name / email
+authRouter.patch("/profile", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const data = updateProfileSchema.parse(req.body);
+    const updated = await prisma.user.update({
+      where: { id: req.user!.userId },
+      data: {
+        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+        ...(data.email !== undefined ? { email: data.email === "" ? null : data.email } : {}),
+      },
+      include: { addresses: true },
+    });
+
+    return res.json({
+      success: true,
+      user: {
+        id: updated.id,
+        phoneNumber: updated.phoneNumber,
+        fullName: updated.fullName,
+        email: updated.email,
+        role: updated.role,
+        addresses: updated.addresses,
+      },
+    });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+  }
+});
+
+const saveAddressSchema = z.object({
+  label: z.string().trim().min(1).max(30).default("Home"),
+  addressLine1: z.string().trim().min(3, "Address is required"),
+  addressLine2: z.string().trim().optional(),
+  city: z.string().trim().min(2).default("Bengaluru"),
+  state: z.string().trim().default("India"),
+  postalCode: z.string().trim().min(4).max(10),
+});
+
+// GET /api/auth/addresses - Deduplicated saved addresses for 1-tap pickup selection
+authRouter.get("/addresses", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const raw = await prisma.address.findMany({
+      where: { userId: req.user!.userId },
+      orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
+      take: 20,
+    });
+
+    const seen = new Set<string>();
+    const addresses = [];
+    for (const a of raw) {
+      const key = `${a.addressLine1.trim().toLowerCase()}|${a.postalCode.trim()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      addresses.push(a);
+      if (addresses.length >= 6) break;
+    }
+
+    return res.json({ success: true, addresses });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// POST /api/auth/addresses - Save a pickup address to member profile
+authRouter.post("/addresses", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const data = saveAddressSchema.parse(req.body);
+    const created = await prisma.address.create({
+      data: {
+        userId: req.user!.userId,
+        label: data.label,
+        addressLine1: data.addressLine1,
+        addressLine2: data.addressLine2,
+        city: data.city,
+        state: data.state,
+        postalCode: data.postalCode,
+      },
+    });
+    return res.status(201).json({ success: true, address: created });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+  }
+});

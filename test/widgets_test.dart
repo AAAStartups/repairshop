@@ -26,6 +26,7 @@ import 'package:quickfix/features/orders/presentation/screens/orders_screen.dart
 import 'package:quickfix/features/orders/presentation/screens/warranty_certificate_screen.dart';
 import 'package:quickfix/features/splash/presentation/screens/splash_screen.dart';
 import 'package:quickfix/features/support/presentation/screens/support_screen.dart';
+import 'package:quickfix/features/technician/presentation/screens/technician_dashboard_screen.dart';
 import 'package:quickfix/features/tracking/data/tracking_repository.dart';
 import 'package:quickfix/features/tracking/presentation/screens/repair_tracking_screen.dart';
 
@@ -218,6 +219,7 @@ void main() {
 
     testWidgets('OrdersScreen (guest state) meets WCAG tap target and contrast guidelines', (tester) async {
       await pumpAndVerifyScreenA11y(tester, const OrdersScreen());
+      expect(find.text('Track Any Booking ID'), findsOneWidget);
       expect(find.text('Sign in to track your repairs'), findsOneWidget);
       expect(find.text('Sign In to View Orders'), findsOneWidget);
     });
@@ -397,6 +399,13 @@ void main() {
 
       expect(find.text('OEM SPEC'), findsOneWidget);
       expect(find.text('Original Display Glass'), findsOneWidget);
+      expect(find.text('OEM Original'), findsOneWidget);
+      expect(find.text('Grade-A Compatible'), findsOneWidget);
+      expect(find.text('₹4999'), findsOneWidget);
+
+      await tester.tap(find.text('Grade-A Compatible'));
+      await tester.pump();
+      expect(find.text('₹3899'), findsOneWidget);
     });
 
     testWidgets('BookingSummaryScreen passes WCAG guidelines in mobile and 2-col desktop split', (tester) async {
@@ -485,6 +494,47 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
       expect(find.text('30-Minute Doorstep Phone Repair'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
+    });
+
+    testWidgets('TechnicianDashboardScreen renders live dispatch queue and passes WCAG checks', (tester) async {
+      final mockQueue = {
+        'technicianSummary': {
+          'name': 'Rohan M.',
+          'vehicle': 'QuickFix EV-09',
+        },
+        'jobs': [
+          {
+            'bookingNumber': 'QF-2026-9901',
+            'device': 'Apple iPhone 15 Pro',
+            'customerName': 'Neha Sharma',
+            'customerPhone': '9876543210',
+            'address': '12th Main Indiranagar, Bengaluru - 560038',
+            'timeSlot': '12:00 PM – 3:00 PM',
+            'services': ['OLED Display Replacement'],
+            'currentStageIndex': 2,
+            'currentStageTitle': 'Technician Assigned',
+            'nextStageTitle': 'En Route for Pickup',
+          },
+        ],
+      };
+
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const TechnicianDashboardScreen(),
+        overrides: [
+          orderQueueProvider.overrideWith((ref) async => mockQueue),
+        ],
+      );
+
+      expect(find.textContaining('DISPATCH #QF-2026-9901'), findsOneWidget);
+      expect(find.text('Apple iPhone 15 Pro'), findsOneWidget);
+      expect(find.textContaining('Neha Sharma'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('En Route for Pickup'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('En Route for Pickup'), findsOneWidget);
     });
   });
 }

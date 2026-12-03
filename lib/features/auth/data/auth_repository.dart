@@ -96,6 +96,67 @@ class AuthRepository {
     }
   }
 
+  Future<UserModel?> updateProfile({
+    String? fullName,
+    String? email,
+  }) async {
+    try {
+      final res = await _client.patch(
+        ApiEndpoints.profile,
+        data: {
+          if (fullName != null) 'fullName': fullName.trim(),
+          if (email != null) 'email': email.trim(),
+        },
+      );
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        final u = res.data['user'];
+        return UserModel(
+          uid: u['id'] ?? 'user_updated',
+          phone: u['phoneNumber'] ?? '',
+          name: u['fullName'],
+          email: u['email'],
+          createdAt: DateTime.now(),
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSavedAddresses() async {
+    try {
+      final res = await _client.get(ApiEndpoints.addresses);
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        final list = res.data['addresses'] as List<dynamic>? ?? [];
+        return list.cast<Map<String, dynamic>>();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<bool> saveAddress({
+    required String label,
+    required String addressLine1,
+    String? addressLine2,
+    required String city,
+    required String postalCode,
+  }) async {
+    try {
+      final res = await _client.post(
+        ApiEndpoints.addresses,
+        data: {
+          'label': label,
+          'addressLine1': addressLine1,
+          if (addressLine2 != null && addressLine2.isNotEmpty) 'addressLine2': addressLine2,
+          'city': city,
+          'postalCode': postalCode,
+        },
+      );
+      return (res.statusCode == 200 || res.statusCode == 201) && res.data['success'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('quickfix_jwt_token');

@@ -4,8 +4,10 @@ class BookingDraft {
   final String? brandName;
   final String? modelId;
   final String? modelName;
+  final String partTier; // 'OEM' | 'COMPATIBLE'
   final List<String> selectedServiceIds;
   final List<String> selectedServiceNames;
+  final Map<String, double> selectedServicePrices;
   final double estimatedCost;
   final String? problemDescription;
   final List<String> issuePhotoPaths;
@@ -25,8 +27,10 @@ class BookingDraft {
     this.brandName,
     this.modelId,
     this.modelName,
+    this.partTier = 'OEM',
     this.selectedServiceIds = const [],
     this.selectedServiceNames = const [],
+    this.selectedServicePrices = const {},
     this.estimatedCost = 0.0,
     this.problemDescription,
     this.issuePhotoPaths = const [],
@@ -48,8 +52,10 @@ class BookingDraft {
     String? brandName,
     String? modelId,
     String? modelName,
+    String? partTier,
     List<String>? selectedServiceIds,
     List<String>? selectedServiceNames,
+    Map<String, double>? selectedServicePrices,
     double? estimatedCost,
     String? problemDescription,
     List<String>? issuePhotoPaths,
@@ -71,8 +77,10 @@ class BookingDraft {
       brandName: brandName ?? this.brandName,
       modelId: modelId ?? this.modelId,
       modelName: modelName ?? this.modelName,
+      partTier: partTier ?? this.partTier,
       selectedServiceIds: selectedServiceIds ?? this.selectedServiceIds,
       selectedServiceNames: selectedServiceNames ?? this.selectedServiceNames,
+      selectedServicePrices: selectedServicePrices ?? this.selectedServicePrices,
       estimatedCost: estimatedCost ?? this.estimatedCost,
       problemDescription: problemDescription ?? this.problemDescription,
       issuePhotoPaths: issuePhotoPaths ?? this.issuePhotoPaths,

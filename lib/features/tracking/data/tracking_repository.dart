@@ -12,10 +12,28 @@ final orderTrackingProvider = FutureProvider.family<Map<String, dynamic>?, Strin
   return repo.fetchOrderTracking(orderId);
 });
 
+final orderQueueProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final repo = ref.watch(trackingRepositoryProvider);
+  return repo.fetchOrderQueue();
+});
+
 class TrackingRepository {
   final ApiClient _client;
 
   TrackingRepository(this._client);
+
+  Future<Map<String, dynamic>> fetchOrderQueue() async {
+    try {
+      final res = await _client.get(ApiEndpoints.orderQueue);
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        return {
+          'jobs': (res.data['jobs'] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>(),
+          'technicianSummary': res.data['technicianSummary'],
+        };
+      }
+    } catch (_) {}
+    return const {'jobs': <Map<String, dynamic>>[], 'technicianSummary': null};
+  }
 
   Future<Map<String, dynamic>?> fetchOrderTracking(String orderId) async {
     try {
@@ -27,9 +45,20 @@ class TrackingRepository {
     return null;
   }
 
-  Future<bool> advanceStage(String orderId) async {
+  Future<bool> advanceStage(
+    String orderId, {
+    String? sealCode,
+    String? checklistSummary,
+  }) async {
     try {
-      final res = await _client.post(ApiEndpoints.advanceOrderStage(orderId));
+      final res = await _client.post(
+        ApiEndpoints.advanceOrderStage(orderId),
+        data: {
+          if (sealCode != null && sealCode.trim().isNotEmpty) 'sealCode': sealCode.trim(),
+          if (checklistSummary != null && checklistSummary.trim().isNotEmpty)
+            'checklistSummary': checklistSummary.trim(),
+        },
+      );
       return res.statusCode == 200 && res.data['success'] == true;
     } catch (_) {
       return false;

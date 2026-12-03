@@ -43,6 +43,7 @@ class BookingRepository {
         'repairServiceIds': draft.selectedServiceIds.isNotEmpty
             ? draft.selectedServiceIds
             : ['screen_replacement'],
+        'partTier': draft.partTier,
         'problemNotes': draft.problemDescription,
         if (draft.issuePhotoPaths.isNotEmpty) 'deviceImages': draft.issuePhotoPaths,
         'scheduledDate': (draft.pickupDate ?? DateTime.now().add(const Duration(days: 1)))
@@ -98,5 +99,51 @@ class BookingRepository {
       if (throwOnError) rethrow;
     }
     return [];
+  }
+
+  Future<({bool success, String? message})> cancelBooking(String bookingId) async {
+    try {
+      final res = await _client.patch(ApiEndpoints.cancelBooking(bookingId));
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        return (success: true, message: res.data['message']?.toString());
+      }
+      return (
+        success: false,
+        message: res.data?['message']?.toString() ?? 'Could not cancel booking.',
+      );
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Network error: Unable to reach QuickFix server.',
+      );
+    }
+  }
+
+  Future<({bool success, String? message})> rescheduleBooking(
+    String bookingId, {
+    required DateTime scheduledDate,
+    required String timeSlot,
+  }) async {
+    try {
+      final res = await _client.patch(
+        ApiEndpoints.rescheduleBooking(bookingId),
+        data: {
+          'scheduledDate': scheduledDate.toIso8601String(),
+          'timeSlot': timeSlot,
+        },
+      );
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        return (success: true, message: res.data['message']?.toString());
+      }
+      return (
+        success: false,
+        message: res.data?['message']?.toString() ?? 'Could not reschedule booking.',
+      );
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Network error: Unable to reach QuickFix server.',
+      );
+    }
   }
 }

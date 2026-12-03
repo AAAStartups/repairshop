@@ -102,6 +102,26 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
+  Future<bool> updateProfile({String? fullName, String? email}) async {
+    state = state.copyWith(isLoading: true, error: null);
+    final updated = await _repo.updateProfile(fullName: fullName, email: email);
+    if (updated != null) {
+      state = state.copyWith(
+        isLoading: false,
+        user: updated.copyWith(
+          name: updated.name ?? state.user?.name,
+          email: updated.email,
+        ),
+      );
+      return true;
+    }
+    state = state.copyWith(
+      isLoading: false,
+      error: 'Unable to update profile right now. Please try again.',
+    );
+    return false;
+  }
+
   Future<void> logout() async {
     await _repo.signOut();
     state = const AuthState();
@@ -111,4 +131,10 @@ class AuthController extends StateNotifier<AuthState> {
 final authProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
   final repo = ref.watch(authRepositoryProvider);
   return AuthController(repo);
+});
+
+final savedAddressesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final auth = ref.watch(authProvider);
+  if (!auth.isAuthenticated) return const [];
+  return ref.watch(authRepositoryProvider).fetchSavedAddresses();
 });

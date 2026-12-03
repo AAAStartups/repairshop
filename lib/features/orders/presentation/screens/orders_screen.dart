@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_badge.dart';
+import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
@@ -13,6 +15,199 @@ import '../../../booking/data/booking_repository.dart';
 
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
+
+  Future<void> _showQuickTrackSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        decoration: BoxDecoration(
+          color: ctx.qfSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: QFResponsiveContainer(
+            maxWidth: 520,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: _QuickOrderLookupCard(
+              onSubmitted: () => Navigator.pop(ctx),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCancelDialog(BuildContext context, WidgetRef ref, String orderId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Repair Booking?'),
+        content: Text('Are you sure you want to cancel order #$orderId? Doorstep technician dispatch will be released.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Booking'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Cancel Order', style: TextStyle(color: ctx.qfErrorText)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final res = await ref.read(bookingRepositoryProvider).cancelBooking(orderId);
+    if (!context.mounted) return;
+    if (res.success) {
+      ref.invalidate(userBookingsProvider);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(res.message ?? (res.success ? 'Booking cancelled.' : 'Unable to cancel booking.')),
+        backgroundColor: res.success ? AppColors.primary : context.qfErrorText,
+      ),
+    );
+  }
+
+  Future<void> _showRescheduleSheet(BuildContext context, WidgetRef ref, String orderId) async {
+    int selectedDayOffset = 1;
+    const slots = [
+      '9:00 AM – 12:00 PM',
+      '12:00 PM – 3:00 PM',
+      '3:00 PM – 6:00 PM',
+      '6:00 PM – 9:00 PM',
+    ];
+    String selectedSlot = slots.first;
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = ctx.qfIsDark;
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            decoration: BoxDecoration(
+              color: ctx.qfSurface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: QFResponsiveContainer(
+                maxWidth: 520,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Reschedule #$orderId',
+                            style: TextStyle(
+                              fontFamily: 'SpaceGrotesk',
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: ctx.qfTextPrimary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: Icon(Icons.close_rounded, color: ctx.qfTextSecondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Pick Date', style: AppTypography.caption(dark: isDark)),
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: List.generate(4, (i) {
+                          final day = DateTime.now().add(Duration(days: i));
+                          final active = selectedDayOffset == i;
+                          final label = i == 0
+                              ? 'Today'
+                              : i == 1
+                                  ? 'Tomorrow'
+                                  : DateFormat('EEE, d MMM').format(day);
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(label),
+                              selected: active,
+                              onSelected: (_) => setSheetState(() => selectedDayOffset = i),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text('Pick Time Window', style: AppTypography.caption(dark: isDark)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: slots.map((s) {
+                        final active = selectedSlot == s;
+                        return ChoiceChip(
+                          label: Text(s),
+                          selected: active,
+                          onSelected: (_) => setSheetState(() => selectedSlot = s),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    QFButton(
+                      label: 'Confirm New Slot',
+                      variant: QFButtonVariant.accent,
+                      height: 50,
+                      isLoading: saving,
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              setSheetState(() => saving = true);
+                              final newDate = DateTime.now().add(Duration(days: selectedDayOffset));
+                              final res = await ref.read(bookingRepositoryProvider).rescheduleBooking(
+                                    orderId,
+                                    scheduledDate: newDate,
+                                    timeSlot: selectedSlot,
+                                  );
+                              if (!ctx.mounted) return;
+                              Navigator.pop(ctx);
+                              if (!context.mounted) return;
+                              if (res.success) {
+                                ref.invalidate(userBookingsProvider);
+                              }
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    res.message ??
+                                        (res.success ? 'Pickup rescheduled cleanly.' : 'Reschedule failed.'),
+                                  ),
+                                  backgroundColor: res.success ? AppColors.primary : context.qfErrorText,
+                                ),
+                              );
+                            },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,12 +237,22 @@ class OrdersScreen extends ConsumerWidget {
         ),
         body: QFResponsiveContainer(
           maxWidth: 600,
-          child: QFEmptyView(
-            icon: Icons.receipt_long_rounded,
-            title: 'Sign in to track your repairs',
-            message: 'View live diagnostic milestones, doorstep technician ETA, and digital warranty certificates.',
-            buttonLabel: 'Sign In to View Orders',
-            onAction: () => context.push('/auth/login'),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            physics: qfScrollPhysics,
+            child: Column(
+              children: [
+                const _QuickOrderLookupCard(),
+                const SizedBox(height: 16),
+                QFEmptyView(
+                  icon: Icons.receipt_long_rounded,
+                  title: 'Sign in to track your repairs',
+                  message: 'View live diagnostic milestones, doorstep technician ETA, and digital warranty certificates.',
+                  buttonLabel: 'Sign In to View Orders',
+                  onAction: () => context.push('/auth/login'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -138,6 +343,12 @@ class OrdersScreen extends ConsumerWidget {
               ),
               actions: [
                 IconButton(
+                  tooltip: 'Track order by ID',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: () => _showQuickTrackSheet(context),
+                  icon: Icon(Icons.search_rounded, color: context.qfTextPrimary),
+                ),
+                IconButton(
                   tooltip: 'Refresh orders',
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   onPressed: () => ref.invalidate(userBookingsProvider),
@@ -169,6 +380,8 @@ class OrdersScreen extends ConsumerWidget {
                     emptySubtitle: 'Book a doorstep technician to get started in 30 seconds.',
                     showBookCta: true,
                     onRefresh: () async => ref.invalidate(userBookingsProvider),
+                    onReschedule: (orderId) => _showRescheduleSheet(context, ref, orderId),
+                    onCancel: (orderId) => _showCancelDialog(context, ref, orderId),
                   ),
                   _OrdersListView(
                     orders: completed,
@@ -194,6 +407,101 @@ class OrdersScreen extends ConsumerWidget {
   }
 }
 
+class _QuickOrderLookupCard extends StatefulWidget {
+  final VoidCallback? onSubmitted;
+
+  const _QuickOrderLookupCard({this.onSubmitted});
+
+  @override
+  State<_QuickOrderLookupCard> createState() => _QuickOrderLookupCardState();
+}
+
+class _QuickOrderLookupCardState extends State<_QuickOrderLookupCard> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final code = _ctrl.text.trim().toUpperCase().replaceAll('#', '');
+    if (code.length < 4) {
+      setState(() => _error = 'Enter your Booking ID (e.g. QF-2026-8921)');
+      return;
+    }
+    setState(() => _error = null);
+    widget.onSubmitted?.call();
+    context.push('/track-repair/$code');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.qfIsDark;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.qfCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.qfBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.qr_code_scanner_rounded, size: 18, color: context.qfAccentText),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Track Any Booking ID',
+                  style: TextStyle(
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.qfTextPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Check live repair telemetry without signing in',
+            style: AppTypography.caption(dark: isDark),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ctrl,
+                  textCapitalization: TextCapitalization.characters,
+                  onSubmitted: (_) => _submit(),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. QF-2026-8921',
+                    errorText: _error,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              QFButton(
+                label: 'Track',
+                variant: QFButtonVariant.accent,
+                width: 96,
+                height: 48,
+                onPressed: _submit,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _OrdersListView extends StatelessWidget {
   final List<Map<String, dynamic>> orders;
   final bool isLiveTab;
@@ -201,6 +509,8 @@ class _OrdersListView extends StatelessWidget {
   final String emptySubtitle;
   final bool showBookCta;
   final Future<void> Function() onRefresh;
+  final ValueChanged<String>? onReschedule;
+  final ValueChanged<String>? onCancel;
 
   const _OrdersListView({
     required this.orders,
@@ -209,6 +519,8 @@ class _OrdersListView extends StatelessWidget {
     required this.emptySubtitle,
     this.showBookCta = false,
     required this.onRefresh,
+    this.onReschedule,
+    this.onCancel,
   });
 
   @override
@@ -260,6 +572,8 @@ class _OrdersListView extends StatelessWidget {
             date: dateLabel,
             eta: b['timeSlot']?.toString(),
             price: priceText,
+            onReschedule: onReschedule != null ? () => onReschedule!(orderId) : null,
+            onCancel: onCancel != null ? () => onCancel!(orderId) : null,
             onTap: () {
               if (isLiveTab) {
                 context.push('/track-repair/$orderId');
@@ -284,6 +598,8 @@ class _OrderCard extends StatelessWidget {
   final String price;
   final String? eta;
   final VoidCallback onTap;
+  final VoidCallback? onReschedule;
+  final VoidCallback? onCancel;
 
   const _OrderCard({
     required this.orderId,
@@ -295,6 +611,8 @@ class _OrderCard extends StatelessWidget {
     required this.price,
     this.eta,
     required this.onTap,
+    this.onReschedule,
+    this.onCancel,
   });
 
   @override
@@ -421,6 +739,39 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
             ),
+
+            if (isLive && (onReschedule != null || onCancel != null))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (onReschedule != null)
+                      OutlinedButton.icon(
+                        onPressed: onReschedule,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.schedule_rounded, size: 16),
+                        label: const Text('Reschedule', style: TextStyle(fontSize: 12.5)),
+                      ),
+                    if (onCancel != null)
+                      TextButton.icon(
+                        onPressed: onCancel,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          foregroundColor: context.qfErrorText,
+                        ),
+                        icon: const Icon(Icons.close_rounded, size: 16),
+                        label: const Text('Cancel', style: TextStyle(fontSize: 12.5)),
+                      ),
+                  ],
+                ),
+              ),
 
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

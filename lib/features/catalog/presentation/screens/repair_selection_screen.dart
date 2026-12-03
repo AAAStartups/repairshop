@@ -38,6 +38,7 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
     ref.listen(repairServicesListProvider(modelId), (_, next) {
       next.whenData((list) {
         final targetCat = ref.read(bookingFlowProvider).preselectedCategory?.toUpperCase();
+        final currentTier = ref.read(bookingFlowProvider).partTier;
         if (targetCat != null && list.isNotEmpty) {
           final match = list.firstWhere(
             (s) => (s.category ?? '').toUpperCase().contains(targetCat),
@@ -49,7 +50,7 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
               ref.read(bookingFlowProvider.notifier).preselectServiceOnce(
                     match.id,
                     match.name,
-                    match.estimatedPrice ?? 0,
+                    match.priceForTier(currentTier) ?? 0,
                   );
             });
           }
@@ -199,169 +200,202 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                       );
                     }
 
-                    return LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 780 ? 2 : 1;
-                        return GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                          physics: qfScrollPhysics,
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            mainAxisExtent: cols == 1 ? 136 : 146,
-                          ),
-                          itemCount: services.length,
-                          itemBuilder: (context, index) {
-                            final service = services[index];
-                            final isSelected = selectedIds.contains(service.id);
+                    final activeTier = draft.partTier;
+                    final hasTierOptions = services.any((s) => s.supportsQualityTier);
 
-                            return QFPressable(
-                              onTap: () {
+                    return Column(
+                      children: [
+                        if (hasTierOptions)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                            child: _PartTierSelector(
+                              selectedTier: activeTier,
+                              isDark: isDark,
+                              onSelect: (tier) {
                                 HapticFeedback.selectionClick();
-                                ref.read(bookingFlowProvider.notifier).toggleService(
-                                      service.id,
-                                      service.name,
-                                      service.estimatedPrice ?? 0,
-                                    );
+                                ref.read(bookingFlowProvider.notifier).setPartTier(tier, services);
                               },
-                              selected: isSelected,
-                              semanticLabel:
-                                  '${service.name}, ${service.priceDisplay}, ${service.estimatedTime ?? '30 mins'}, ${isSelected ? 'selected' : 'not selected'}',
-                              excludeChildSemantics: true,
-                              pressedScale: 0.985,
-                              focusBorderRadius: 16,
-                              child: Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: context.qfCard,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: isSelected ? AppColors.accent : context.qfBorder,
-                                    width: isSelected ? 1.8 : 1,
-                                  ),
+                            ),
+                          ),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final cols = constraints.maxWidth >= 780 ? 2 : 1;
+                              return GridView.builder(
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                                physics: qfScrollPhysics,
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: cols,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  mainAxisExtent: cols == 1 ? 140 : 148,
                                 ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
+                                itemCount: services.length,
+                                itemBuilder: (context, index) {
+                                  final service = services[index];
+                                  final isSelected = selectedIds.contains(service.id);
+                                  final tierPrice = service.priceForTier(activeTier) ?? 0;
+
+                                  return QFPressable(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      ref.read(bookingFlowProvider.notifier).toggleService(
+                                            service.id,
+                                            service.name,
+                                            tierPrice,
+                                          );
+                                    },
+                                    selected: isSelected,
+                                    semanticLabel:
+                                        '${service.name}, ${service.priceDisplayForTier(activeTier)}, ${service.warrantyForTier(activeTier)}, ${service.estimatedTime ?? '30 mins'}, ${isSelected ? 'selected' : 'not selected'}',
+                                    excludeChildSemantics: true,
+                                    pressedScale: 0.985,
+                                    focusBorderRadius: 16,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(14),
                                       decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? (isDark ? AppColors.darkSubtle : AppColors.primary)
-                                            : context.qfSubtle,
-                                        borderRadius: BorderRadius.circular(12),
+                                        color: context.qfCard,
+                                        borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
                                           color: isSelected ? AppColors.accent : context.qfBorder,
+                                          width: isSelected ? 1.8 : 1,
                                         ),
                                       ),
-                                      child: Icon(
-                                        service.iconData,
-                                        color: isSelected ? AppColors.accent : context.qfTextPrimary,
-                                        size: 21,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
+                                      child: Row(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  service.name,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontFamily: 'SpaceGrotesk',
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: context.qfTextPrimary,
-                                                  ),
-                                                ),
+                                          Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? (isDark ? AppColors.darkSubtle : AppColors.primary)
+                                                  : context.qfSubtle,
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: isSelected ? AppColors.accent : context.qfBorder,
                                               ),
-                                              const SizedBox(width: 8),
-                                              AnimatedContainer(
-                                                duration: const Duration(milliseconds: 180),
-                                                width: 24,
-                                                height: 24,
-                                                decoration: BoxDecoration(
-                                                  color: isSelected ? AppColors.accent : Colors.transparent,
-                                                  borderRadius: BorderRadius.circular(7),
-                                                  border: Border.all(
-                                                    color: isSelected
-                                                        ? AppColors.accent
-                                                        : context.qfAccessibleBorder,
-                                                    width: 1.6,
-                                                  ),
-                                                ),
-                                                child: isSelected
-                                                    ? const Icon(Icons.check_rounded, size: 16, color: AppColors.black)
-                                                    : null,
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            service.description,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 12,
-                                              color: context.qfTextSecondary,
-                                              height: 1.35,
+                                            ),
+                                            child: Icon(
+                                              service.iconData,
+                                              color: isSelected ? AppColors.accent : context.qfTextPrimary,
+                                              size: 21,
                                             ),
                                           ),
-                                          const Spacer(),
-                                          Row(
-                                            children: [
-                                              Text(
-                                                service.priceDisplay,
-                                                style: AppTypography.price(dark: isDark, size: 15.5),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              if (service.mrpDisplay != null && !service.isPriceOnInspection)
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        service.name,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: TextStyle(
+                                                          fontFamily: 'SpaceGrotesk',
+                                                          fontSize: 15,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: context.qfTextPrimary,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    AnimatedContainer(
+                                                      duration: const Duration(milliseconds: 180),
+                                                      width: 24,
+                                                      height: 24,
+                                                      decoration: BoxDecoration(
+                                                        color: isSelected ? AppColors.accent : Colors.transparent,
+                                                        borderRadius: BorderRadius.circular(7),
+                                                        border: Border.all(
+                                                          color: isSelected
+                                                              ? AppColors.accent
+                                                              : context.qfAccessibleBorder,
+                                                          width: 1.6,
+                                                        ),
+                                                      ),
+                                                      child: isSelected
+                                                          ? const Icon(Icons.check_rounded, size: 16, color: AppColors.black)
+                                                          : null,
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 4),
                                                 Text(
-                                                  service.mrpDisplay!,
-                                                  style: AppTypography.mono(
-                                                    dark: isDark,
+                                                  service.description,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 12,
                                                     color: context.qfTextSecondary,
-                                                    size: 10.5,
-                                                    weight: FontWeight.w400,
-                                                  ).copyWith(decoration: TextDecoration.lineThrough),
-                                                ),
-                                              const Spacer(),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: context.qfSubtle,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(color: context.qfBorder),
-                                                ),
-                                                child: Text(
-                                                  service.estimatedTime ?? '30m',
-                                                  style: AppTypography.mono(
-                                                    dark: isDark,
-                                                    color: context.qfTextSecondary,
-                                                    size: 10,
+                                                    height: 1.35,
                                                   ),
                                                 ),
-                                              ),
-                                            ],
+                                                const Spacer(),
+                                                Row(
+                                                  children: [
+                                                    Text(
+                                                      service.priceDisplayForTier(activeTier),
+                                                      style: AppTypography.price(dark: isDark, size: 15.5),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    if (service.mrpDisplay != null && !service.isPriceOnInspection)
+                                                      Flexible(
+                                                        child: Text(
+                                                          service.mrpDisplay!,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: AppTypography.mono(
+                                                            dark: isDark,
+                                                            color: context.qfTextSecondary,
+                                                            size: 10,
+                                                            weight: FontWeight.w400,
+                                                          ).copyWith(decoration: TextDecoration.lineThrough),
+                                                        ),
+                                                      ),
+                                                    const SizedBox(width: 6),
+                                                    Expanded(
+                                                      child: Align(
+                                                        alignment: Alignment.centerRight,
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                                          decoration: BoxDecoration(
+                                                            color: context.qfSubtle,
+                                                            borderRadius: BorderRadius.circular(6),
+                                                            border: Border.all(color: context.qfBorder),
+                                                          ),
+                                                          child: Text(
+                                                            '${service.warrantyForTier(activeTier)} • ${service.estimatedTime ?? '30m'}',
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: AppTypography.mono(
+                                                              dark: isDark,
+                                                              color: context.qfTextSecondary,
+                                                              size: 9.5,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -419,6 +453,124 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                   ],
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PartTierSelector extends StatelessWidget {
+  final String selectedTier;
+  final bool isDark;
+  final ValueChanged<String> onSelect;
+
+  const _PartTierSelector({
+    required this.selectedTier,
+    required this.isDark,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isOem = selectedTier != 'COMPATIBLE';
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: context.qfSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.qfBorder),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _TierOptionTile(
+              title: 'OEM Original',
+              subtitle: '180d Warranty',
+              selected: isOem,
+              isDark: isDark,
+              onTap: () => onSelect('OEM'),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _TierOptionTile(
+              title: 'Grade-A Compatible',
+              subtitle: 'Save 22% • 90d',
+              selected: !isOem,
+              isDark: isDark,
+              onTap: () => onSelect('COMPATIBLE'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TierOptionTile extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _TierOptionTile({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return QFPressable(
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: '$title, $subtitle',
+      excludeChildSemantics: true,
+      pressedScale: 0.98,
+      focusBorderRadius: 11,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? context.qfPrimaryCtaBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.accent : Colors.transparent,
+            width: 1.2,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'SpaceGrotesk',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? context.qfPrimaryCtaFg : context.qfTextPrimary,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.mono(
+                dark: isDark,
+                size: 9.5,
+                color: selected
+                    ? context.qfPrimaryCtaFg.withValues(alpha: 0.85)
+                    : context.qfTextSecondary,
+              ),
+            ),
           ],
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
@@ -8,6 +9,24 @@ import '../../../../core/widgets/qf_responsive.dart';
 
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
+
+  Future<void> _launchSupportUri(
+    BuildContext context,
+    Uri uri, {
+    required String fallbackMessage,
+  }) async {
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (launched || !context.mounted) return;
+    } catch (_) {}
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(fallbackMessage),
+        backgroundColor: AppColors.primary,
+      ),
+    );
+  }
 
   final List<Map<String, String>> _faqs = const [
     {
@@ -111,11 +130,11 @@ class SupportScreen extends StatelessWidget {
                   iconColor: context.qfBrandHighlight,
                   title: 'Call Support',
                   subtitle: '9 AM - 9 PM daily',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('QuickFix toll-free hotline: 1800-419-FIX')),
-                    );
-                  },
+                  onTap: () => _launchSupportUri(
+                    context,
+                    Uri(scheme: 'tel', path: '1800419349'),
+                    fallbackMessage: 'QuickFix toll-free helpline: 1800-419-FIX (1800-419-349)',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _SupportActionCard(
@@ -123,11 +142,13 @@ class SupportScreen extends StatelessWidget {
                   iconColor: context.qfSuccessText,
                   title: 'WhatsApp Chat',
                   subtitle: 'Instant specialist reply',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Initiating WhatsApp support chat...')),
-                    );
-                  },
+                  onTap: () => _launchSupportUri(
+                    context,
+                    Uri.parse(
+                      'https://wa.me/918004193490?text=Hi%20QuickFix%2C%20I%20need%20help%20with%20a%20device%20repair.',
+                    ),
+                    fallbackMessage: 'WhatsApp Concierge: +91 80041 93490',
+                  ),
                 ),
               ] else
                 Row(
@@ -138,11 +159,11 @@ class SupportScreen extends StatelessWidget {
                         iconColor: context.qfBrandHighlight,
                         title: 'Call Support',
                         subtitle: '9 AM - 9 PM daily',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('QuickFix toll-free hotline: 1800-419-FIX')),
-                          );
-                        },
+                        onTap: () => _launchSupportUri(
+                          context,
+                          Uri(scheme: 'tel', path: '1800419349'),
+                          fallbackMessage: 'QuickFix toll-free helpline: 1800-419-FIX (1800-419-349)',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -152,11 +173,13 @@ class SupportScreen extends StatelessWidget {
                         iconColor: context.qfSuccessText,
                         title: 'WhatsApp Chat',
                         subtitle: 'Instant specialist reply',
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Initiating WhatsApp support chat...')),
-                          );
-                        },
+                        onTap: () => _launchSupportUri(
+                          context,
+                          Uri.parse(
+                            'https://wa.me/918004193490?text=Hi%20QuickFix%2C%20I%20need%20help%20with%20a%20device%20repair.',
+                          ),
+                          fallbackMessage: 'WhatsApp Concierge: +91 80041 93490',
+                        ),
                       ),
                     ),
                   ],

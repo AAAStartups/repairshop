@@ -31,6 +31,42 @@ class RepairServiceModel {
     this.deviceName,
   });
 
+  static const Set<String> _tierEligibleCategories = {
+    'SCREEN',
+    'BATTERY',
+    'CHARGING',
+    'CAMERA',
+    'BACK_GLASS',
+  };
+
+  bool get supportsQualityTier =>
+      estimatedPrice != null &&
+      estimatedPrice! > 0 &&
+      _tierEligibleCategories.contains((category ?? '').toUpperCase());
+
+  double? priceForTier(String partTier) {
+    final base = estimatedPrice;
+    if (base == null) return null;
+    if (partTier.toUpperCase() == 'COMPATIBLE' && supportsQualityTier) {
+      return (base * 0.78).roundToDouble();
+    }
+    return base;
+  }
+
+  String priceDisplayForTier(String partTier) {
+    if (isPriceOnInspection) return 'Price on Inspection';
+    final resolved = priceForTier(partTier);
+    if (resolved != null) return '₹${resolved.toInt()}';
+    return 'Price on Inspection';
+  }
+
+  String warrantyForTier(String partTier) {
+    if (partTier.toUpperCase() == 'COMPATIBLE' && supportsQualityTier) {
+      return '90d Grade-A';
+    }
+    return warrantyPeriod ?? '180d OEM';
+  }
+
   String get priceDisplay {
     if (isPriceOnInspection) return 'Price on Inspection';
     if (estimatedPrice != null) return '₹${estimatedPrice!.toInt()}';

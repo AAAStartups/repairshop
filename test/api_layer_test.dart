@@ -3,6 +3,7 @@ import 'package:quickfix/core/network/api_client.dart';
 import 'package:quickfix/core/network/api_endpoints.dart';
 import 'package:quickfix/core/services/location_service.dart';
 import 'package:quickfix/features/catalog/data/catalog_repository.dart';
+import 'package:quickfix/features/catalog/domain/models/repair_service_model.dart';
 import 'package:quickfix/features/booking/data/booking_repository.dart';
 import 'package:quickfix/features/booking/domain/models/booking_draft.dart';
 import 'package:quickfix/features/tracking/data/tracking_repository.dart';
@@ -13,6 +14,20 @@ void main() {
       final client = ApiClient();
       expect(ApiEndpoints.defaultBaseUrl, equals('https://backend-five-eta-72.vercel.app/api'));
       expect(client.baseUrl, equals('https://backend-five-eta-72.vercel.app/api'));
+    });
+
+    test('RepairServiceModel computes OEM vs Grade-A Compatible tier pricing and warranty accurately', () {
+      const screen = RepairServiceModel(
+        id: 'r1',
+        name: 'Display Replacement',
+        description: 'Calibrated assembly',
+        category: 'SCREEN',
+        estimatedPrice: 5000,
+      );
+      expect(screen.supportsQualityTier, isTrue);
+      expect(screen.priceForTier('OEM'), equals(5000));
+      expect(screen.priceForTier('COMPATIBLE'), equals(3900));
+      expect(screen.warrantyForTier('COMPATIBLE'), equals('90d Grade-A'));
     });
 
     test('CatalogRepository handles offline error and returns empty list', () async {

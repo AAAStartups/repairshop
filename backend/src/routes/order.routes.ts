@@ -4,6 +4,89 @@ import { authenticate, AuthenticatedRequest } from "../middleware/auth.js";
 
 export const orderRouter = Router();
 
+// GET /api/orders/queue - Live technician dispatch queue from database
+orderRouter.get("/queue", async (_req: Request, res: Response) => {
+  try {
+    const [bookings, topTech] = await Promise.all([
+      prisma.booking.findMany({
+        where: {
+          status: { notIn: ["CANCELLED", "PAYMENT_COMPLETED"] },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 25,
+        include: {
+          user: true,
+          deviceModel: { include: { brand: true } },
+          address: true,
+          assignedTech: true,
+          repairItems: { include: { repairService: true } },
+          timelineEvents: { orderBy: { stageIndex: "asc" } },
+        },
+      }),
+      prisma.technician.findFirst({
+        where: { isActive: true },
+        orderBy: { rating: "desc" },
+      }),
+    ]);
+
+    const jobs = bookings.map((b) => {
+      const currentEvent =
+        b.timelineEvents.find((t) => t.isCurrent) || b.timelineEvents[0];
+      const stageIdx = currentEvent?.stageIndex ?? 1;
+      const nextEvent = b.timelineEvents.find(
+        (t) => t.stageIndex === stageIdx + 1
+      );
+      return {
+        id: b.id,
+        bookingNumber: b.bookingNumber,
+        device: `${b.deviceModel.brand.name} ${b.deviceModel.name}`,
+        customerName: b.user.fullName || "QuickFix Customer",
+        customerPhone: b.user.phoneNumber,
+        address: `${b.address.addressLine1}, ${b.address.city} - ${b.address.postalCode}`,
+        city: b.address.city,
+        latitude: b.address.latitude,
+        longitude: b.address.longitude,
+        scheduledDate: b.scheduledDate,
+        timeSlot: b.timeSlot,
+        problemNotes: b.problemNotes,
+        services: b.repairItems.map((r) => r.repairService.title),
+        totalAmount: b.totalAmount,
+        status: b.status,
+        currentStageIndex: stageIdx,
+        currentStageCode: currentEvent?.stageCode || "BOOKING_CONFIRMED",
+        currentStageTitle: currentEvent?.title || "Booking Confirmed",
+        nextStageTitle: nextEvent?.title || null,
+        technician: b.assignedTech
+          ? {
+              id: b.assignedTech.id,
+              name: b.assignedTech.fullName,
+              phone: b.assignedTech.phoneNumber,
+              rating: b.assignedTech.rating,
+              vehicle: b.assignedTech.vehicleType,
+            }
+          : null,
+      };
+    });
+
+    return res.json({
+      success: true,
+      count: jobs.length,
+      technicianSummary: topTech
+        ? {
+            id: topTech.id,
+            name: topTech.fullName,
+            phone: topTech.phoneNumber,
+            rating: topTech.rating,
+            vehicle: topTech.vehicleType || "QuickFix Express Unit",
+          }
+        : null,
+      jobs,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // GET /api/orders/:id/track - Fetch live 12-stage tracking timeline from database
 orderRouter.get("/:id/track", async (req: Request, res: Response) => {
   try {
@@ -39,6 +122,11 @@ orderRouter.get("/:id/track", async (req: Request, res: Response) => {
         paymentStatus: booking.paymentStatus,
         status: booking.status,
         address: `${booking.address.addressLine1}, ${booking.address.city}`,
+        timeSlot: booking.timeSlot,
+        scheduledDate: booking.scheduledDate,
+        problemNotes: booking.problemNotes,
+        services: booking.repairItems.map((r) => r.repairService.title),
+        updatedAt: booking.updatedAt,
         technician: booking.assignedTech
           ? {
               id: booking.assignedTech.id,
@@ -95,6 +183,10 @@ orderRouter.post("/:id/advance-stage", async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: "Order not found in database" });
     }
 
+    const sealCode = typeof req.body?.sealCode === "string" ? req.body.sealCode.trim() : "";
+    const checklistSummary =
+      typeof req.body?.checklistSummary === "string" ? req.body.checklistSummary.trim() : "";
+
     const currentEvent = booking.timelineEvents.find((e) => e.isCurrent);
     if (!currentEvent || currentEvent.stageIndex >= 12) {
       return res.json({ success: true, message: "Order is already at final completed stage", stageIndex: 12 });
@@ -109,10 +201,25 @@ orderRouter.post("/:id/advance-stage", async (req: Request, res: Response) => {
       data: { isCompleted: true, isCurrent: false },
     });
 
+    let updatedNextEvent = nextEvent;
     if (nextEvent) {
-      await prisma.orderTimelineEvent.update({
+      const verificationParts = [
+        sealCode ? `Seal ${sealCode}` : "",
+        checklistSummary || "",
+      ].filter(Boolean);
+      const updatedDesc =
+        verificationParts.length > 0
+          ? `${nextEvent.description} (${verificationParts.join(" • ")})`
+          : nextEvent.description;
+
+      updatedNextEvent = await prisma.orderTimelineEvent.update({
         where: { id: nextEvent.id },
-        data: { isCompleted: false, isCurrent: true },
+        data: {
+          isCompleted: false,
+          isCurrent: true,
+          description: updatedDesc,
+          timestamp: new Date(),
+        },
       });
 
       await prisma.booking.update({
@@ -123,10 +230,10 @@ orderRouter.post("/:id/advance-stage", async (req: Request, res: Response) => {
 
     return res.json({
       success: true,
-      message: `Advanced to stage ${nextIndex}: ${nextEvent?.title}`,
+      message: `Advanced to stage ${nextIndex}: ${updatedNextEvent?.title}`,
       newStageIndex: nextIndex,
-      stageTitle: nextEvent?.title,
-      advancedStage: nextEvent,
+      stageTitle: updatedNextEvent?.title,
+      advancedStage: updatedNextEvent,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });

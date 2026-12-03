@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
@@ -21,6 +23,8 @@ class RepairTrackingScreen extends ConsumerStatefulWidget {
 class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseCtrl;
+  Timer? _autoSyncTimer;
+  DateTime _lastSynced = DateTime.now();
   bool _isAdvancing = false;
   bool _reduceMotion = false;
   final Map<int, bool> _phaseExpandedOverride = {};
@@ -105,6 +109,16 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted) return;
+      final current = ref.read(orderTrackingProvider(widget.orderId)).valueOrNull;
+      final stage = (current?['currentStageIndex'] as int?) ?? 1;
+      final status = (current?['status'] ?? '').toString().toUpperCase();
+      if (stage < 12 && status != 'CANCELLED') {
+        ref.invalidate(orderTrackingProvider(widget.orderId));
+        if (mounted) setState(() => _lastSynced = DateTime.now());
+      }
+    });
   }
 
   @override
@@ -120,8 +134,28 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
 
   @override
   void dispose() {
+    _autoSyncTimer?.cancel();
     _pulseCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _callTechnician(String techName, String? phone) async {
+    final cleaned = (phone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.isNotEmpty) {
+      try {
+        final ok = await launchUrl(Uri(scheme: 'tel', path: cleaned));
+        if (ok || !mounted) return;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          cleaned.isNotEmpty ? 'Call $techName: $cleaned' : 'Calling $techName...',
+        ),
+        backgroundColor: AppColors.primary,
+      ),
+    );
   }
 
   Future<void> _handleAdvanceStage() async {
@@ -487,16 +521,16 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                               ],
                             ),
                           ),
-                          const Row(
+                          Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              ExcludeSemantics(child: Icon(Icons.shield_outlined, color: AppColors.accent, size: 15)),
-                              SizedBox(width: 4),
+                              const ExcludeSemantics(child: Icon(Icons.sync_rounded, color: AppColors.accent, size: 14)),
+                              const SizedBox(width: 4),
                               Text(
-                                '₹50K INSURED',
-                                style: TextStyle(
+                                'AUTO-SYNC ${_lastSynced.hour.toString().padLeft(2, '0')}:${_lastSynced.minute.toString().padLeft(2, '0')}',
+                                style: const TextStyle(
                                   fontFamily: 'SpaceMono',
-                                  fontSize: 10.5,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.accent,
                                 ),
@@ -675,14 +709,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Calling $techName...'),
-                            backgroundColor: AppColors.primary,
-                          ),
-                        );
-                      },
+                      onPressed: () => _callTechnician(techName, tech?['phone']?.toString()),
                       icon: const Icon(Icons.phone_rounded, size: 20),
                     ),
                   ],

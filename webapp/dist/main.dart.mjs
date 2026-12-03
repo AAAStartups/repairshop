@@ -442,6 +442,7 @@ class CompiledApp {
       _1312: (x0,x1,x2) => x0.addEventListener(x1,x2),
       _1314: (x0,x1,x2,x3) => x0.addEventListener(x1,x2,x3),
       _1315: (x0,x1,x2,x3) => x0.removeEventListener(x1,x2,x3),
+      _1321: (x0,x1,x2,x3) => x0.open(x1,x2,x3),
       _1322: x0 => x0.decode(),
       _1323: (x0,x1,x2,x3) => x0.open(x1,x2,x3),
       _1324: (x0,x1,x2) => x0.setRequestHeader(x1,x2),

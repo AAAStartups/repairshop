@@ -200,6 +200,26 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                       color: context.qfTextSecondary,
                                     ),
                                   ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: context.qfSubtle,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: context.qfBorder),
+                                    ),
+                                    child: Text(
+                                      draft.partTier == 'COMPATIBLE'
+                                          ? 'GRADE-A COMPATIBLE • 90-DAY WARRANTY'
+                                          : 'OEM ORIGINAL • 180-DAY WARRANTY',
+                                      style: AppTypography.mono(
+                                        dark: isDark,
+                                        color: context.qfAccentText,
+                                        size: 10,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),

@@ -8,6 +8,7 @@ export const bookingRouter = Router();
 const createBookingSchema = z.object({
   deviceModelId: z.string().min(1, "Device model is required"),
   repairServiceIds: z.array(z.string()).min(1, "At least one repair service must be selected"),
+  partTier: z.enum(["OEM", "COMPATIBLE"]).optional().default("OEM"),
   problemNotes: z.string().optional(),
   deviceImages: z.array(z.string()).optional(),
   scheduledDate: z.string().min(1, "Scheduled date is required"),
@@ -23,6 +24,36 @@ const createBookingSchema = z.object({
     longitude: z.number().optional(),
   }),
 });
+
+const TIER_ELIGIBLE_CATEGORIES = new Set([
+  "SCREEN",
+  "BATTERY",
+  "CHARGING",
+  "CAMERA",
+  "BACK_GLASS",
+]);
+
+function computeTierPriceAndWarranty(
+  basePrice: number,
+  baseWarrantyDays: number,
+  category: string,
+  tier: "OEM" | "COMPATIBLE"
+) {
+  if (
+    tier === "COMPATIBLE" &&
+    basePrice > 0 &&
+    TIER_ELIGIBLE_CATEGORIES.has(category.toUpperCase())
+  ) {
+    return {
+      price: Math.round(basePrice * 0.78),
+      warrantyDays: 90,
+    };
+  }
+  return {
+    price: basePrice,
+    warrantyDays: baseWarrantyDays,
+  };
+}
 
 // POST /api/bookings - Create new guest or authenticated booking
 bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Response) => {
@@ -50,7 +81,28 @@ bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Res
       return res.status(400).json({ success: false, message: "No valid repair services found" });
     }
 
-    const totalAmount = repairs.reduce((acc, curr) => acc + curr.price, 0);
+    const pricedRepairs = repairs.map((r) => {
+      const resolved = computeTierPriceAndWarranty(
+        r.price,
+        r.warrantyDays,
+        r.category,
+        data.partTier
+      );
+      return {
+        repair: r,
+        priceAtBooking: resolved.price,
+        warrantyDays: resolved.warrantyDays,
+      };
+    });
+
+    const totalAmount = pricedRepairs.reduce((acc, curr) => acc + curr.priceAtBooking, 0);
+    const tierNote =
+      data.partTier === "COMPATIBLE"
+        ? "Grade-A Compatible Parts (90-Day Warranty)"
+        : "OEM Original Parts (180-Day Warranty)";
+    const combinedNotes = [data.problemNotes?.trim(), tierNote]
+      .filter((p) => p && p.length > 0)
+      .join(" | ");
 
     // Save Address
     const address = await prisma.address.create({
@@ -85,7 +137,7 @@ bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Res
         addressId: address.id,
         scheduledDate: new Date(data.scheduledDate),
         timeSlot: data.timeSlot,
-        problemNotes: data.problemNotes,
+        problemNotes: combinedNotes || null,
         deviceImagesJson: data.deviceImages ? JSON.stringify(data.deviceImages) : null,
         totalAmount,
         advancePaid: 0.0, // QuickFix Zero Advance Policy
@@ -93,10 +145,10 @@ bookingRouter.post("/", authenticate, async (req: AuthenticatedRequest, res: Res
         paymentStatus: "PENDING",
         assignedTechId: technician?.id || null,
         repairItems: {
-          create: repairs.map((r) => ({
-            repairServiceId: r.id,
-            priceAtBooking: r.price,
-            warrantyDays: r.warrantyDays,
+          create: pricedRepairs.map((item) => ({
+            repairServiceId: item.repair.id,
+            priceAtBooking: item.priceAtBooking,
+            warrantyDays: item.warrantyDays,
           })),
         },
       },
@@ -193,6 +245,7 @@ bookingRouter.get("/", authenticate, async (req: AuthenticatedRequest, res: Resp
         status: b.status,
         scheduledDate: b.scheduledDate,
         timeSlot: b.timeSlot,
+        address: `${b.address.addressLine1}, ${b.address.city} - ${b.address.postalCode}`,
         totalAmount: b.totalAmount,
         advancePaid: b.advancePaid,
         paymentStatus: b.paymentStatus,
@@ -200,6 +253,96 @@ bookingRouter.get("/", authenticate, async (req: AuthenticatedRequest, res: Resp
         currentStage: b.timelineEvents.find((e) => e.isCurrent)?.title || "In Progress",
         technician: b.assignedTech ? { name: b.assignedTech.fullName, rating: b.assignedTech.rating } : null,
       })),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+const rescheduleSchema = z.object({
+  scheduledDate: z.string().min(1, "New pickup date is required"),
+  timeSlot: z.string().min(1, "New time slot is required"),
+});
+
+// PATCH /api/bookings/:id/reschedule - Reschedule an active booking owned by the signed-in user
+bookingRouter.patch("/:id/reschedule", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const data = rescheduleSchema.parse(req.body);
+    const { id } = req.params;
+    const booking = await prisma.booking.findFirst({
+      where: {
+        userId: req.user!.userId,
+        OR: [{ id }, { bookingNumber: id.toUpperCase() }],
+      },
+    });
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    const upper = booking.status.toUpperCase();
+    if (upper === "CANCELLED" || upper === "DELIVERED" || upper === "DELIVERED_AND_VERIFIED" || upper === "PAYMENT_COMPLETED") {
+      return res.status(400).json({ success: false, message: "Completed or cancelled bookings cannot be rescheduled" });
+    }
+
+    const updated = await prisma.booking.update({
+      where: { id: booking.id },
+      data: {
+        scheduledDate: new Date(data.scheduledDate),
+        timeSlot: data.timeSlot,
+      },
+    });
+
+    return res.json({
+      success: true,
+      message: "Pickup slot updated cleanly.",
+      booking: {
+        id: updated.id,
+        bookingNumber: updated.bookingNumber,
+        scheduledDate: updated.scheduledDate,
+        timeSlot: updated.timeSlot,
+      },
+    });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+  }
+});
+
+// PATCH /api/bookings/:id/cancel - Cancel an active booking owned by the signed-in user
+bookingRouter.patch("/:id/cancel", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const booking = await prisma.booking.findFirst({
+      where: {
+        userId: req.user!.userId,
+        OR: [{ id }, { bookingNumber: id.toUpperCase() }],
+      },
+    });
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    const upper = booking.status.toUpperCase();
+    if (upper === "DELIVERED" || upper === "DELIVERED_AND_VERIFIED" || upper === "PAYMENT_COMPLETED") {
+      return res.status(400).json({ success: false, message: "Completed bookings cannot be cancelled" });
+    }
+    if (upper === "CANCELLED") {
+      return res.json({ success: true, message: "Booking is already cancelled" });
+    }
+
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { status: "CANCELLED" },
+    });
+
+    await prisma.orderTimelineEvent.updateMany({
+      where: { bookingId: booking.id, isCurrent: true },
+      data: { isCurrent: false },
+    });
+
+    return res.json({
+      success: true,
+      message: "Booking cancelled cleanly.",
+      bookingNumber: booking.bookingNumber,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });

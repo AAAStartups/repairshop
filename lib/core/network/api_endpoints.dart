@@ -11,10 +11,12 @@ class ApiEndpoints {
   // Endpoints
   static const String health = '/health';
   
-  // Auth
+  // Auth & Member Profile
   static const String sendOtp = '/auth/send-otp';
   static const String verifyOtp = '/auth/verify-otp';
   static const String me = '/auth/me';
+  static const String profile = '/auth/profile';
+  static const String addresses = '/auth/addresses';
 
   // Catalog
   static const String brands = '/catalog/brands';
@@ -26,6 +28,9 @@ class ApiEndpoints {
 
   // Bookings & Orders
   static const String bookings = '/bookings';
+  static String cancelBooking(String id) => '/bookings/$id/cancel';
+  static String rescheduleBooking(String id) => '/bookings/$id/reschedule';
+  static const String orderQueue = '/orders/queue';
   static String trackOrder(String orderId) => '/orders/$orderId/track';
   static String advanceOrderStage(String orderId) => '/orders/$orderId/advance-stage';
 

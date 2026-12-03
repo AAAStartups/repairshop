@@ -8,6 +8,7 @@ import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
 import '../../../../core/widgets/qf_step_indicator.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/booking_flow_controller.dart';
 
 class PickupAddressScreen extends ConsumerStatefulWidget {
@@ -150,6 +151,7 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final stackCityPincode = textScale >= 1.35 || MediaQuery.sizeOf(context).width < 360;
+    final savedAddresses = ref.watch(savedAddressesProvider).valueOrNull ?? const [];
 
     return Scaffold(
       backgroundColor: context.qfBg,
@@ -287,6 +289,83 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                       ),
 
                       const SizedBox(height: 14),
+
+                      if (savedAddresses.isNotEmpty) ...[
+                        Text(
+                          'Saved Pickup Addresses',
+                          style: TextStyle(
+                            fontFamily: 'SpaceGrotesk',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.qfTextPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 52,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: savedAddresses.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (_, idx) {
+                              final addr = savedAddresses[idx];
+                              final label = (addr['label'] ?? 'Home').toString();
+                              final line1 = (addr['addressLine1'] ?? '').toString();
+                              final line2 = (addr['addressLine2'] ?? '').toString();
+                              final city = (addr['city'] ?? '').toString();
+                              final pin = (addr['postalCode'] ?? '').toString();
+                              return QFPressable(
+                                onTap: () {
+                                  setState(() {
+                                    _streetCtrl.text = line1;
+                                    if (line2.isNotEmpty) _landmarkCtrl.text = line2;
+                                    if (city.isNotEmpty) _cityCtrl.text = city;
+                                    if (pin.isNotEmpty) _pincodeCtrl.text = pin;
+                                    if (_addressTypes.contains(label)) {
+                                      _addressType = label;
+                                    } else {
+                                      _addressType = 'Other';
+                                    }
+                                  });
+                                },
+                                semanticLabel: 'Use saved $label address at $line1, $city',
+                                excludeChildSemantics: true,
+                                focusBorderRadius: 12,
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 48, maxWidth: 240),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: context.qfCard,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: context.qfBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.bookmark_rounded, size: 16, color: context.qfAccentText),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          '$label • ${line1.isNotEmpty ? line1 : city}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: context.qfTextPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
 
                       // Address Form Card
                       Container(

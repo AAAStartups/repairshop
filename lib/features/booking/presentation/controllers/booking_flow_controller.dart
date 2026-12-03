@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../catalog/domain/models/repair_service_model.dart';
 import '../../domain/models/booking_draft.dart';
 
 class BookingFlowController extends StateNotifier<BookingDraft> {
@@ -21,41 +22,71 @@ class BookingFlowController extends StateNotifier<BookingDraft> {
     state = state.copyWith(
       modelId: id,
       modelName: name,
+      partTier: 'OEM',
       selectedServiceIds: [],
       selectedServiceNames: [],
+      selectedServicePrices: const {},
       estimatedCost: 0,
+    );
+  }
+
+  void setPartTier(String tier, List<RepairServiceModel> availableServices) {
+    final normalized = tier.toUpperCase() == 'COMPATIBLE' ? 'COMPATIBLE' : 'OEM';
+    final byId = {for (final s in availableServices) s.id: s};
+    final updatedPrices = <String, double>{};
+    double total = 0;
+
+    for (final id in state.selectedServiceIds) {
+      final svc = byId[id];
+      final resolved = svc != null
+          ? (svc.priceForTier(normalized) ?? 0)
+          : (state.selectedServicePrices[id] ?? 0);
+      updatedPrices[id] = resolved;
+      total += resolved;
+    }
+
+    state = state.copyWith(
+      partTier: normalized,
+      selectedServicePrices: updatedPrices,
+      estimatedCost: total,
     );
   }
 
   void preselectServiceOnce(String serviceId, String serviceName, double cost) {
     if (state.selectedServiceIds.contains(serviceId)) return;
+    final prices = Map<String, double>.from(state.selectedServicePrices);
+    prices[serviceId] = cost;
     state = state.copyWith(
       clearPreselectedCategory: true,
       selectedServiceIds: [...state.selectedServiceIds, serviceId],
       selectedServiceNames: [...state.selectedServiceNames, serviceName],
-      estimatedCost: state.estimatedCost + cost,
+      selectedServicePrices: prices,
+      estimatedCost: prices.values.fold<double>(0.0, (a, b) => a + b),
     );
   }
 
   void toggleService(String serviceId, String serviceName, double cost) {
     final ids = List<String>.from(state.selectedServiceIds);
     final names = List<String>.from(state.selectedServiceNames);
-    double newCost = state.estimatedCost;
+    final prices = Map<String, double>.from(state.selectedServicePrices);
 
     if (ids.contains(serviceId)) {
       ids.remove(serviceId);
       names.remove(serviceName);
-      newCost = (newCost - cost).clamp(0, double.infinity);
+      prices.remove(serviceId);
     } else {
       ids.add(serviceId);
       names.add(serviceName);
-      newCost += cost;
+      prices[serviceId] = cost;
     }
+
+    final newCost = prices.values.fold<double>(0.0, (a, b) => a + b);
 
     state = state.copyWith(
       clearPreselectedCategory: true,
       selectedServiceIds: ids,
       selectedServiceNames: names,
+      selectedServicePrices: prices,
       estimatedCost: newCost,
     );
   }
