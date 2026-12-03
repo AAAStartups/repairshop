@@ -23,7 +23,7 @@
   <style>
     body {
       background-color: #09090B;
-      background-image: radial-gradient(circle at 50% 40%, rgba(255, 77, 0, 0.09), transparent 55%);
+      background-image: radial-gradient(circle at 50% 42%, rgba(255, 77, 0, 0.12), transparent 55%);
       margin: 0;
       padding: 0;
       overflow: hidden;
@@ -38,46 +38,19 @@
       color: #FAFAFA;
       padding: 24px;
       box-sizing: border-box;
+      animation: kaptonReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    .emblem {
-      position: relative;
-      width: 118px;
-      height: 118px;
-      border-radius: 30px;
-      background: #16161A;
-      border: 1.4px solid #2A2A32;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    @keyframes kaptonReveal {
+      from { opacity: 0; transform: scale(0.90); }
+      to { opacity: 1; transform: scale(1); }
     }
-    .emblem-dot {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #FF4D00;
-    }
-    .phone-frame {
-      position: relative;
-      width: 38px;
-      height: 60px;
-      border: 2.2px solid #FAFAFA;
-      border-radius: 7px;
-      overflow: hidden;
-    }
-    .scan-line {
-      position: absolute;
-      left: 5px;
-      right: 5px;
-      top: 28px;
-      height: 2.5px;
-      border-radius: 2px;
-      background: #FF4D00;
+    .kapton-mark {
+      width: 116px;
+      height: 116px;
+      filter: drop-shadow(0 18px 40px rgba(255, 77, 0, 0.16));
     }
     .brand-title {
-      margin-top: 28px;
+      margin-top: 24px;
       font-size: 40px;
       font-weight: 700;
       letter-spacing: -1.3px;
@@ -90,31 +63,39 @@
       color: #A1A1AA;
       margin-top: 6px;
     }
-    .boot-track {
-      margin-top: 28px;
-      width: 180px;
-      height: 3px;
-      background: #222227;
-      border-radius: 4px;
-      overflow: hidden;
-    }
-    .boot-fill {
-      width: 35%;
-      height: 100%;
-      background: #FF4D00;
-      border-radius: 4px;
-    }
   </style>
 </head>
 <body>
   <div id="loading" class="loading-container">
-    <div class="emblem">
-      <div class="emblem-dot"></div>
-      <div class="phone-frame"><div class="scan-line"></div></div>
-    </div>
+    <svg class="kapton-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+      <defs>
+        <radialGradient id="obsidianGlow" cx="50%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="#1A1A20"/>
+          <stop offset="65%" stop-color="#0D0D10"/>
+          <stop offset="100%" stop-color="#09090B"/>
+        </radialGradient>
+        <linearGradient id="kaptonOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#FF6D2E"/>
+          <stop offset="55%" stop-color="#FF4D00"/>
+          <stop offset="100%" stop-color="#E04300"/>
+        </linearGradient>
+        <linearGradient id="ceramicWhite" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF"/>
+          <stop offset="100%" stop-color="#ECECE8"/>
+        </linearGradient>
+      </defs>
+      <rect width="1024" height="1024" rx="224" fill="url(#obsidianGlow)"/>
+      <rect x="18" y="18" width="988" height="988" rx="208" fill="none" stroke="#26262E" stroke-width="3"/>
+      <g transform="translate(232, 212)">
+        <path d="M 48 0 L 146 0 Q 170 0 170 24 L 170 576 Q 170 600 146 600 L 24 600 Q 0 600 0 576 L 0 48 Z" fill="url(#ceramicWhite)"/>
+        <circle cx="85" cy="96" r="18" fill="#09090B"/>
+        <circle cx="85" cy="96" r="7" fill="#FF4D00"/>
+        <path d="M 218 292 L 468 18 Q 486 0 512 0 L 556 0 Q 574 0 562 20 L 348 268 Q 334 284 312 292 Z" fill="url(#kaptonOrange)"/>
+        <path d="M 218 308 L 312 308 Q 334 316 348 332 L 564 578 Q 576 600 556 600 L 502 600 Q 478 600 460 580 L 218 308 Z" fill="#FF4D00"/>
+      </g>
+    </svg>
     <div class="brand-title">kapton<span>lab</span></div>
     <div class="brand-tag">Precision Doorstep Device Care</div>
-    <div class="boot-track"><div class="boot-fill"></div></div>
   </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
