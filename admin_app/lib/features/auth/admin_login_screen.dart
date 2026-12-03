@@ -116,20 +116,20 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                         style: AppTypography.bodyMedium(dark: isDark),
                         decoration: const InputDecoration(
                           labelText: 'Registered Admin Phone',
-                          hintText: 'e.g. +919900112233',
+                          hintText: 'e.g. 9535847861',
                           prefixIcon: Icon(Icons.security_rounded),
                         ),
                       ),
                       const SizedBox(height: 14),
                       QFButton(
-                        label: 'Send Verification OTP',
+                        label: 'Sign In to Console',
                         variant: QFButtonVariant.accent,
                         isLoading: auth.isLoading,
                         onPressed: auth.isLoading
                             ? null
                             : () {
                                 HapticFeedback.lightImpact();
-                                ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text);
+                                ref.read(adminAuthProvider.notifier).directLogin(_phoneCtrl.text);
                               },
                       ),
                     ] else ...[

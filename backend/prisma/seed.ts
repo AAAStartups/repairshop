@@ -209,6 +209,31 @@ async function main() {
       isVerified: true,
     },
   });
+
+  await prisma.technician.upsert({
+    where: { phoneNumber: "+919535847861" },
+    update: { isActive: true },
+    create: {
+      fullName: "QuickFix Lead Ops",
+      phoneNumber: "+919535847861",
+      rating: 5.0,
+      totalJobs: 0,
+      vehicleType: "QuickFix Command Unit",
+      isActive: true,
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { phoneNumber: "+919535847861" },
+    update: { role: "ADMIN", isVerified: true },
+    create: {
+      phoneNumber: "+919535847861",
+      fullName: "QuickFix Lead Ops",
+      email: "ops@quickfix.care",
+      role: "ADMIN",
+      isVerified: true,
+    },
+  });
   console.log(`Seeded User: ${demoUser.fullName}, Tech: ${demoTech.fullName} (${demoTechUser.role}), Admin: ${demoAdminUser.fullName}`);
 
   const brandLogosPath = path.resolve(process.cwd(), "prisma/catalog-brands.json");

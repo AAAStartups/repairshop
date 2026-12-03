@@ -99,6 +99,44 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
     }
   }
 
+  Future<bool> directLogin(String phone) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final res = await _client.post('/auth/staff/direct-login', data: {
+        'phoneNumber': phone.trim(),
+        'portal': 'ADMIN',
+      });
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        final token = res.data['token']?.toString();
+        final user = AdminUser.fromJson(res.data['user'] as Map<String, dynamic>);
+        if (token == null || user.role != 'ADMIN') {
+          state = state.copyWith(isLoading: false, error: 'Admin role required.');
+          return false;
+        }
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(AdminApiConfig.tokenKey, token);
+        state = state.copyWith(
+          isLoading: false,
+          otpSent: false,
+          user: user,
+          clearError: true,
+        );
+        return true;
+      }
+      state = state.copyWith(
+        isLoading: false,
+        error: res.data?['message']?.toString() ?? 'Unauthorized admin phone',
+      );
+      return false;
+    } on DioException catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: e.response?.data?['message']?.toString() ?? 'Unable to sign in',
+      );
+      return false;
+    }
+  }
+
   Future<bool> sendOtp(String phone) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {

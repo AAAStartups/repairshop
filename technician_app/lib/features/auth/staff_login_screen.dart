@@ -122,20 +122,20 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                         style: AppTypography.bodyMedium(dark: isDark),
                         decoration: const InputDecoration(
                           labelText: 'Registered Technician Phone',
-                          hintText: 'e.g. +919988776655',
+                          hintText: 'e.g. 9535847861',
                           prefixIcon: Icon(Icons.phone_android_rounded),
                         ),
                       ),
                       const SizedBox(height: 14),
                       QFButton(
-                        label: 'Send Verification OTP',
+                        label: 'Sign In to Dispatch',
                         variant: QFButtonVariant.accent,
                         isLoading: auth.isLoading,
                         onPressed: auth.isLoading
                             ? null
                             : () {
                                 HapticFeedback.lightImpact();
-                                ref.read(staffAuthProvider.notifier).sendOtp(_phoneCtrl.text);
+                                ref.read(staffAuthProvider.notifier).directLogin(_phoneCtrl.text);
                               },
                       ),
                     ] else ...[

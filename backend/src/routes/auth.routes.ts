@@ -350,3 +350,42 @@ authRouter.post("/staff/verify-otp", async (req: Request, res: Response) => {
     return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
   }
 });
+
+// POST /api/auth/staff/direct-login (Temporary no-OTP testing login for pre-registered staff)
+authRouter.post("/staff/direct-login", async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber, portal } = staffSendOtpSchema.parse(req.body);
+    const candidates = phoneCandidates(phoneNumber);
+
+    const user = await prisma.user.findFirst({
+      where: { phoneNumber: { in: candidates } },
+    });
+
+    if (!user || !user.isVerified || !isAuthorizedForPortal(user.role, portal)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. This number is not registered for the ${portal} portal.`,
+      });
+    }
+
+    const token = jwt.sign(
+      { userId: user.id, phoneNumber: user.phoneNumber, role: user.role },
+      getJwtSecret(),
+      { algorithm: "HS256", expiresIn: "30d" }
+    );
+
+    return res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        phoneNumber: user.phoneNumber,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error: any) {
+    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+  }
+});
