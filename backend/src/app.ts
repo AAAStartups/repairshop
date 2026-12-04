@@ -57,7 +57,16 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-// Health & DB Readiness Check
+// Root & Health / DB Readiness Check
+app.get("/", (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    service: "KaptonLab Core API Engine",
+    version: "1.0.0",
+    health: "/api/health",
+  });
+});
+
 app.get("/api/health", async (_req: Request, res: Response) => {
   const startedAt = Date.now();
   try {
@@ -66,7 +75,7 @@ app.get("/api/health", async (_req: Request, res: Response) => {
       status: "healthy",
       db: "connected",
       dbLatencyMs: Date.now() - startedAt,
-      service: "QuickFix Core API Engine",
+      service: "KaptonLab Core API Engine",
       timestamp: new Date().toISOString(),
       version: "1.0.0",
     });
@@ -74,7 +83,7 @@ app.get("/api/health", async (_req: Request, res: Response) => {
     return res.status(503).json({
       status: "degraded",
       db: "unreachable",
-      service: "QuickFix Core API Engine",
+      service: "KaptonLab Core API Engine",
       timestamp: new Date().toISOString(),
       version: "1.0.0",
     });
@@ -91,7 +100,7 @@ app.use("/api/admin", adminRouter);
 
 // 404 Handler
 app.use((_req: Request, res: Response) => {
-  res.status(404).json({ success: false, message: "QuickFix API route not found" });
+  res.status(404).json({ success: false, message: "KaptonLab API route not found" });
 });
 
 // Global Error Handler (avoid leaking stack traces in production + report to Sentry/logs)
