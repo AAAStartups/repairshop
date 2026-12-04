@@ -1,0 +1,10 @@
+name = "kaptonlab-api"
+main = "src/worker.ts"
+compatibility_date = "2025-05-05"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+NODE_ENV = "production"
+
+[alias]
+body-parser = "./src/shims/body-parser.ts"

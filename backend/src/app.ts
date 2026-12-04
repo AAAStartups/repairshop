@@ -44,7 +44,8 @@ app.use(
         allowedOrigins.has(origin) ||
         origin.startsWith("http://localhost:") ||
         origin.startsWith("http://127.0.0.1:") ||
-        origin.endsWith(".vercel.app")
+        origin.endsWith(".vercel.app") ||
+        origin.endsWith(".pages.dev")
       ) {
         return cb(null, true);
       }

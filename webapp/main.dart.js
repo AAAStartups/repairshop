@@ -103750,7 +103750,7 @@ A.aQ5.prototype={
 $1(a){return A.b8g()},
 $S:668}
 A.pe.prototype={
-aek(a){var s="application/json",r=A.b9N(A.aXE("https://backend-five-eta-72.vercel.app/api",B.qF,A.aq(["Content-Type",s,"Accept",s],t.N,t.z),B.qF))
+aek(a){var s="application/json",r=A.b9N(A.aXE("https://kaptonlab-api.akashhga.workers.dev/api",B.qF,A.aq(["Content-Type",s,"Accept",s],t.N,t.z),B.qF))
 this.a!==$&&A.aP()
 this.a=r
 r=r.a3a$

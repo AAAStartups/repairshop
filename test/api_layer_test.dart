@@ -12,8 +12,8 @@ void main() {
   group('QuickFix API Layer & Repository Tests', () {
     test('ApiClient uses unified production endpoint across Web, iOS, and Android by default', () {
       final client = ApiClient();
-      expect(ApiEndpoints.defaultBaseUrl, equals('https://backend-five-eta-72.vercel.app/api'));
-      expect(client.baseUrl, equals('https://backend-five-eta-72.vercel.app/api'));
+      expect(ApiEndpoints.defaultBaseUrl, equals('https://kaptonlab-api.akashhga.workers.dev/api'));
+      expect(client.baseUrl, equals('https://kaptonlab-api.akashhga.workers.dev/api'));
     });
 
     test('RepairServiceModel computes OEM vs Grade-A Compatible tier pricing and warranty accurately', () {

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AdminApiConfig {
-  static const String productionBaseUrl = 'https://backend-five-eta-72.vercel.app/api';
+  static const String productionBaseUrl = 'https://kaptonlab-api.akashhga.workers.dev/api';
   static const String defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: productionBaseUrl,
