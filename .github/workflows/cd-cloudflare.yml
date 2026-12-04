@@ -1,0 +1,229 @@
+name: KaptonLab Cloudflare CD
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which service to deploy to Cloudflare
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - backend
+          - customer
+          - technician
+          - admin
+
+concurrency:
+  group: cd-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      customer: ${{ steps.filter.outputs.customer }}
+      technician: ${{ steps.filter.outputs.technician }}
+      admin: ${{ steps.filter.outputs.admin }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/src/**'
+              - 'backend/prisma/**'
+              - 'backend/package*.json'
+              - 'backend/tsconfig.json'
+              - 'backend/wrangler.toml'
+            customer:
+              - 'lib/**'
+              - 'web/**'
+              - 'assets/**'
+              - 'pubspec.*'
+            technician:
+              - 'technician_app/lib/**'
+              - 'technician_app/web/**'
+              - 'technician_app/pubspec.*'
+            admin:
+              - 'admin_app/lib/**'
+              - 'admin_app/web/**'
+              - 'admin_app/pubspec.*'
+
+  deploy-backend:
+    name: Deploy API Worker (kaptonlab-api)
+    needs: changes
+    if: >-
+      (github.event_name == 'push' && needs.changes.outputs.backend == 'true') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'backend'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare Credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Build Backend
+        working-directory: ./backend
+        run: |
+          npm ci
+          npx prisma generate
+          npm run build
+
+      - name: Deploy Worker via Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'd617042ad1923d4dada6a679d679e23b' }}
+          workingDirectory: backend
+          command: deploy
+
+      - name: Verify Live Worker Health & DB
+        run: |
+          BODY=$(curl -fsS --retry 3 --retry-delay 3 https://kaptonlab-api.akashhga.workers.dev/api/health)
+          echo "$BODY"
+          echo "$BODY" | grep -q '"db":"connected"'
+
+  deploy-customer-web:
+    name: Deploy Customer App (kaptonlab.pages.dev)
+    needs: changes
+    if: >-
+      (github.event_name == 'push' && needs.changes.outputs.customer == 'true') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'customer'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare Credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Test & Build Customer Web Wasm
+        run: |
+          flutter pub get
+          flutter test --no-pub
+          flutter build web --release --wasm --base-href / --no-pub
+
+      - name: Deploy to Cloudflare Pages (kaptonlab)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'd617042ad1923d4dada6a679d679e23b' }}
+          command: pages deploy build/web --project-name=kaptonlab --branch=main --commit-dirty=true
+
+      - name: Verify Live Page
+        run: curl -fsS -I https://kaptonlab.pages.dev/ | head -n 5
+
+  deploy-tech-web:
+    name: Deploy Technician App (kaptonlab-pro.pages.dev)
+    needs: changes
+    if: >-
+      (github.event_name == 'push' && needs.changes.outputs.technician == 'true') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'technician'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare Credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-key: flutter-:${{ runner.os }}:-kaptonlab-pro-:${{ hashFiles('technician_app/pubspec.lock') }}
+
+      - name: Build Technician Web
+        working-directory: ./technician_app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter build web --release --base-href / --no-pub
+
+      - name: Deploy to Cloudflare Pages (kaptonlab-pro)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'd617042ad1923d4dada6a679d679e23b' }}
+          command: pages deploy technician_app/build/web --project-name=kaptonlab-pro --branch=main --commit-dirty=true
+
+      - name: Verify Live Page
+        run: curl -fsS -I https://kaptonlab-pro.pages.dev/ | head -n 5
+
+  deploy-admin-web:
+    name: Deploy Admin Console (kaptonlab-ops.pages.dev)
+    needs: changes
+    if: >-
+      (github.event_name == 'push' && needs.changes.outputs.admin == 'true') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'admin'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare Credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-key: flutter-:${{ runner.os }}:-kaptonlab-ops-:${{ hashFiles('admin_app/pubspec.lock') }}
+
+      - name: Build Admin Web
+        working-directory: ./admin_app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter build web --release --base-href / --no-pub
+
+      - name: Deploy to Cloudflare Pages (kaptonlab-ops)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'd617042ad1923d4dada6a679d679e23b' }}
+          command: pages deploy admin_app/build/web --project-name=kaptonlab-ops --branch=main --commit-dirty=true
+
+      - name: Verify Live Page
+        run: curl -fsS -I https://kaptonlab-ops.pages.dev/ | head -n 5

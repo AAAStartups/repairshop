@@ -1,0 +1,57 @@
+name: KaptonLab iOS Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which iOS app bundle to build (unsigned archive)
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - customer
+          - technician
+          - admin
+
+jobs:
+  build-ios:
+    name: Build iOS (${{ matrix.app.name }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - key: customer
+            name: kaptonlab
+            dir: .
+          - key: technician
+            name: kaptonlab.pro
+            dir: technician_app
+          - key: admin
+            name: kaptonlab.ops
+            dir: admin_app
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.app == 'all' || inputs.app == matrix.app.key
+
+      - uses: subosito/flutter-action@v2
+        if: inputs.app == 'all' || inputs.app == matrix.app.key
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Unsigned iOS Release
+        if: inputs.app == 'all' || inputs.app == matrix.app.key
+        working-directory: ./${{ matrix.app.dir }}
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --no-pub
+
+      - name: Upload iOS Runner.app Artifact
+        if: inputs.app == 'all' || inputs.app == matrix.app.key
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app.name }}-ios-runner
+          path: ${{ matrix.app.dir }}/build/ios/iphoneos/Runner.app
+          retention-days: 7
