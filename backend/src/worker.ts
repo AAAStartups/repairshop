@@ -117,7 +117,7 @@ function invokeExpress(request: Request, parsedBody: unknown): Promise<Response>
 export default {
   async fetch(
     request: Request,
-    env: Record<string, string | undefined>,
+    env: Record<string, any>,
     ctx: { waitUntil: (promise: Promise<unknown>) => void }
   ): Promise<Response> {
     for (const [k, v] of Object.entries(env)) {
@@ -147,7 +147,7 @@ export default {
       }
     }
 
-    const dbUrl = env.DATABASE_URL || process.env.DATABASE_URL;
+    const dbUrl = env.HYPERDRIVE?.connectionString || env.DATABASE_URL || process.env.DATABASE_URL;
     if (!dbUrl) {
       return new Response(JSON.stringify({ success: false, message: "DATABASE_URL secret is not configured" }), {
         status: 500,

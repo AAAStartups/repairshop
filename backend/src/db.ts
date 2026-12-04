@@ -39,7 +39,7 @@ export async function runWithWorkerPrisma<T>(
   try {
     return await workerPrismaStorage.run(client, fn);
   } finally {
-    const cleanup = Promise.allSettled([client.$disconnect(), pool.end()]);
+    const cleanup = pool.end().catch(() => {});
     if (waitUntil) {
       waitUntil(cleanup);
     } else {

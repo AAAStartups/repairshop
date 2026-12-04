@@ -6,5 +6,9 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 NODE_ENV = "production"
 
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "738e473471fe4f82bb1a1e0c50873d7d"
+
 [alias]
 body-parser = "./src/shims/body-parser.ts"
