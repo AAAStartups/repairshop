@@ -39,6 +39,7 @@ export async function runWithWorkerPrisma<T>(
   try {
     return await workerPrismaStorage.run(client, fn);
   } finally {
+    await client.$disconnect().catch(() => {});
     await pool.end().catch(() => {});
   }
 }

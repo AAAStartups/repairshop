@@ -49,16 +49,13 @@ class TechApiClient {
         onError: (DioException e, handler) async {
           final opts = e.requestOptions;
           final status = e.response?.statusCode;
-          final isNetworkOrGateway = e.type == DioExceptionType.connectionTimeout ||
+          final isTransient = e.type == DioExceptionType.connectionTimeout ||
               e.type == DioExceptionType.receiveTimeout ||
-              e.type == DioExceptionType.connectionError ||
-              (status != null && status >= 500);
-          if (opts.extra['_retried'] != true &&
-              isNetworkOrGateway &&
-              opts.baseUrl.contains('workers.dev')) {
+              e.type == DioExceptionType.connectionError;
+          if (opts.extra['_retried'] != true && isTransient) {
             try {
+              await Future<void>.delayed(const Duration(milliseconds: 300));
               final retryOpts = opts.copyWith(
-                baseUrl: 'https://backend-five-eta-72.vercel.app/api',
                 extra: {...opts.extra, '_retried': true},
               );
               final response = await _dio.fetch(retryOpts);
