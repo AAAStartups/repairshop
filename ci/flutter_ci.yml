@@ -1,32 +1,58 @@
-name: QuickFix Commercial CI/CD
+name: KaptonLab Multi-App CI
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  backend-test:
-    name: Backend Build & Typecheck
+  backend-verify:
+    name: Backend Typecheck, Prisma & Worker Dry-Run
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ./backend
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/kaptonlab_ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/kaptonlab_ci
     steps:
       - uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - run: npx prisma generate
-      - run: npm run build
 
-  flutter-verify:
-    name: Flutter Lint, Test & Build
+      - name: Install Backend Dependencies
+        run: npm ci
+
+      - name: Validate Prisma Schema
+        run: npx prisma validate
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: TypeScript Compile Check
+        run: npm run build
+
+      - name: Cloudflare Worker Bundle Dry-Run
+        run: |
+          npx --yes wrangler@4.101.0 deploy --dry-run --outdir dist-dry
+          rm -rf dist-dry
+
+  customer-verify:
+    name: Customer App (kaptonlab) Lint, Test, Web & APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,32 +60,84 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
+          distribution: zulu
           java-version: '17'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
 
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Analyze Code Quality
+      - name: Analyze Code
         run: flutter analyze --no-fatal-infos
 
-      - name: Run Automated Test Suite
-        run: flutter test
+      - name: Run Unit & Widget Tests
+        run: flutter test --no-pub
 
       - name: Build Web Wasm Bundle
-        run: flutter build web --release --wasm --base-href /
+        run: flutter build web --release --wasm --base-href / --no-pub
 
-      - name: Build Android App Bundle (.aab)
-        run: flutter build appbundle --release --no-tree-shake-icons
+      - name: Build Release APK
+        run: flutter build apk --release --no-pub
 
-      - name: Upload Release Bundle Artifact
+      - name: Upload Customer Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: quickfix-release-aab
-          path: build/app/outputs/bundle/release/*.aab
+          name: kaptonlab-customer-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+  staff-apps-verify:
+    name: ${{ matrix.app.name }} Lint, Web & APK
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - name: kaptonlab.pro (Technician)
+            slug: kaptonlab-pro
+            dir: technician_app
+          - name: kaptonlab.ops (Admin)
+            slug: kaptonlab-ops
+            dir: admin_app
+    defaults:
+      run:
+        working-directory: ./${{ matrix.app.dir }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-key: flutter-:${{ runner.os }}:-${{ matrix.app.slug }}-:${{ hashFiles('**/pubspec.lock') }}
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Analyze Code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Web Bundle
+        run: flutter build web --release --base-href / --no-pub
+
+      - name: Build Release APK
+        run: flutter build apk --release --no-pub
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app.slug }}-apk
+          path: ${{ matrix.app.dir }}/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
