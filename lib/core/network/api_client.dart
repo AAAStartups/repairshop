@@ -20,8 +20,8 @@ class ApiClient {
     _dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 8),
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -39,8 +39,26 @@ class ApiClient {
           }
           return handler.next(options);
         },
-        onError: (DioException e, handler) {
-          debugPrint('⚠️ [QuickFix API Error] ${e.requestOptions.method} ${e.requestOptions.uri}: ${e.message}');
+        onError: (DioException e, handler) async {
+          final opts = e.requestOptions;
+          final status = e.response?.statusCode;
+          final isNetworkOrGateway = e.type == DioExceptionType.connectionTimeout ||
+              e.type == DioExceptionType.receiveTimeout ||
+              e.type == DioExceptionType.connectionError ||
+              (status != null && status >= 500);
+          if (opts.extra['_retried'] != true &&
+              isNetworkOrGateway &&
+              opts.baseUrl.contains('workers.dev')) {
+            try {
+              final retryOpts = opts.copyWith(
+                baseUrl: 'https://backend-five-eta-72.vercel.app/api',
+                extra: {...opts.extra, '_retried': true},
+              );
+              final response = await _dio.fetch(retryOpts);
+              return handler.resolve(response);
+            } catch (_) {}
+          }
+          debugPrint('⚠️ [KaptonLab API Error] ${opts.method} ${opts.uri}: ${e.message}');
           return handler.next(e);
         },
       ),

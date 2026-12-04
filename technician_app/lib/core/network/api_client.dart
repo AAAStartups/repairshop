@@ -23,8 +23,8 @@ class TechApiClient {
     _dio = Dio(
       BaseOptions(
         baseUrl: baseUrl ?? TechApiConfig.defaultBaseUrl,
-        connectTimeout: const Duration(seconds: 12),
-        receiveTimeout: const Duration(seconds: 12),
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -43,12 +43,29 @@ class TechApiClient {
           return handler.next(options);
         },
         onError: (DioException e, handler) async {
+          final opts = e.requestOptions;
           final status = e.response?.statusCode;
+          final isNetworkOrGateway = e.type == DioExceptionType.connectionTimeout ||
+              e.type == DioExceptionType.receiveTimeout ||
+              e.type == DioExceptionType.connectionError ||
+              (status != null && status >= 500);
+          if (opts.extra['_retried'] != true &&
+              isNetworkOrGateway &&
+              opts.baseUrl.contains('workers.dev')) {
+            try {
+              final retryOpts = opts.copyWith(
+                baseUrl: 'https://backend-five-eta-72.vercel.app/api',
+                extra: {...opts.extra, '_retried': true},
+              );
+              final response = await _dio.fetch(retryOpts);
+              return handler.resolve(response);
+            } catch (_) {}
+          }
           if (status == 401) {
             final prefs = await SharedPreferences.getInstance();
             await prefs.remove(TechApiConfig.tokenKey);
           }
-          debugPrint('[QuickFix Tech API] ${e.requestOptions.method} ${e.requestOptions.uri}: $status ${e.message}');
+          debugPrint('[KaptonLab Tech API] ${opts.method} ${opts.uri}: $status ${e.message}');
           return handler.next(e);
         },
       ),
