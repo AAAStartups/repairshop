@@ -29,7 +29,7 @@ export async function runWithWorkerPrisma<T>(
 ): Promise<T> {
   const pool = new pg.Pool({
     connectionString,
-    max: 1,
+    max: 4,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 1000,
   });

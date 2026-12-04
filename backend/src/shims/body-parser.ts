@@ -1,6 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 
 function readBody(req: Request, limitBytes: number): Promise<string> {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS" || req.complete) {
+    return Promise.resolve("");
+  }
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
@@ -32,7 +35,10 @@ function parseLimit(limit?: string | number): number {
 export function json(opts?: { limit?: string | number }) {
   const maxBytes = parseLimit(opts?.limit);
   return async (req: Request, _res: Response, next: NextFunction) => {
-    if (req.body !== undefined) return next();
+    if (req.body !== undefined || req.method === "GET" || req.method === "HEAD") {
+      if (req.body === undefined) req.body = {};
+      return next();
+    }
     const ct = (req.headers["content-type"] || "").toLowerCase();
     if (!ct.includes("application/json") && !ct.includes("+json")) {
       req.body = {};
@@ -51,7 +57,10 @@ export function json(opts?: { limit?: string | number }) {
 export function urlencoded(opts?: { limit?: string | number; extended?: boolean }) {
   const maxBytes = parseLimit(opts?.limit);
   return async (req: Request, _res: Response, next: NextFunction) => {
-    if (req.body !== undefined) return next();
+    if (req.body !== undefined || req.method === "GET" || req.method === "HEAD") {
+      if (req.body === undefined) req.body = {};
+      return next();
+    }
     const ct = (req.headers["content-type"] || "").toLowerCase();
     if (!ct.includes("application/x-www-form-urlencoded")) {
       req.body = {};

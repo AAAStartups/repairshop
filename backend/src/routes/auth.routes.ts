@@ -13,12 +13,23 @@ const OTP_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_VERIFY_ATTEMPTS = 5;
 
+function extractPhoneDigits(raw: string): string {
+  return raw.trim().replace(/\D/g, "");
+}
+
+function isValidPhoneInput(raw: string): boolean {
+  const digits = extractPhoneDigits(raw);
+  return digits.length >= 10 && digits.length <= 15;
+}
+
 function normalizePhone(raw: string): string {
-  const trimmed = raw.trim();
-  const digits = trimmed.replace(/\D/g, "");
+  const digits = extractPhoneDigits(raw);
   if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return `+91${digits.slice(1)}`;
+  }
   if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
-  return trimmed.startsWith("+") ? trimmed : `+${digits}`;
+  return `+${digits}`;
 }
 
 function phoneCandidates(raw: string): string[] {
@@ -58,6 +69,10 @@ async function dispatchSms(phoneNumber: string, code: string): Promise<void> {
   console.log(`📲 [SMS GATEWAY] Issued OTP challenge for ${phoneNumber}`);
 }
 
+function allowDevOtp(): boolean {
+  return !hasExternalSmsProvider() && process.env.DISABLE_DEV_OTP !== "true";
+}
+
 async function issueOtpChallenge(phoneNumber: string, portal: "CUSTOMER" | "TECHNICIAN" | "ADMIN") {
   const since = new Date(Date.now() - OTP_WINDOW_MS);
   const recentCount = await prisma.otpChallenge.count({
@@ -72,7 +87,7 @@ async function issueOtpChallenge(phoneNumber: string, portal: "CUSTOMER" | "TECH
     return { rateLimited: true as const, retryAfterSeconds: 600 };
   }
 
-  const code = String(crypto.randomInt(100000, 999999));
+  const code = allowDevOtp() ? "123456" : String(crypto.randomInt(100000, 999999));
   await prisma.otpChallenge.create({
     data: {
       phoneNumber,
@@ -91,7 +106,6 @@ async function verifyOtpChallenge(
   otp: string,
   portal: "CUSTOMER" | "TECHNICIAN" | "ADMIN"
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const allowDevOtp = !hasExternalSmsProvider() && process.env.DISABLE_DEV_OTP !== "true";
   const challenge = await prisma.otpChallenge.findFirst({
     where: {
       phoneNumber: { in: phoneCandidates(phoneNumber) },
@@ -102,49 +116,64 @@ async function verifyOtpChallenge(
     orderBy: { createdAt: "desc" },
   });
 
-  if (challenge) {
-    if (challenge.attempts >= MAX_VERIFY_ATTEMPTS) {
-      return { ok: false, message: "Too many failed OTP attempts. Please request a new OTP." };
-    }
+  if (!challenge) {
+    return { ok: false, message: "OTP expired or not requested. Please request a new OTP." };
+  }
 
-    const expectedHash = hashOtp(otp, challenge.phoneNumber, portal);
-    const matchesHash = crypto.timingSafeEqual(
-      Buffer.from(expectedHash, "hex"),
-      Buffer.from(challenge.codeHash, "hex")
-    );
-    const matchesDev = allowDevOtp && otp === "123456";
+  if (challenge.attempts >= MAX_VERIFY_ATTEMPTS) {
+    return { ok: false, message: "Too many failed OTP attempts. Please request a new OTP." };
+  }
 
-    if (!matchesHash && !matchesDev) {
-      await prisma.otpChallenge.update({
-        where: { id: challenge.id },
-        data: { attempts: { increment: 1 } },
-      });
-      return { ok: false, message: "Invalid OTP. Please check and try again." };
-    }
+  const expectedBuf = Buffer.from(hashOtp(otp, challenge.phoneNumber, portal), "hex");
+  const actualBuf = Buffer.from(challenge.codeHash, "hex");
+  const matchesHash =
+    expectedBuf.length === actualBuf.length &&
+    crypto.timingSafeEqual(expectedBuf, actualBuf);
+  const matchesDev = allowDevOtp() && otp === "123456";
 
+  if (!matchesHash && !matchesDev) {
     await prisma.otpChallenge.update({
       where: { id: challenge.id },
-      data: { consumedAt: new Date() },
+      data: { attempts: { increment: 1 } },
     });
-    return { ok: true };
+    return { ok: false, message: "Invalid OTP. Please check and try again." };
   }
 
-  // Fallback only when no external SMS provider is configured yet (dev/staging mode)
-  if (allowDevOtp && otp === "123456") {
-    return { ok: true };
+  const consumed = await prisma.otpChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null },
+    data: { consumedAt: new Date() },
+  });
+  if (consumed.count !== 1) {
+    return { ok: false, message: "OTP already used. Please request a new OTP." };
   }
-
-  return { ok: false, message: "OTP expired or not requested. Please request a new OTP." };
+  return { ok: true };
 }
 
 const sendOtpSchema = z.object({
-  phoneNumber: z.string().trim().min(10, "Phone number must be at least 10 digits").max(20),
+  phoneNumber: z
+    .string()
+    .trim()
+    .min(10, "Phone number must be at least 10 digits")
+    .max(20)
+    .refine(isValidPhoneInput, "Enter a valid phone number"),
 });
 
 const verifyOtpSchema = z.object({
-  phoneNumber: z.string().trim().min(10).max(20),
-  otp: z.string().length(6, "OTP must be 6 digits"),
-  fullName: z.string().trim().min(2).max(80).optional(),
+  phoneNumber: z
+    .string()
+    .trim()
+    .min(10)
+    .max(20)
+    .refine(isValidPhoneInput, "Enter a valid phone number"),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits"),
+  fullName: z.preprocess(
+    (value) => {
+      if (typeof value !== "string") return value;
+      const trimmed = value.trim();
+      return trimmed.length === 0 ? undefined : trimmed;
+    },
+    z.string().min(2).max(80).nullish()
+  ),
 });
 
 // POST /api/auth/send-otp
@@ -191,16 +220,35 @@ authRouter.post("/verify-otp", verifyOtpIpLimiter, async (req: Request, res: Res
     });
 
     if (!user) {
-      user = await prisma.user.create({
-        data: {
-          phoneNumber: normalized,
-          fullName: fullName || "QuickFix Member",
-          role: "CUSTOMER",
-          isVerified: true,
-        },
-        include: { addresses: true },
-      });
-    } else if (fullName && (!user.fullName || user.fullName === "QuickFix Member")) {
+      try {
+        user = await prisma.user.create({
+          data: {
+            phoneNumber: normalized,
+            fullName: fullName || "KaptonLab Member",
+            role: "CUSTOMER",
+            isVerified: true,
+          },
+          include: { addresses: true },
+        });
+      } catch (createErr: any) {
+        if (createErr?.code === "P2002") {
+          user = await prisma.user.findFirst({
+            where: { phoneNumber: { in: phoneCandidates(phoneNumber) } },
+            include: { addresses: true },
+          });
+        } else {
+          throw createErr;
+        }
+      }
+      if (!user) {
+        return res.status(500).json({ success: false, message: "Could not provision customer profile" });
+      }
+    } else if (
+      fullName &&
+      (!user.fullName ||
+        user.fullName === "QuickFix Member" ||
+        user.fullName === "KaptonLab Member")
+    ) {
       user = await prisma.user.update({
         where: { id: user.id },
         data: { fullName },
@@ -213,6 +261,7 @@ authRouter.post("/verify-otp", verifyOtpIpLimiter, async (req: Request, res: Res
         userId: user.id,
         phoneNumber: user.phoneNumber,
         role: user.role,
+        portal: "CUSTOMER",
         tokenVersion: user.tokenVersion,
       },
       getJwtSecret(),
@@ -254,7 +303,14 @@ authRouter.get("/me", authenticate, async (req: AuthenticatedRequest, res: Respo
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
-      include: {
+      select: {
+        id: true,
+        phoneNumber: true,
+        fullName: true,
+        email: true,
+        role: true,
+        isVerified: true,
+        createdAt: true,
         addresses: true,
         bookings: {
           orderBy: { createdAt: "desc" },
@@ -277,21 +333,29 @@ authRouter.get("/me", authenticate, async (req: AuthenticatedRequest, res: Respo
   }
 });
 
-const updateProfileSchema = z.object({
-  fullName: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
-  email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
-});
+const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2, "Name must be at least 2 characters").max(80).optional(),
+    email: z.string().trim().email("Enter a valid email address").or(z.literal("")).nullish(),
+  })
+  .refine((d) => d.fullName !== undefined || d.email !== undefined, {
+    message: "Provide fullName or email to update",
+  });
 
 // PATCH /api/auth/profile
 authRouter.patch("/profile", authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const data = updateProfileSchema.parse(req.body);
+    const updateData: { fullName?: string; email?: string | null } = {};
+    if (data.fullName !== undefined) {
+      updateData.fullName = data.fullName;
+    }
+    if (data.email !== undefined) {
+      updateData.email = data.email && data.email.length > 0 ? data.email : null;
+    }
     const updated = await prisma.user.update({
       where: { id: req.user!.userId },
-      data: {
-        fullName: data.fullName,
-        email: data.email && data.email.length > 0 ? data.email : null,
-      },
+      data: updateData,
     });
 
     return res.json({
@@ -305,6 +369,9 @@ authRouter.patch("/profile", authenticate, async (req: AuthenticatedRequest, res
       },
     });
   } catch (error: any) {
+    if (error?.code === "P2002") {
+      return res.status(409).json({ success: false, message: "Email address is already linked to another account" });
+    }
     return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
   }
 });
@@ -368,13 +435,23 @@ authRouter.post("/addresses", authenticate, async (req: AuthenticatedRequest, re
 // Staff (Technician & Admin) Restricted Login
 // ---------------------------------------------------------------------------
 const staffSendOtpSchema = z.object({
-  phoneNumber: z.string().trim().min(10, "Phone number must be at least 10 digits").max(20),
+  phoneNumber: z
+    .string()
+    .trim()
+    .min(10, "Phone number must be at least 10 digits")
+    .max(20)
+    .refine(isValidPhoneInput, "Enter a valid phone number"),
   portal: z.enum(["TECHNICIAN", "ADMIN"]),
 });
 
 const staffVerifyOtpSchema = z.object({
-  phoneNumber: z.string().trim().min(10).max(20),
-  otp: z.string().length(6, "OTP must be 6 digits"),
+  phoneNumber: z
+    .string()
+    .trim()
+    .min(10)
+    .max(20)
+    .refine(isValidPhoneInput, "Enter a valid phone number"),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits"),
   portal: z.enum(["TECHNICIAN", "ADMIN"]),
 });
 
@@ -442,6 +519,7 @@ authRouter.post("/staff/verify-otp", verifyOtpIpLimiter, async (req: Request, re
         userId: user.id,
         phoneNumber: user.phoneNumber,
         role: user.role,
+        portal,
         tokenVersion: user.tokenVersion,
       },
       getJwtSecret(),
@@ -491,6 +569,7 @@ authRouter.post("/staff/direct-login", staffLoginIpLimiter, async (req: Request,
         userId: user.id,
         phoneNumber: user.phoneNumber,
         role: user.role,
+        portal,
         tokenVersion: user.tokenVersion,
       },
       getJwtSecret(),

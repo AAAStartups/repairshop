@@ -12,20 +12,33 @@ void main() {
   runApp(const ProviderScope(child: QuickFixTechApp()));
 }
 
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
 final _techRouterProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(staffAuthProvider);
+  final refreshNotifier = _RouterRefreshNotifier();
+  ref.listen<StaffAuthState>(staffAuthProvider, (_, __) => refreshNotifier.refresh());
+  ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
     initialLocation: '/login',
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final auth = ref.read(staffAuthProvider);
       if (auth.isInitializing) return null;
       final loggedIn = auth.isAuthenticated;
-      final onLogin = state.matchedLocation == '/login';
+      final loc = state.matchedLocation;
+      final onLogin = loc == '/login';
       if (!loggedIn && !onLogin) return '/login';
-      if (loggedIn && onLogin) return '/dispatch';
+      if (loggedIn && (onLogin || loc == '/')) return '/dispatch';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/',
+        redirect: (_, __) => '/dispatch',
+      ),
       GoRoute(
         path: '/login',
         builder: (_, __) => const StaffLoginScreen(),

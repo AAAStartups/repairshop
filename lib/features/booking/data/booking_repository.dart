@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
@@ -111,10 +112,16 @@ class BookingRepository {
         success: false,
         message: res.data?['message']?.toString() ?? 'Could not cancel booking.',
       );
+    } on DioException catch (e) {
+      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
+      return (
+        success: false,
+        message: msg ?? 'Network error: Unable to reach KaptonLab server.',
+      );
     } catch (_) {
       return (
         success: false,
-        message: 'Network error: Unable to reach QuickFix server.',
+        message: 'Network error: Unable to reach KaptonLab server.',
       );
     }
   }
@@ -139,10 +146,16 @@ class BookingRepository {
         success: false,
         message: res.data?['message']?.toString() ?? 'Could not reschedule booking.',
       );
+    } on DioException catch (e) {
+      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
+      return (
+        success: false,
+        message: msg ?? 'Network error: Unable to reach KaptonLab server.',
+      );
     } catch (_) {
       return (
         success: false,
-        message: 'Network error: Unable to reach QuickFix server.',
+        message: 'Network error: Unable to reach KaptonLab server.',
       );
     }
   }

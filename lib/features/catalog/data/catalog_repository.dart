@@ -152,6 +152,16 @@ class CatalogRepository {
     return [];
   }
 
+  String _formatWarrantyPeriod(dynamic rawDays) {
+    final days = (rawDays as num?)?.toInt() ?? 180;
+    if (days <= 0) return 'No part warranty';
+    if (days >= 30 && days % 30 == 0) {
+      final months = days ~/ 30;
+      return '$months ${months == 1 ? 'month' : 'months'}';
+    }
+    return '$days days';
+  }
+
   Future<List<RepairServiceModel>> fetchRepairs(String modelId, {bool throwOnError = false}) async {
     final cached = _repairsCache[modelId];
     if (cached != null && cached.isFresh(_cacheTtl)) {
@@ -172,7 +182,7 @@ class CatalogRepository {
             badge: r['badge'],
             estimatedPrice: (r['price'] as num?)?.toDouble(),
             estimatedTime: timeStr,
-            warrantyPeriod: '${((r['warrantyDays'] as num?)?.toInt() ?? 180) ~/ 30} months',
+            warrantyPeriod: _formatWarrantyPeriod(r['warrantyDays']),
           );
         }).toList();
         _repairsCache[modelId] = _CatalogCacheEntry(repairs, DateTime.now());
@@ -204,7 +214,7 @@ class CatalogRepository {
             description: r['description'] ?? '',
             estimatedPrice: (r['price'] as num?)?.toDouble(),
             estimatedTime: timeStr,
-            warrantyPeriod: '${((r['warrantyDays'] as num?)?.toInt() ?? 180) ~/ 30} months',
+            warrantyPeriod: _formatWarrantyPeriod(r['warrantyDays']),
             category: r['category'],
             badge: r['badge'],
             mrp: (r['mrp'] as num?)?.toDouble(),

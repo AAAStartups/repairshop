@@ -460,14 +460,21 @@ class ProfileScreen extends ConsumerWidget {
     final savedAddresses = ref.watch(savedAddressesProvider).valueOrNull ?? [];
     final activeCount = bookings.where((b) {
       final st = (b['status'] ?? '').toString().toUpperCase();
-      return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
+      return st != 'DELIVERED' &&
+          st != 'DELIVERED_AND_VERIFIED' &&
+          st != 'PAYMENT_COMPLETED' &&
+          st != 'COMPLETED' &&
+          st != 'CANCELLED';
     }).length;
     final completedCount = bookings.where((b) {
       final st = (b['status'] ?? '').toString().toUpperCase();
-      return st == 'DELIVERED' || st == 'COMPLETED';
+      return st == 'DELIVERED' ||
+          st == 'DELIVERED_AND_VERIFIED' ||
+          st == 'PAYMENT_COMPLETED' ||
+          st == 'COMPLETED';
     }).length;
 
-    final userName = auth.user?.name ?? 'QuickFix Member';
+    final userName = auth.user?.name ?? 'KaptonLab Member';
     final userPhone = auth.user?.phone ?? '';
 
     final menuItems = [
@@ -698,7 +705,7 @@ class ProfileScreen extends ConsumerWidget {
                                   case 'warranty':
                                     _showInfoSheet(
                                       context,
-                                      title: '180-Day QuickFix Warranty',
+                                      title: '180-Day KaptonLab Warranty',
                                       body: 'Every replacement component is protected for up to 180 days against manufacturing defects and touch calibration failures with free doorstep pickup.',
                                     );
                                     break;
@@ -706,7 +713,7 @@ class ProfileScreen extends ConsumerWidget {
                                     _showInfoSheet(
                                       context,
                                       title: 'Data Privacy & Zero-Wipe Security',
-                                      body: 'QuickFix technicians do not request personal passwords when Maintenance/Repair Mode is enabled, and every device is sealed in a barcoded ESD pouch.',
+                                      body: 'KaptonLab technicians do not request personal passwords when Maintenance/Repair Mode is enabled, and every device is sealed in a barcoded ESD pouch.',
                                     );
                                     break;
                                   case 'terms':

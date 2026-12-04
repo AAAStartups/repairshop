@@ -11,22 +11,22 @@ const createBookingSchema = z.object({
   deviceModelId: z.string().min(1, "Device model is required"),
   repairServiceIds: z.array(z.string().min(1)).min(1, "At least one repair service must be selected").max(15),
   partTier: z.enum(["OEM", "COMPATIBLE"]).optional().default("OEM"),
-  problemNotes: z.string().max(1000).optional(),
+  problemNotes: z.string().max(1000).nullish(),
   deviceImages: z
     .array(z.string().url().refine((u) => u.startsWith("https://"), "Only HTTPS image URLs allowed"))
     .max(6)
-    .optional(),
+    .nullish(),
   scheduledDate: z.string().min(1, "Scheduled date is required"),
   timeSlot: z.string().min(1, "Time slot is required").max(80),
   address: z.object({
     label: z.string().trim().min(1).max(30).default("Home"),
     addressLine1: z.string().trim().min(3, "Address is required").max(200),
-    addressLine2: z.string().trim().max(200).optional(),
+    addressLine2: z.string().trim().max(200).nullish(),
     city: z.string().trim().min(2).max(60).default("Bengaluru"),
     state: z.string().trim().min(2).max(60).default("Karnataka"),
     postalCode: z.string().trim().min(4).max(10),
-    latitude: z.number().optional(),
-    longitude: z.number().optional(),
+    latitude: z.number().min(-90).max(90).nullish(),
+    longitude: z.number().min(-180).max(180).nullish(),
   }),
 });
 
@@ -88,6 +88,9 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
     const parsedDate = new Date(data.scheduledDate);
     if (Number.isNaN(parsedDate.getTime())) {
       return res.status(400).json({ success: false, message: "Invalid scheduledDate format" });
+    }
+    if (parsedDate.getTime() < Date.now() - 24 * 60 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: "Scheduled pickup date cannot be in the past" });
     }
 
     const uniqueRepairIds = Array.from(new Set(data.repairServiceIds));
@@ -159,18 +162,19 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
               userId,
               label: data.address.label,
               addressLine1: data.address.addressLine1,
-              addressLine2: data.address.addressLine2,
+              addressLine2: data.address.addressLine2 ?? null,
               city: data.address.city,
               state: data.address.state,
               postalCode: data.address.postalCode,
-              latitude: data.address.latitude,
-              longitude: data.address.longitude,
+              latitude: data.address.latitude ?? null,
+              longitude: data.address.longitude ?? null,
             },
           });
 
+          const hasTech = Boolean(technician);
           const stages = [
-            { stageIndex: 1, stageCode: "BOOKING_CONFIRMED", title: "Booking Confirmed", description: "Your doorstep pickup order has been scheduled.", isCompleted: true, isCurrent: false },
-            { stageIndex: 2, stageCode: "TECH_ASSIGNED", title: "Technician Assigned", description: `${technician?.fullName || "Certified Technician"} has been assigned to your service ticket.`, isCompleted: true, isCurrent: true },
+            { stageIndex: 1, stageCode: "BOOKING_CONFIRMED", title: "Booking Confirmed", description: "Your doorstep pickup order has been scheduled.", isCompleted: hasTech, isCurrent: !hasTech },
+            { stageIndex: 2, stageCode: "TECH_ASSIGNED", title: "Technician Assigned", description: `${technician?.fullName || "KaptonLab Certified Technician"} has been assigned to your service ticket.`, isCompleted: false, isCurrent: hasTech },
             { stageIndex: 3, stageCode: "EN_ROUTE_TO_PICKUP", title: "En Route for Pickup", description: "Technician is on the way to your doorstep with ESD toolkits.", isCompleted: false, isCurrent: false },
             { stageIndex: 4, stageCode: "PICKUP_INSPECTION", title: "Doorstep 42-Point Inspection", description: "Initial hardware health checklist and photographic documentation.", isCompleted: false, isCurrent: false },
             { stageIndex: 5, stageCode: "DEVICE_SEALED", title: "Device Sealed in Pouch", description: "Tamper-proof security barcode bag sealed in your presence.", isCompleted: false, isCurrent: false },
@@ -195,7 +199,7 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
               deviceImagesJson: data.deviceImages ? JSON.stringify(data.deviceImages) : null,
               totalAmount,
               advancePaid: 0.0,
-              status: "BOOKING_CONFIRMED",
+              status: hasTech ? "TECH_ASSIGNED" : "BOOKING_CONFIRMED",
               paymentStatus: "PENDING",
               assignedTechId: technician?.id || null,
               repairItems: {
@@ -284,7 +288,10 @@ bookingRouter.get("/", authenticate, async (req: AuthenticatedRequest, res: Resp
         advancePaid: b.advancePaid,
         paymentStatus: b.paymentStatus,
         services: b.repairItems.map((r) => r.repairService.title),
-        currentStage: b.timelineEvents.find((e) => e.isCurrent)?.title || "In Progress",
+        currentStage:
+          b.status.toUpperCase() === "CANCELLED"
+            ? "Cancelled"
+            : b.timelineEvents.find((e) => e.isCurrent)?.title || "In Progress",
         technician: b.assignedTech ? { name: b.assignedTech.fullName, rating: b.assignedTech.rating } : null,
       })),
     });
@@ -305,6 +312,9 @@ bookingRouter.patch("/:id/reschedule", authenticate, async (req: AuthenticatedRe
     const parsedDate = new Date(data.scheduledDate);
     if (Number.isNaN(parsedDate.getTime())) {
       return res.status(400).json({ success: false, message: "Invalid scheduledDate format" });
+    }
+    if (parsedDate.getTime() < Date.now() - 24 * 60 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: "New pickup date cannot be in the past" });
     }
     const { id } = req.params;
     const booking = await prisma.booking.findFirst({

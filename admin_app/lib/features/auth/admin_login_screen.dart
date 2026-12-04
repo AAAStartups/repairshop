@@ -105,6 +105,10 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                       TextField(
                         controller: _phoneCtrl,
                         keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => auth.isLoading
+                            ? null
+                            : ref.read(adminAuthProvider.notifier).directLogin(_phoneCtrl.text),
                         style: AppTypography.bodyMedium(dark: isDark),
                         decoration: const InputDecoration(
                           labelText: 'Registered Admin Phone',
@@ -123,6 +127,16 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                                 HapticFeedback.lightImpact();
                                 ref.read(adminAuthProvider.notifier).directLogin(_phoneCtrl.text);
                               },
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: auth.isLoading
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text);
+                              },
+                        child: const Text('Or verify with 6-digit OTP'),
                       ),
                     ] else ...[
                       Text(

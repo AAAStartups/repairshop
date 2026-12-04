@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,9 @@ final techApiClientProvider = Provider<TechApiClient>((ref) {
 });
 
 class TechApiClient {
+  static final StreamController<void> _unauthorizedController =
+      StreamController<void>.broadcast();
+  static Stream<void> get onUnauthorized => _unauthorizedController.stream;
   late final Dio _dio;
 
   TechApiClient({String? baseUrl}) {
@@ -59,11 +63,19 @@ class TechApiClient {
               );
               final response = await _dio.fetch(retryOpts);
               return handler.resolve(response);
+            } on DioException catch (retryErr) {
+              if (retryErr.response?.statusCode == 401) {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.remove(TechApiConfig.tokenKey);
+                _unauthorizedController.add(null);
+              }
+              return handler.next(retryErr);
             } catch (_) {}
           }
           if (status == 401) {
             final prefs = await SharedPreferences.getInstance();
             await prefs.remove(TechApiConfig.tokenKey);
+            _unauthorizedController.add(null);
           }
           debugPrint('[KaptonLab Tech API] ${opts.method} ${opts.uri}: $status ${e.message}');
           return handler.next(e);

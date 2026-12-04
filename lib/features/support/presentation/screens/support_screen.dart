@@ -34,8 +34,8 @@ class SupportScreen extends StatelessWidget {
       'a': 'Most common repairs (display, battery, charging ports) are completed within 2 to 4 hours. Logic board chip-level diagnostics take 24 to 48 hours with live status updates at every stage.',
     },
     {
-      'q': 'What is covered under the 180-Day QuickFix Guarantee?',
-      'a': 'All replacement parts installed by QuickFix carry a 180-day guarantee against manufacturing defects, touch responsiveness issues, or premature degradation at zero cost.',
+      'q': 'What is covered under the 180-Day KaptonLab Guarantee?',
+      'a': 'All replacement parts installed by KaptonLab carry up to a 180-day guarantee against manufacturing defects, touch responsiveness issues, or premature degradation at zero cost.',
     },
     {
       'q': 'Is doorstep pickup and return delivery really 100% free?',
@@ -133,7 +133,7 @@ class SupportScreen extends StatelessWidget {
                   onTap: () => _launchSupportUri(
                     context,
                     Uri(scheme: 'tel', path: '1800419349'),
-                    fallbackMessage: 'QuickFix toll-free helpline: 1800-419-FIX (1800-419-349)',
+                    fallbackMessage: 'KaptonLab toll-free helpline: 1800-419-FIX (1800-419-349)',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -145,7 +145,7 @@ class SupportScreen extends StatelessWidget {
                   onTap: () => _launchSupportUri(
                     context,
                     Uri.parse(
-                      'https://wa.me/918004193490?text=Hi%20QuickFix%2C%20I%20need%20help%20with%20a%20device%20repair.',
+                      'https://wa.me/918004193490?text=Hi%20KaptonLab%2C%20I%20need%20help%20with%20a%20device%20repair.',
                     ),
                     fallbackMessage: 'WhatsApp Concierge: +91 80041 93490',
                   ),
@@ -162,7 +162,7 @@ class SupportScreen extends StatelessWidget {
                         onTap: () => _launchSupportUri(
                           context,
                           Uri(scheme: 'tel', path: '1800419349'),
-                          fallbackMessage: 'QuickFix toll-free helpline: 1800-419-FIX (1800-419-349)',
+                          fallbackMessage: 'KaptonLab toll-free helpline: 1800-419-FIX (1800-419-349)',
                         ),
                       ),
                     ),
@@ -176,7 +176,7 @@ class SupportScreen extends StatelessWidget {
                         onTap: () => _launchSupportUri(
                           context,
                           Uri.parse(
-                            'https://wa.me/918004193490?text=Hi%20QuickFix%2C%20I%20need%20help%20with%20a%20device%20repair.',
+                            'https://wa.me/918004193490?text=Hi%20KaptonLab%2C%20I%20need%20help%20with%20a%20device%20repair.',
                           ),
                           fallbackMessage: 'WhatsApp Concierge: +91 80041 93490',
                         ),

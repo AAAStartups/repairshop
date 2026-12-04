@@ -179,7 +179,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                     }).toList();
 
               return RefreshIndicator(
-                onRefresh: () async => ref.invalidate(orderQueueProvider(_filter)),
+                onRefresh: () => ref.refresh(orderQueueProvider(_filter).future),
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
@@ -293,8 +293,10 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                       ...jobs.map((job) {
                         final bn = job['bookingNumber']?.toString() ?? 'QF-ORDER';
                         return Padding(
+                          key: ValueKey(bn),
                           padding: const EdgeInsets.only(bottom: 14),
                           child: _DispatchJobCard(
+                            key: ValueKey('card_$bn'),
                             job: job,
                             isAdvancing: _advancingIds.contains(bn),
                             onAdvance: ({sealCode, checklistSummary}) => _advanceStage(
@@ -322,6 +324,7 @@ class _DispatchJobCard extends StatefulWidget {
   final Future<void> Function({String? sealCode, String? checklistSummary}) onAdvance;
 
   const _DispatchJobCard({
+    super.key,
     required this.job,
     required this.isAdvancing,
     required this.onAdvance,
@@ -335,6 +338,18 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
   final _sealCtrl = TextEditingController();
   final List<bool> _checks = [false, false, false];
   bool _showTimeline = false;
+
+  @override
+  void didUpdateWidget(covariant _DispatchJobCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.job['currentStageIndex'] != widget.job['currentStageIndex'] ||
+        oldWidget.job['bookingNumber'] != widget.job['bookingNumber']) {
+      _sealCtrl.clear();
+      for (var i = 0; i < _checks.length; i++) {
+        _checks[i] = false;
+      }
+    }
+  }
 
   @override
   void dispose() {

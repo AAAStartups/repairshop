@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -120,11 +121,68 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     }
   }
 
+  String _extractErrorMessage(Object e, String fallback) {
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return 'Unable to reach KaptonLab server. Check your connection.';
+      }
+    }
+    return fallback;
+  }
+
+  Future<bool> _runAdminRequest(
+    Future<Response> Function() request, {
+    required String successMessage,
+    String errorPrefix = 'Action failed',
+  }) async {
+    try {
+      final res = await request();
+      final ok = res.data is Map ? res.data['success'] == true : (res.statusCode == 200 || res.statusCode == 201);
+      if (ok) {
+        _showSnack(successMessage);
+        _refreshAll();
+        return true;
+      }
+      final msg = res.data is Map ? res.data['message']?.toString() : null;
+      _showSnack(msg ?? errorPrefix, isError: true);
+      return false;
+    } catch (e) {
+      _showSnack(_extractErrorMessage(e, '$errorPrefix: $e'), isError: true);
+      return false;
+    }
+  }
+
+  Future<String?> _runDialogRequest(Future<Response> Function() request, String fallbackError) async {
+    try {
+      final res = await request();
+      final ok = res.data is Map ? res.data['success'] == true : (res.statusCode == 200 || res.statusCode == 201);
+      if (ok) {
+        _refreshAll();
+        return null;
+      }
+      return (res.data is Map ? res.data['message']?.toString() : null) ?? fallbackError;
+    } catch (e) {
+      return _extractErrorMessage(e, fallbackError);
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Order Modals & Actions
   // -------------------------------------------------------------------------
   Future<void> _showAssignTechDialog(Map<String, dynamic> order) async {
-    final techs = await ref.read(adminTechniciansProvider.future);
+    late final List<Map<String, dynamic>> techs;
+    try {
+      techs = await ref.read(adminTechniciansProvider.future);
+    } catch (e) {
+      _showSnack(_extractErrorMessage(e, 'Could not load technicians'), isError: true);
+      return;
+    }
     if (!mounted) return;
     final activeTechs = techs.where((t) => t['isActive'] == true).toList();
 
@@ -154,12 +212,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       subtitle: Text('${t['phoneNumber']} • ${t['vehicleType'] ?? ''}'),
                       onTap: () async {
                         Navigator.pop(ctx);
-                        await ref.read(adminApiClientProvider).patch(
-                          '/admin/orders/${order['id']}/assign-tech',
-                          data: {'technicianId': t['id']},
+                        await _runAdminRequest(
+                          () => ref.read(adminApiClientProvider).patch(
+                            '/admin/orders/${order['id']}/assign-tech',
+                            data: {'technicianId': t['id']},
+                          ),
+                          successMessage: 'Assigned ${t['fullName']} to #${order['bookingNumber']}',
+                          errorPrefix: 'Failed to assign technician',
                         );
-                        _showSnack('Assigned ${t['fullName']} to #${order['bookingNumber']}');
-                        _refreshAll();
                       },
                     ),
                   ),
@@ -171,310 +231,140 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
+  Future<void> _confirmCancelOrder(Map<String, dynamic> order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Order?'),
+        content: Text(
+          'Cancel repair #${order['bookingNumber']} for ${order['customerName']}? This cannot be undone from the console.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep Order')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cancel Order'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _updateOrderStatus(order, status: 'CANCELLED');
+    }
+  }
+
   Future<void> _updateOrderStatus(
     Map<String, dynamic> order, {
     String? status,
     String? paymentStatus,
     double? advancePaid,
   }) async {
-    try {
-      await ref.read(adminApiClientProvider).patch(
+    await _runAdminRequest(
+      () => ref.read(adminApiClientProvider).patch(
         '/admin/orders/${order['id']}/status',
         data: {
           if (status != null) 'status': status,
           if (paymentStatus != null) 'paymentStatus': paymentStatus,
           if (advancePaid != null) 'advancePaid': advancePaid,
         },
-      );
-      _showSnack('Updated #${order['bookingNumber']}');
-      _refreshAll();
-    } catch (e) {
-      _showSnack('Failed to update order: $e', isError: true);
-    }
+      ),
+      successMessage: 'Updated #${order['bookingNumber']}',
+      errorPrefix: 'Failed to update order',
+    );
   }
 
   // -------------------------------------------------------------------------
   // Technician Modals
   // -------------------------------------------------------------------------
   Future<void> _showCreateTechDialog() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final vehicleCtrl = TextEditingController(text: 'KaptonLab Express EV');
-    String role = 'TECHNICIAN';
-
-    await showDialog<void>(
+    final createdName = await showDialog<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Add Staff / Technician'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone (+91...)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: vehicleCtrl, decoration: const InputDecoration(labelText: 'Vehicle / Unit ID')),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: role,
-                decoration: const InputDecoration(labelText: 'Access Role'),
-                items: const [
-                  DropdownMenuItem(value: 'TECHNICIAN', child: Text('TECHNICIAN (Field Dispatch)')),
-                  DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN (Full Console + Field)')),
-                ],
-                onChanged: (v) => setDialogState(() => role = v ?? 'TECHNICIAN'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().length < 10) return;
-                await ref.read(adminApiClientProvider).post('/admin/technicians', data: {
-                  'fullName': nameCtrl.text.trim(),
-                  'phoneNumber': phoneCtrl.text.trim(),
-                  'vehicleType': vehicleCtrl.text.trim(),
-                  'role': role,
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                _showSnack('Provisioned ${nameCtrl.text.trim()} ($role)');
-                _refreshAll();
-              },
-              child: const Text('Save Staff'),
-            ),
-          ],
+      builder: (_) => _CreateTechDialog(
+        onSubmit: (payload) => _runDialogRequest(
+          () => ref.read(adminApiClientProvider).post('/admin/technicians', data: payload),
+          'Unable to provision staff member',
         ),
       ),
     );
+    if (createdName != null) {
+      _showSnack('Provisioned $createdName');
+    }
   }
 
   Future<void> _showEditTechDialog(Map<String, dynamic> tech) async {
-    final nameCtrl = TextEditingController(text: tech['fullName']?.toString() ?? '');
-    final vehicleCtrl = TextEditingController(text: tech['vehicleType']?.toString() ?? '');
-    final ratingCtrl = TextEditingController(text: '${tech['rating'] ?? 4.9}');
-
-    await showDialog<void>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Technician'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
-            const SizedBox(height: 10),
-            TextField(controller: vehicleCtrl, decoration: const InputDecoration(labelText: 'Vehicle / Unit')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: ratingCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Rating (1.0 - 5.0)'),
-            ),
-          ],
+      builder: (_) => _EditTechDialog(
+        tech: tech,
+        onSubmit: (payload) => _runDialogRequest(
+          () => ref.read(adminApiClientProvider).patch('/admin/technicians/${tech['id']}', data: payload),
+          'Unable to update technician',
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final rating = double.tryParse(ratingCtrl.text.trim());
-              await ref.read(adminApiClientProvider).patch('/admin/technicians/${tech['id']}', data: {
-                'fullName': nameCtrl.text.trim(),
-                'vehicleType': vehicleCtrl.text.trim(),
-                if (rating != null) 'rating': rating.clamp(1.0, 5.0),
-              });
-              if (ctx.mounted) Navigator.pop(ctx);
-              _showSnack('Updated technician profile');
-              _refreshAll();
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
+    if (saved == true) {
+      _showSnack('Updated technician profile');
+    }
   }
 
   // -------------------------------------------------------------------------
   // Catalog & Pricing Modals
   // -------------------------------------------------------------------------
   Future<void> _showAddBrandDialog() async {
-    final nameCtrl = TextEditingController();
-    final popCtrl = TextEditingController(text: '85');
-    await showDialog<void>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Brand'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Brand Name')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: popCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Popularity Priority (0-100)'),
-            ),
-          ],
+      builder: (_) => _AddBrandDialog(
+        onSubmit: (payload) => _runDialogRequest(
+          () => ref.read(adminApiClientProvider).post('/admin/brands', data: payload),
+          'Unable to create brand',
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              await ref.read(adminApiClientProvider).post('/admin/brands', data: {
-                'name': nameCtrl.text.trim(),
-                'popularity': int.tryParse(popCtrl.text.trim()) ?? 50,
-              });
-              if (ctx.mounted) Navigator.pop(ctx);
-              _showSnack('Brand added');
-              _refreshAll();
-            },
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
+    if (saved == true) {
+      _showSnack('Brand added');
+    }
   }
 
   Future<void> _showAddModelDialog(String brandId, String brandName) async {
-    final nameCtrl = TextEditingController();
-    final seriesCtrl = TextEditingController(text: 'Flagship Series');
-    final yearCtrl = TextEditingController(text: '2025');
-    await showDialog<void>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Add $brandName Model'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Model Name')),
-            const SizedBox(height: 10),
-            TextField(controller: seriesCtrl, decoration: const InputDecoration(labelText: 'Series')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: yearCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Release Year'),
-            ),
-          ],
+      builder: (_) => _AddModelDialog(
+        brandName: brandName,
+        onSubmit: (payload) => _runDialogRequest(
+          () => ref.read(adminApiClientProvider).post('/admin/models', data: {
+            'brandId': brandId,
+            ...payload,
+          }),
+          'Unable to add model',
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              await ref.read(adminApiClientProvider).post('/admin/models', data: {
-                'brandId': brandId,
-                'name': nameCtrl.text.trim(),
-                'series': seriesCtrl.text.trim(),
-                'releaseYear': int.tryParse(yearCtrl.text.trim()) ?? 2025,
-              });
-              if (ctx.mounted) Navigator.pop(ctx);
-              _showSnack('Model added');
-              _refreshAll();
-            },
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
+    if (saved == true) {
+      _showSnack('Model added');
+    }
   }
 
   Future<void> _showAddOrEditRepairDialog(String modelId, {Map<String, dynamic>? repair}) async {
     final isEdit = repair != null;
-    final titleCtrl = TextEditingController(text: repair?['title']?.toString() ?? '');
-    final priceCtrl = TextEditingController(
-      text: repair != null ? '${(repair['price'] as num).toInt()}' : '',
-    );
-    final warrantyCtrl = TextEditingController(text: '${repair?['warrantyDays'] ?? 180}');
-    final minsCtrl = TextEditingController(text: '${repair?['turnaroundMinutes'] ?? 90}');
-    String category = repair?['category']?.toString() ?? 'SCREEN';
-
-    await showDialog<void>(
+    final savedMsg = await showDialog<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(isEdit ? 'Edit Repair Price & Details' : 'Add Repair Service'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Service Title')),
-                const SizedBox(height: 10),
-                if (!isEdit) ...[
-                  DropdownButtonFormField<String>(
-                    value: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: const [
-                      DropdownMenuItem(value: 'SCREEN', child: Text('SCREEN')),
-                      DropdownMenuItem(value: 'BATTERY', child: Text('BATTERY')),
-                      DropdownMenuItem(value: 'CHARGING', child: Text('CHARGING')),
-                      DropdownMenuItem(value: 'CAMERA', child: Text('CAMERA')),
-                      DropdownMenuItem(value: 'BACK_GLASS', child: Text('BACK_GLASS')),
-                      DropdownMenuItem(value: 'MOTHERBOARD', child: Text('MOTHERBOARD')),
-                      DropdownMenuItem(value: 'DIAGNOSTICS', child: Text('DIAGNOSTICS')),
-                    ],
-                    onChanged: (v) => setDialogState(() => category = v ?? 'SCREEN'),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'OEM Price (₹ INR)'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: warrantyCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Warranty (Days)'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: minsCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Turnaround (Minutes)'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                final price = double.tryParse(priceCtrl.text.trim());
-                if (titleCtrl.text.trim().isEmpty || price == null) return;
-                if (isEdit) {
-                  await ref.read(adminApiClientProvider).patch('/admin/repairs/${repair['id']}', data: {
-                    'title': titleCtrl.text.trim(),
-                    'price': price,
-                    'warrantyDays': int.tryParse(warrantyCtrl.text.trim()) ?? 180,
-                    'turnaroundMinutes': int.tryParse(minsCtrl.text.trim()) ?? 90,
-                  });
-                } else {
-                  await ref.read(adminApiClientProvider).post('/admin/repairs', data: {
-                    'modelId': modelId,
-                    'title': titleCtrl.text.trim(),
-                    'category': category,
-                    'price': price,
-                    'warrantyDays': int.tryParse(warrantyCtrl.text.trim()) ?? 180,
-                    'turnaroundMinutes': int.tryParse(minsCtrl.text.trim()) ?? 90,
-                  });
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-                _showSnack(isEdit ? 'Updated live price to ₹${price.toInt()}' : 'Added repair service');
-                _refreshAll();
-              },
-              child: Text(isEdit ? 'Save Price' : 'Add Service'),
-            ),
-          ],
+      builder: (_) => _RepairServiceDialog(
+        repair: repair,
+        onSubmit: (payload) => _runDialogRequest(
+          () => isEdit
+              ? ref.read(adminApiClientProvider).patch('/admin/repairs/${repair['id']}', data: payload)
+              : ref.read(adminApiClientProvider).post('/admin/repairs', data: {
+                  'modelId': modelId,
+                  ...payload,
+                }),
+          'Unable to save repair pricing',
         ),
       ),
     );
+    if (savedMsg != null) {
+      _showSnack(savedMsg);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -635,7 +525,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final ordersAsync = ref.watch(adminOrdersProvider((status: _orderFilter, query: _orderQuery)));
 
     return RefreshIndicator(
-      onRefresh: () async => _refreshAll(),
+      onRefresh: () async {
+        await Future.wait([
+          ref.refresh(adminOverviewProvider.future),
+          ref.refresh(adminOrdersProvider((status: _orderFilter, query: _orderQuery)).future),
+        ]);
+      },
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -768,7 +663,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           ),
                         const SizedBox(height: 4),
                         Text(
-                          '${o['customerName']} (${o['customerPhone']}) • ₹${(o['totalAmount'] as num).toInt()} (${o['paymentStatus']})',
+                          '${o['customerName']} (${o['customerPhone']}) • ₹${((o['totalAmount'] as num?) ?? 0).toInt()} (${o['paymentStatus']})',
                           style: AppTypography.bodyMedium(dark: isDark),
                         ),
                         const SizedBox(height: 2),
@@ -808,11 +703,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               OutlinedButton.icon(
                                 onPressed: () async {
                                   HapticFeedback.lightImpact();
-                                  await ref
-                                      .read(adminApiClientProvider)
-                                      .post('/orders/${o['bookingNumber']}/advance-stage');
-                                  _showSnack('Advanced #${o['bookingNumber']}');
-                                  _refreshAll();
+                                  await _runAdminRequest(
+                                    () => ref
+                                        .read(adminApiClientProvider)
+                                        .post('/orders/${o['bookingNumber']}/advance-stage'),
+                                    successMessage: 'Advanced #${o['bookingNumber']}',
+                                    errorPrefix: 'Could not advance stage',
+                                  );
                                 },
                                 icon: const Icon(Icons.fast_forward_rounded, size: 16),
                                 label: const Text('Advance Stage'),
@@ -822,14 +719,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 onPressed: () => _updateOrderStatus(
                                   o,
                                   paymentStatus: 'PAID',
-                                  advancePaid: (o['totalAmount'] as num).toDouble(),
+                                  advancePaid: ((o['totalAmount'] as num?) ?? 0).toDouble(),
                                 ),
                                 icon: const Icon(Icons.payments_rounded, size: 16),
                                 label: const Text('Mark Paid'),
                               ),
                             if (!isCancelled && !isCompleted)
                               TextButton.icon(
-                                onPressed: () => _updateOrderStatus(o, status: 'CANCELLED'),
+                                onPressed: () => _confirmCancelOrder(o),
                                 icon: Icon(Icons.cancel_outlined, size: 16, color: context.qfErrorText),
                                 label: Text('Cancel', style: TextStyle(color: context.qfErrorText)),
                               ),
@@ -920,10 +817,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       ),
                       Switch(
                         value: active,
-                        onChanged: (v) async {
-                          await ref.read(adminApiClientProvider).patch('/admin/repairs/${r['id']}', data: {'isActive': v});
-                          _refreshAll();
-                        },
+                        onChanged: (v) => _runAdminRequest(
+                          () => ref.read(adminApiClientProvider).patch('/admin/repairs/${r['id']}', data: {'isActive': v}),
+                          successMessage: v ? 'Repair activated' : 'Repair disabled',
+                          errorPrefix: 'Failed to update repair status',
+                        ),
                       ),
                     ],
                   ),
@@ -1011,10 +909,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       ),
                       Switch(
                         value: active,
-                        onChanged: (v) async {
-                          await ref.read(adminApiClientProvider).patch('/admin/models/${m['id']}', data: {'isActive': v});
-                          _refreshAll();
-                        },
+                        onChanged: (v) => _runAdminRequest(
+                          () => ref.read(adminApiClientProvider).patch('/admin/models/${m['id']}', data: {'isActive': v}),
+                          successMessage: v ? 'Model activated' : 'Model hidden',
+                          errorPrefix: 'Failed to update model status',
+                        ),
                       ),
                     ],
                   ),
@@ -1084,10 +983,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     ),
                     Switch(
                       value: active,
-                      onChanged: (v) async {
-                        await ref.read(adminApiClientProvider).patch('/admin/brands/${b['id']}', data: {'isActive': v});
-                        _refreshAll();
-                      },
+                      onChanged: (v) => _runAdminRequest(
+                        () => ref.read(adminApiClientProvider).patch('/admin/brands/${b['id']}', data: {'isActive': v}),
+                        successMessage: v ? 'Brand activated' : 'Brand hidden',
+                        errorPrefix: 'Failed to update brand status',
+                      ),
                     ),
                   ],
                 ),
@@ -1159,10 +1059,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     ),
                     Switch(
                       value: active,
-                      onChanged: (v) async {
-                        await ref.read(adminApiClientProvider).patch('/admin/technicians/${t['id']}', data: {'isActive': v});
-                        _refreshAll();
-                      },
+                      onChanged: (v) => _runAdminRequest(
+                        () => ref.read(adminApiClientProvider).patch('/admin/technicians/${t['id']}', data: {'isActive': v}),
+                        successMessage: v ? 'Technician activated' : 'Technician deactivated',
+                        errorPrefix: 'Failed to update technician access',
+                      ),
                     ),
                   ],
                 ),
@@ -1272,6 +1173,493 @@ class _KpiTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CreateTechDialog extends StatefulWidget {
+  final Future<String?> Function(Map<String, dynamic> payload) onSubmit;
+
+  const _CreateTechDialog({required this.onSubmit});
+
+  @override
+  State<_CreateTechDialog> createState() => _CreateTechDialogState();
+}
+
+class _CreateTechDialogState extends State<_CreateTechDialog> {
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _vehicleCtrl = TextEditingController(text: 'KaptonLab Express EV');
+  String _role = 'TECHNICIAN';
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _vehicleCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    if (name.length < 2 || phone.replaceAll(RegExp(r'\D'), '').length < 10) {
+      setState(() => _error = 'Enter a valid name and 10-digit mobile number.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final err = await widget.onSubmit({
+      'fullName': name,
+      'phoneNumber': phone,
+      'vehicleType': _vehicleCtrl.text.trim(),
+      'role': _role,
+    });
+    if (!mounted) return;
+    if (err == null) {
+      Navigator.pop(context, '$name ($_role)');
+    } else {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Staff / Technician'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Phone (+91...)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _vehicleCtrl, decoration: const InputDecoration(labelText: 'Vehicle / Unit ID')),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _role,
+              decoration: const InputDecoration(labelText: 'Access Role'),
+              items: const [
+                DropdownMenuItem(value: 'TECHNICIAN', child: Text('TECHNICIAN (Field Dispatch)')),
+                DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN (Full Console + Field)')),
+              ],
+              onChanged: (v) => setState(() => _role = v ?? 'TECHNICIAN'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(color: context.qfErrorText, fontSize: 12.5)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(onPressed: _saving ? null : _submit, child: Text(_saving ? 'Saving...' : 'Save Staff')),
+      ],
+    );
+  }
+}
+
+class _EditTechDialog extends StatefulWidget {
+  final Map<String, dynamic> tech;
+  final Future<String?> Function(Map<String, dynamic> payload) onSubmit;
+
+  const _EditTechDialog({required this.tech, required this.onSubmit});
+
+  @override
+  State<_EditTechDialog> createState() => _EditTechDialogState();
+}
+
+class _EditTechDialogState extends State<_EditTechDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _vehicleCtrl;
+  late final TextEditingController _ratingCtrl;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.tech['fullName']?.toString() ?? '');
+    _vehicleCtrl = TextEditingController(text: widget.tech['vehicleType']?.toString() ?? '');
+    _ratingCtrl = TextEditingController(text: '${widget.tech['rating'] ?? 4.9}');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _vehicleCtrl.dispose();
+    _ratingCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _nameCtrl.text.trim();
+    if (name.length < 2) {
+      setState(() => _error = 'Name must be at least 2 characters.');
+      return;
+    }
+    final rating = double.tryParse(_ratingCtrl.text.trim());
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final err = await widget.onSubmit({
+      'fullName': name,
+      'vehicleType': _vehicleCtrl.text.trim(),
+      if (rating != null) 'rating': rating.clamp(1.0, 5.0),
+    });
+    if (!mounted) return;
+    if (err == null) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Technician'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
+          const SizedBox(height: 10),
+          TextField(controller: _vehicleCtrl, decoration: const InputDecoration(labelText: 'Vehicle / Unit')),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _ratingCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Rating (1.0 - 5.0)'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: TextStyle(color: context.qfErrorText, fontSize: 12.5)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(onPressed: _saving ? null : _submit, child: Text(_saving ? 'Saving...' : 'Save')),
+      ],
+    );
+  }
+}
+
+class _AddBrandDialog extends StatefulWidget {
+  final Future<String?> Function(Map<String, dynamic> payload) onSubmit;
+
+  const _AddBrandDialog({required this.onSubmit});
+
+  @override
+  State<_AddBrandDialog> createState() => _AddBrandDialogState();
+}
+
+class _AddBrandDialogState extends State<_AddBrandDialog> {
+  final _nameCtrl = TextEditingController();
+  final _popCtrl = TextEditingController(text: '85');
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _popCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Brand name is required.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final err = await widget.onSubmit({
+      'name': name,
+      'popularity': int.tryParse(_popCtrl.text.trim()) ?? 50,
+    });
+    if (!mounted) return;
+    if (err == null) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Brand'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Brand Name')),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _popCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Popularity Priority (0-100)'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: TextStyle(color: context.qfErrorText, fontSize: 12.5)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(onPressed: _saving ? null : _submit, child: Text(_saving ? 'Creating...' : 'Create')),
+      ],
+    );
+  }
+}
+
+class _AddModelDialog extends StatefulWidget {
+  final String brandName;
+  final Future<String?> Function(Map<String, dynamic> payload) onSubmit;
+
+  const _AddModelDialog({required this.brandName, required this.onSubmit});
+
+  @override
+  State<_AddModelDialog> createState() => _AddModelDialogState();
+}
+
+class _AddModelDialogState extends State<_AddModelDialog> {
+  final _nameCtrl = TextEditingController();
+  final _seriesCtrl = TextEditingController(text: 'Flagship Series');
+  final _yearCtrl = TextEditingController(text: '2025');
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _seriesCtrl.dispose();
+    _yearCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Model name is required.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final err = await widget.onSubmit({
+      'name': name,
+      'series': _seriesCtrl.text.trim().isEmpty ? 'Standard Series' : _seriesCtrl.text.trim(),
+      'releaseYear': int.tryParse(_yearCtrl.text.trim()) ?? 2025,
+    });
+    if (!mounted) return;
+    if (err == null) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Add ${widget.brandName} Model'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Model Name')),
+          const SizedBox(height: 10),
+          TextField(controller: _seriesCtrl, decoration: const InputDecoration(labelText: 'Series')),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _yearCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Release Year'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: TextStyle(color: context.qfErrorText, fontSize: 12.5)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(onPressed: _saving ? null : _submit, child: Text(_saving ? 'Creating...' : 'Create')),
+      ],
+    );
+  }
+}
+
+class _RepairServiceDialog extends StatefulWidget {
+  final Map<String, dynamic>? repair;
+  final Future<String?> Function(Map<String, dynamic> payload) onSubmit;
+
+  const _RepairServiceDialog({this.repair, required this.onSubmit});
+
+  @override
+  State<_RepairServiceDialog> createState() => _RepairServiceDialogState();
+}
+
+class _RepairServiceDialogState extends State<_RepairServiceDialog> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _priceCtrl;
+  late final TextEditingController _warrantyCtrl;
+  late final TextEditingController _minsCtrl;
+  late String _category;
+  bool _saving = false;
+  String? _error;
+
+  bool get _isEdit => widget.repair != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final repair = widget.repair;
+    _titleCtrl = TextEditingController(text: repair?['title']?.toString() ?? '');
+    _priceCtrl = TextEditingController(
+      text: repair != null ? '${((repair['price'] as num?) ?? 0).toInt()}' : '',
+    );
+    _warrantyCtrl = TextEditingController(text: '${repair?['warrantyDays'] ?? 180}');
+    _minsCtrl = TextEditingController(text: '${repair?['turnaroundMinutes'] ?? 90}');
+    _category = repair?['category']?.toString() ?? 'SCREEN';
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _priceCtrl.dispose();
+    _warrantyCtrl.dispose();
+    _minsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final title = _titleCtrl.text.trim();
+    final price = double.tryParse(_priceCtrl.text.trim());
+    if (title.length < 2 || price == null || price < 0) {
+      setState(() => _error = 'Enter a valid title and INR price.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final payload = _isEdit
+        ? {
+            'title': title,
+            'price': price,
+            'warrantyDays': int.tryParse(_warrantyCtrl.text.trim()) ?? 180,
+            'turnaroundMinutes': int.tryParse(_minsCtrl.text.trim()) ?? 90,
+          }
+        : {
+            'title': title,
+            'category': _category,
+            'price': price,
+            'warrantyDays': int.tryParse(_warrantyCtrl.text.trim()) ?? 180,
+            'turnaroundMinutes': int.tryParse(_minsCtrl.text.trim()) ?? 90,
+          };
+    final err = await widget.onSubmit(payload);
+    if (!mounted) return;
+    if (err == null) {
+      Navigator.pop(
+        context,
+        _isEdit ? 'Updated live price to ₹${price.toInt()}' : 'Added repair service',
+      );
+    } else {
+      setState(() {
+        _saving = false;
+        _error = err;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_isEdit ? 'Edit Repair Price & Details' : 'Add Repair Service'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Service Title')),
+            const SizedBox(height: 10),
+            if (!_isEdit) ...[
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: const [
+                  DropdownMenuItem(value: 'SCREEN', child: Text('SCREEN')),
+                  DropdownMenuItem(value: 'BATTERY', child: Text('BATTERY')),
+                  DropdownMenuItem(value: 'CHARGING', child: Text('CHARGING')),
+                  DropdownMenuItem(value: 'CAMERA', child: Text('CAMERA')),
+                  DropdownMenuItem(value: 'BACK_GLASS', child: Text('BACK_GLASS')),
+                  DropdownMenuItem(value: 'WATER_DAMAGE', child: Text('WATER_DAMAGE')),
+                  DropdownMenuItem(value: 'MOTHERBOARD', child: Text('MOTHERBOARD')),
+                  DropdownMenuItem(value: 'DIAGNOSTICS', child: Text('DIAGNOSTICS')),
+                ],
+                onChanged: (v) => setState(() => _category = v ?? 'SCREEN'),
+              ),
+              const SizedBox(height: 10),
+            ],
+            TextField(
+              controller: _priceCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'OEM Price (₹ INR)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _warrantyCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Warranty (Days)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _minsCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Turnaround (Minutes)'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(color: context.qfErrorText, fontSize: 12.5)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        ElevatedButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Saving...' : (_isEdit ? 'Save Price' : 'Add Service')),
+        ),
+      ],
     );
   }
 }

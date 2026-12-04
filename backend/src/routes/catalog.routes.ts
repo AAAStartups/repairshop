@@ -127,7 +127,7 @@ catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
           where: {
             isActive: true,
             category: cat,
-            model: { isActive: true },
+            model: { isActive: true, brand: { isActive: true } },
           },
           orderBy: { price: "asc" },
           select: {
@@ -199,7 +199,7 @@ catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
 catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response) => {
   try {
     const { brandId } = req.params;
-    const { series } = req.query;
+    const series = typeof req.query.series === "string" ? req.query.series.trim() : undefined;
 
     const brand = await prisma.brand.findFirst({
       where: {
@@ -268,6 +268,7 @@ catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response
     const model = await prisma.deviceModel.findFirst({
       where: {
         isActive: true,
+        brand: { isActive: true },
         OR: [{ id: modelId }, { slug: modelId.toLowerCase() }],
       },
       select: {
@@ -382,7 +383,7 @@ catalogRouter.get("/flagships", async (_req: Request, res: Response) => {
       "samsung",
       "oneplus",
       "nothing",
-      "google",
+      "pixel",
       "xiaomi",
       "redmi",
       "poco",

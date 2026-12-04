@@ -8,7 +8,7 @@ export function getJwtSecret(): string {
   if (process.env.NODE_ENV === "production") {
     throw new Error("JWT_SECRET environment variable must be configured in production");
   }
-  return "quickfix_super_secure_jwt_secret_dev_2026_key";
+  return "kaptonlab_dev_only_jwt_secret_key";
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -18,6 +18,14 @@ export interface AuthenticatedRequest extends Request {
     role: string;
     tokenVersion?: number;
   };
+}
+
+interface TokenPayload {
+  userId: string;
+  phoneNumber: string;
+  role: string;
+  portal?: string;
+  tokenVersion?: number;
 }
 
 export async function authenticate(
@@ -30,41 +38,50 @@ export async function authenticate(
     return res.status(401).json({ success: false, message: "Missing or invalid authorization token" });
   }
 
-  const token = authHeader.split(" ")[1];
+  let secret: string;
   try {
-    const decoded = jwt.verify(token, getJwtSecret(), {
-      algorithms: ["HS256"],
-    }) as {
-      userId: string;
-      phoneNumber: string;
-      role: string;
-      tokenVersion?: number;
-    };
-    if (!decoded?.userId) {
-      return res.status(401).json({ success: false, message: "Invalid token payload" });
-    }
+    secret = getJwtSecret();
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
 
+  const token = authHeader.split(" ")[1];
+  let decoded: TokenPayload;
+  try {
+    decoded = jwt.verify(token, secret, { algorithms: ["HS256"] }) as TokenPayload;
+  } catch {
+    return res.status(401).json({ success: false, message: "Token expired or invalid" });
+  }
+
+  if (!decoded?.userId) {
+    return res.status(401).json({ success: false, message: "Invalid token payload" });
+  }
+
+  try {
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { role: true, isVerified: true, tokenVersion: true },
+      select: { phoneNumber: true, role: true, isVerified: true, tokenVersion: true },
     });
 
     if (!dbUser || !dbUser.isVerified) {
       return res.status(401).json({ success: false, message: "Account is inactive or unverified" });
     }
-    if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== dbUser.tokenVersion) {
+    if (decoded.tokenVersion !== dbUser.tokenVersion) {
       return res.status(401).json({ success: false, message: "Session has been logged out or revoked" });
     }
 
+    // Customer-portal tokens stay scoped to CUSTOMER even if the user also holds a staff role
+    const effectiveRole = decoded.portal === "CUSTOMER" ? "CUSTOMER" : dbUser.role;
+
     req.user = {
       userId: decoded.userId,
-      phoneNumber: decoded.phoneNumber,
-      role: dbUser.role,
+      phoneNumber: dbUser.phoneNumber,
+      role: effectiveRole,
       tokenVersion: dbUser.tokenVersion,
     };
-    next();
+    return next();
   } catch {
-    return res.status(401).json({ success: false, message: "Token expired or invalid" });
+    return res.status(503).json({ success: false, message: "Authentication service temporarily unavailable" });
   }
 }
 
@@ -79,7 +96,7 @@ export function requireRole(...allowedRoles: string[]) {
         message: `Access denied. Required role: ${allowedRoles.join(" or ")}`,
       });
     }
-    next();
+    return next();
   };
 }
 
@@ -95,34 +112,23 @@ export async function optionalAuthenticate(
 
   const token = authHeader.split(" ")[1];
   try {
-    const decoded = jwt.verify(token, getJwtSecret(), {
-      algorithms: ["HS256"],
-    }) as {
-      userId: string;
-      phoneNumber: string;
-      role: string;
-      tokenVersion?: number;
-    };
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as TokenPayload;
     if (decoded?.userId) {
       const dbUser = await prisma.user.findUnique({
         where: { id: decoded.userId },
-        select: { role: true, isVerified: true, tokenVersion: true },
+        select: { phoneNumber: true, role: true, isVerified: true, tokenVersion: true },
       });
-      if (
-        dbUser &&
-        dbUser.isVerified &&
-        (decoded.tokenVersion === undefined || decoded.tokenVersion === dbUser.tokenVersion)
-      ) {
+      if (dbUser && dbUser.isVerified && decoded.tokenVersion === dbUser.tokenVersion) {
         req.user = {
           userId: decoded.userId,
-          phoneNumber: decoded.phoneNumber,
-          role: dbUser.role,
+          phoneNumber: dbUser.phoneNumber,
+          role: decoded.portal === "CUSTOMER" ? "CUSTOMER" : dbUser.role,
           tokenVersion: dbUser.tokenVersion,
         };
       }
     }
   } catch {
-    // optional token failure can continue as guest
+    // Unauthenticated optional requests continue safely
   }
-  next();
+  return next();
 }

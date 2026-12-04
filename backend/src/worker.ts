@@ -1,6 +1,10 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { app } from "./app.js";
 import { runWithWorkerPrisma } from "./db.js";
+import { runWithSentryWaitUntil } from "./monitoring/sentry.js";
+
+const requestWaitUntilStorage = new AsyncLocalStorage<(p: Promise<unknown>) => void>();
 
 function createExpressRequest(request: Request, parsedBody: unknown): any {
   const url = new URL(request.url);
@@ -64,19 +68,23 @@ function invokeExpress(request: Request, parsedBody: unknown): Promise<Response>
       return res;
     };
     res.write = (chunk: Uint8Array | string) => {
-      if (chunk !== undefined && chunk !== null) {
+      if (chunk !== undefined && chunk !== null && typeof chunk !== "function") {
         chunks.push(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
       }
       return true;
     };
-    res.end = (chunk?: Uint8Array | string) => {
+    res.end = (chunkOrCb?: Uint8Array | string | (() => void), encodingOrCb?: string | (() => void), cb?: () => void) => {
       if (finished) return res;
       finished = true;
       res.headersSent = true;
-      if (chunk !== undefined && chunk !== null) {
-        res.write(chunk);
+      if (chunkOrCb !== undefined && chunkOrCb !== null && typeof chunkOrCb !== "function") {
+        res.write(chunkOrCb);
       }
+      const doneCb = typeof chunkOrCb === "function" ? chunkOrCb : typeof encodingOrCb === "function" ? encodingOrCb : cb;
       res.emit("finish");
+      if (doneCb) {
+        try { doneCb(); } catch {}
+      }
 
       const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
       const body = new Uint8Array(totalLen);
@@ -95,8 +103,9 @@ function invokeExpress(request: Request, parsedBody: unknown): Promise<Response>
         }
       }
 
+      const isNullBodyStatus = res.statusCode === 204 || res.statusCode === 205 || res.statusCode === 304;
       resolve(
-        new Response(req.method === "HEAD" ? null : body, {
+        new Response(req.method === "HEAD" || isNullBodyStatus ? null : body, {
           status: res.statusCode,
           headers: webHeaders,
         })
@@ -104,15 +113,25 @@ function invokeExpress(request: Request, parsedBody: unknown): Promise<Response>
       return res;
     };
 
-    (app as unknown as (req: any, res: any, next: (err?: any) => void) => void)(req, res, (err?: any) => {
+    try {
+      (app as unknown as (req: any, res: any, next: (err?: any) => void) => void)(req, res, (err?: any) => {
+        if (!finished) {
+          res.statusCode = err ? 500 : 404;
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify({ success: false, message: err?.message || "Not found" }));
+        }
+      });
+    } catch (err: any) {
       if (!finished) {
-        res.statusCode = err ? 500 : 404;
+        res.statusCode = 500;
         res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ success: false, message: err?.message || "Not found" }));
+        res.end(JSON.stringify({ success: false, message: err?.message || "Internal server error" }));
       }
-    });
+    }
   });
 }
+
+const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export default {
   async fetch(
@@ -126,18 +145,34 @@ export default {
       }
     }
 
-    let parsedBody: unknown = undefined;
+    let parsedBody: unknown = {};
     const method = request.method.toUpperCase();
-    if (method !== "GET" && method !== "HEAD") {
+    if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+      const contentLength = Number(request.headers.get("content-length") || "0");
+      if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+        return new Response(JSON.stringify({ success: false, message: "Payload too large" }), {
+          status: 413,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
       const ct = (request.headers.get("content-type") || "").toLowerCase();
       try {
         const rawText = await request.text();
-        if (ct.includes("application/json") || ct.includes("+json")) {
-          parsedBody = rawText.trim() ? JSON.parse(rawText) : {};
+        if (Buffer.byteLength(rawText, "utf8") > MAX_BODY_BYTES) {
+          return new Response(JSON.stringify({ success: false, message: "Payload too large" }), {
+            status: 413,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        if (!rawText.trim()) {
+          parsedBody = {};
+        } else if (ct.includes("application/json") || ct.includes("+json")) {
+          parsedBody = JSON.parse(rawText);
         } else if (ct.includes("application/x-www-form-urlencoded")) {
           parsedBody = Object.fromEntries(new URLSearchParams(rawText).entries());
         } else {
-          parsedBody = rawText;
+          parsedBody = {};
         }
       } catch {
         return new Response(JSON.stringify({ success: false, message: "Invalid request body" }), {
@@ -155,10 +190,11 @@ export default {
       });
     }
 
-    return runWithWorkerPrisma(
-      dbUrl,
-      () => invokeExpress(request, parsedBody),
-      (p) => ctx.waitUntil(p)
+    const waitUntilFn = (p: Promise<unknown>) => ctx.waitUntil(p);
+    return requestWaitUntilStorage.run(waitUntilFn, () =>
+      runWithSentryWaitUntil(waitUntilFn, () =>
+        runWithWorkerPrisma(dbUrl, () => invokeExpress(request, parsedBody), waitUntilFn)
+      )
     );
   },
 };

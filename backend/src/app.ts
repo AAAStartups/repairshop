@@ -24,32 +24,48 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// CORS (allow configured web origins + mobile/native apps without Origin header)
-const DEFAULT_ORIGINS = [
+// Explicit CORS origin allowlist (resolved dynamically per request so Worker env secrets work)
+const DEFAULT_ALLOWED_ORIGINS = new Set([
+  "https://kaptonlab.pages.dev",
+  "https://kaptonlab-pro.pages.dev",
+  "https://kaptonlab-ops.pages.dev",
   "https://webapp-two-nu-94.vercel.app",
   "https://quickfix-technician.vercel.app",
   "https://quickfix-admin.vercel.app",
-];
-const envOrigins = (process.env.ALLOWED_ORIGINS || "")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
-const allowedOrigins = new Set([...DEFAULT_ORIGINS, ...envOrigins]);
+]);
+
+function isOriginAllowed(origin: string): boolean {
+  if (DEFAULT_ALLOWED_ORIGINS.has(origin)) return true;
+
+  const envOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (envOrigins.includes(origin)) return true;
+
+  // Allow project Cloudflare Pages preview URLs (<hash>.kaptonlab[-pro|-ops].pages.dev)
+  if (/^https:\/\/[a-z0-9-]+\.kaptonlab(-pro|-ops)?\.pages\.dev$/i.test(origin)) {
+    return true;
+  }
+
+  // Allow localhost in non-production environments (or explicit local dev testing)
+  if (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:")) {
+    return process.env.NODE_ENV !== "production" || process.env.ALLOW_LOCALHOST_CORS === "true";
+  }
+
+  return false;
+}
+
+class CorsOriginError extends Error {
+  statusCode = 403;
+}
 
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (!origin) return cb(null, true); // mobile/native/curl clients
-      if (
-        allowedOrigins.has(origin) ||
-        origin.startsWith("http://localhost:") ||
-        origin.startsWith("http://127.0.0.1:") ||
-        origin.endsWith(".vercel.app") ||
-        origin.endsWith(".pages.dev")
-      ) {
-        return cb(null, true);
-      }
-      return cb(new Error("Origin not allowed by CORS"));
+      if (!origin) return cb(null, true); // Native iOS/Android/CLI clients without Origin
+      if (isOriginAllowed(origin)) return cb(null, true);
+      return cb(new CorsOriginError("Origin not allowed by CORS"));
     },
   })
 );
@@ -103,12 +119,21 @@ app.use((_req: Request, res: Response) => {
   res.status(404).json({ success: false, message: "KaptonLab API route not found" });
 });
 
-// Global Error Handler (avoid leaking stack traces in production + report to Sentry/logs)
-app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+// Global Error Handler (handles CORS 403 cleanly, avoids leaking stack traces in prod, reports to Sentry)
+app.use((err: Error & { statusCode?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+  if (err instanceof CorsOriginError || err.statusCode === 403) {
+    return res.status(403).json({ success: false, message: "Origin not allowed by CORS" });
+  }
+  if (err instanceof SyntaxError || err.type === "entity.parse.failed") {
+    return res.status(400).json({ success: false, message: "Malformed JSON request body" });
+  }
   const isProd = process.env.NODE_ENV === "production";
   const requestId = res.getHeader("X-Request-Id")?.toString();
-  void reportBackendError(err, { requestId, method: req.method, path: req.originalUrl });
-  res.status(500).json({
+  reportBackendError(err, { requestId, method: req.method, path: req.originalUrl });
+  return res.status(err.statusCode || 500).json({
     success: false,
     requestId,
     message: isProd ? "Internal server error" : err.message,

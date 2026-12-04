@@ -306,12 +306,19 @@ class OrdersScreen extends ConsumerWidget {
       data: (bookings) {
         final active = bookings.where((b) {
           final st = (b['status'] ?? '').toString().toUpperCase();
-          return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
+          return st != 'DELIVERED' &&
+              st != 'DELIVERED_AND_VERIFIED' &&
+              st != 'PAYMENT_COMPLETED' &&
+              st != 'COMPLETED' &&
+              st != 'CANCELLED';
         }).toList();
 
         final completed = bookings.where((b) {
           final st = (b['status'] ?? '').toString().toUpperCase();
-          return st == 'DELIVERED' || st == 'COMPLETED';
+          return st == 'DELIVERED' ||
+              st == 'DELIVERED_AND_VERIFIED' ||
+              st == 'PAYMENT_COMPLETED' ||
+              st == 'COMPLETED';
         }).toList();
 
         final cancelled = bookings.where((b) {
@@ -379,7 +386,7 @@ class OrdersScreen extends ConsumerWidget {
                     emptyTitle: 'No active repairs',
                     emptySubtitle: 'Book a doorstep technician to get started in 30 seconds.',
                     showBookCta: true,
-                    onRefresh: () async => ref.invalidate(userBookingsProvider),
+                    onRefresh: () async => ref.refresh(userBookingsProvider.future),
                     onReschedule: (orderId) => _showRescheduleSheet(context, ref, orderId),
                     onCancel: (orderId) => _showCancelDialog(context, ref, orderId),
                   ),
@@ -388,14 +395,15 @@ class OrdersScreen extends ConsumerWidget {
                     isLiveTab: false,
                     emptyTitle: 'No completed orders yet',
                     emptySubtitle: 'Completed repairs and warranty certificates appear here.',
-                    onRefresh: () async => ref.invalidate(userBookingsProvider),
+                    onRefresh: () async => ref.refresh(userBookingsProvider.future),
                   ),
                   _OrdersListView(
                     orders: cancelled,
                     isLiveTab: false,
+                    isCancelledTab: true,
                     emptyTitle: 'No cancelled orders',
                     emptySubtitle: 'Any cancelled repair requests will show here.',
-                    onRefresh: () async => ref.invalidate(userBookingsProvider),
+                    onRefresh: () async => ref.refresh(userBookingsProvider.future),
                   ),
                 ],
               ),
@@ -505,6 +513,7 @@ class _QuickOrderLookupCardState extends State<_QuickOrderLookupCard> {
 class _OrdersListView extends StatelessWidget {
   final List<Map<String, dynamic>> orders;
   final bool isLiveTab;
+  final bool isCancelledTab;
   final String emptyTitle;
   final String emptySubtitle;
   final bool showBookCta;
@@ -515,6 +524,7 @@ class _OrdersListView extends StatelessWidget {
   const _OrdersListView({
     required this.orders,
     required this.isLiveTab,
+    this.isCancelledTab = false,
     required this.emptyTitle,
     required this.emptySubtitle,
     this.showBookCta = false,
@@ -567,7 +577,9 @@ class _OrdersListView extends StatelessWidget {
             orderId: orderId,
             device: device,
             service: serviceText,
-            status: isLiveTab ? stageText : 'Delivered & Verified',
+            status: isLiveTab
+                ? stageText
+                : (isCancelledTab ? 'Cancelled' : 'Delivered & Verified'),
             isLive: isLiveTab,
             date: dateLabel,
             eta: b['timeSlot']?.toString(),
@@ -575,7 +587,7 @@ class _OrdersListView extends StatelessWidget {
             onReschedule: onReschedule != null ? () => onReschedule!(orderId) : null,
             onCancel: onCancel != null ? () => onCancel!(orderId) : null,
             onTap: () {
-              if (isLiveTab) {
+              if (isLiveTab || isCancelledTab) {
                 context.push('/track-repair/$orderId');
               } else {
                 context.push('/warranty/$orderId?device=${Uri.encodeComponent(device)}&amount=$amount');

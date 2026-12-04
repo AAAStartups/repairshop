@@ -237,7 +237,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final flagships = flagshipsAsync.valueOrNull ?? const <DeviceModel>[];
     final activeBooking = (bookingsAsync.valueOrNull ?? const []).cast<dynamic>().where((b) {
       final st = (b['status'] ?? '').toString().toUpperCase();
-      return st != 'DELIVERED' && st != 'COMPLETED' && st != 'CANCELLED';
+      return st != 'DELIVERED' &&
+          st != 'DELIVERED_AND_VERIFIED' &&
+          st != 'PAYMENT_COMPLETED' &&
+          st != 'COMPLETED' &&
+          st != 'CANCELLED';
     }).firstOrNull;
 
     final isWide = MediaQuery.sizeOf(context).width >= 760;
@@ -468,7 +472,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final String initials = auth.isAuthenticated && auth.user?.name != null
         ? auth.user!.name!.trim().isNotEmpty
             ? auth.user!.name!.trim()[0].toUpperCase()
-            : 'Q'
+            : 'K'
         : '';
 
     return Row(

@@ -12,17 +12,39 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 
 class AuthRepository {
   final ApiClient _client;
+  String? lastError;
 
   AuthRepository(this._client);
 
+  String _extractErrorMessage(Object error, String fallback) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Unable to reach KaptonLab server. Check your internet connection.';
+      }
+    }
+    return fallback;
+  }
+
   Future<bool> sendOtp(String phoneNumber) async {
+    lastError = null;
     try {
       final res = await _client.post(
         ApiEndpoints.sendOtp,
         data: {'phoneNumber': phoneNumber},
       );
-      return res.statusCode == 200 && res.data['success'] == true;
-    } catch (_) {
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        return true;
+      }
+      lastError = res.data?['message']?.toString() ?? 'Failed to send verification code.';
+      return false;
+    } catch (e) {
+      lastError = _extractErrorMessage(e, 'Failed to send verification code.');
       return false;
     }
   }
@@ -32,13 +54,15 @@ class AuthRepository {
     required String otp,
     String? fullName,
   }) async {
+    lastError = null;
     try {
+      final trimmedName = fullName?.trim();
       final res = await _client.post(
         ApiEndpoints.verifyOtp,
         data: {
           'phoneNumber': phoneNumber,
           'otp': otp,
-          'fullName': fullName,
+          if (trimmedName != null && trimmedName.isNotEmpty) 'fullName': trimmedName,
         },
       );
 
@@ -60,7 +84,10 @@ class AuthRepository {
           createdAt: DateTime.now(),
         );
       }
-    } catch (_) {}
+      lastError = res.data?['message']?.toString() ?? 'Invalid verification code.';
+    } catch (e) {
+      lastError = _extractErrorMessage(e, 'Invalid verification code. Please try again.');
+    }
 
     return null;
   }
@@ -99,7 +126,7 @@ class AuthRepository {
       return UserModel(
         uid: 'user_saved',
         phone: phone,
-        name: 'QuickFix Member',
+        name: 'KaptonLab Member',
         createdAt: DateTime.now(),
       );
     } catch (_) {
@@ -111,11 +138,12 @@ class AuthRepository {
     String? fullName,
     String? email,
   }) async {
+    lastError = null;
     try {
       final res = await _client.patch(
         ApiEndpoints.profile,
         data: {
-          if (fullName != null) 'fullName': fullName.trim(),
+          if (fullName != null && fullName.trim().isNotEmpty) 'fullName': fullName.trim(),
           if (email != null) 'email': email.trim(),
         },
       );
@@ -129,7 +157,10 @@ class AuthRepository {
           createdAt: DateTime.now(),
         );
       }
-    } catch (_) {}
+      lastError = res.data?['message']?.toString() ?? 'Unable to update profile.';
+    } catch (e) {
+      lastError = _extractErrorMessage(e, 'Unable to update profile right now.');
+    }
     return null;
   }
 

@@ -56,6 +56,10 @@ final appRouter = GoRouter(
   initialLocation: '/splash',
   routes: [
     GoRoute(
+      path: '/',
+      redirect: (_, __) => '/splash',
+    ),
+    GoRoute(
       path: '/splash',
       pageBuilder: (context, state) => _qfPage(state, const SplashScreen(), fadeOnly: true),
     ),

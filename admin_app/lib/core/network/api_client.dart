@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,9 @@ final adminApiClientProvider = Provider<AdminApiClient>((ref) {
 });
 
 class AdminApiClient {
+  static final StreamController<void> _unauthorizedController =
+      StreamController<void>.broadcast();
+  static Stream<void> get onUnauthorized => _unauthorizedController.stream;
   late final Dio _dio;
 
   AdminApiClient({String? baseUrl}) {
@@ -59,11 +63,19 @@ class AdminApiClient {
               );
               final response = await _dio.fetch(retryOpts);
               return handler.resolve(response);
+            } on DioException catch (retryErr) {
+              if (retryErr.response?.statusCode == 401) {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.remove(AdminApiConfig.tokenKey);
+                _unauthorizedController.add(null);
+              }
+              return handler.next(retryErr);
             } catch (_) {}
           }
           if (status == 401) {
             final prefs = await SharedPreferences.getInstance();
             await prefs.remove(AdminApiConfig.tokenKey);
+            _unauthorizedController.add(null);
           }
           debugPrint('[KaptonLab Admin API] ${opts.method} ${opts.uri}: $status ${e.message}');
           return handler.next(e);

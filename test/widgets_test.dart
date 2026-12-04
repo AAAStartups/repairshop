@@ -449,7 +449,7 @@ void main() {
         tester,
         const WarrantyCertificateScreen(orderId: 'QF-89421', deviceName: 'iPhone 16 Pro', amount: 4999),
       );
-      expect(find.text('quickfix. Hardware Pass'), findsOneWidget);
+      expect(find.text('kaptonlab. Hardware Pass'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Copy Pass ID'), 200);
       expect(find.text('Copy Pass ID'), findsOneWidget);
     });

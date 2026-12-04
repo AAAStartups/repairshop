@@ -127,6 +127,16 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                                 ref.read(staffAuthProvider.notifier).directLogin(_phoneCtrl.text);
                               },
                       ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: auth.isLoading
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                ref.read(staffAuthProvider.notifier).sendOtp(_phoneCtrl.text);
+                              },
+                        child: const Text('Or verify with 6-digit OTP'),
+                      ),
                     ] else ...[
                       Text(
                         'Enter 6-digit OTP sent to ${auth.pendingPhone}',

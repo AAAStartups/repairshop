@@ -64,7 +64,7 @@ class AuthController extends StateNotifier<AuthState> {
       } else {
         state = state.copyWith(
           isLoading: false,
-          error: 'Failed to send verification code. Please check your number.',
+          error: _repo.lastError ?? 'Failed to send verification code. Please check your number.',
         );
       }
     } catch (e) {
@@ -92,7 +92,7 @@ class AuthController extends StateNotifier<AuthState> {
       } else {
         state = state.copyWith(
           isLoading: false,
-          error: 'Invalid verification code. Please try again.',
+          error: _repo.lastError ?? 'Invalid verification code. Please try again.',
         );
         return false;
       }
@@ -108,16 +108,19 @@ class AuthController extends StateNotifier<AuthState> {
     if (updated != null) {
       state = state.copyWith(
         isLoading: false,
-        user: updated.copyWith(
+        user: UserModel(
+          uid: updated.uid,
+          phone: updated.phone.isNotEmpty ? updated.phone : (state.user?.phone ?? ''),
           name: updated.name ?? state.user?.name,
           email: updated.email,
+          createdAt: state.user?.createdAt ?? updated.createdAt,
         ),
       );
       return true;
     }
     state = state.copyWith(
       isLoading: false,
-      error: 'Unable to update profile right now. Please try again.',
+      error: _repo.lastError ?? 'Unable to update profile right now. Please try again.',
     );
     return false;
   }

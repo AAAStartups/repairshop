@@ -18,7 +18,11 @@ class MainShell extends ConsumerWidget {
     final activeCount = bookingsAsync.whenOrNull(
           data: (list) => list.where((b) {
             final s = (b['status'] ?? '').toString().toUpperCase();
-            return s != 'DELIVERED' && s != 'CANCELLED';
+            return s != 'DELIVERED' &&
+                s != 'DELIVERED_AND_VERIFIED' &&
+                s != 'PAYMENT_COMPLETED' &&
+                s != 'COMPLETED' &&
+                s != 'CANCELLED';
           }).length,
         ) ??
         0;
@@ -64,7 +68,7 @@ class MainShell extends ConsumerWidget {
                           ),
                           child: const Center(
                             child: Text(
-                              'QF',
+                              'KL',
                               style: TextStyle(
                                 fontFamily: 'SpaceGrotesk',
                                 fontSize: 15,
@@ -87,7 +91,7 @@ class MainShell extends ConsumerWidget {
                                 color: context.qfTextPrimary,
                               ),
                               children: const [
-                                TextSpan(text: 'quickfix'),
+                                TextSpan(text: 'kaptonlab'),
                                 TextSpan(
                                   text: '.',
                                   style: TextStyle(color: AppColors.accent),

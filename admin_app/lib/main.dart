@@ -12,20 +12,33 @@ void main() {
   runApp(const ProviderScope(child: QuickFixAdminApp()));
 }
 
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
 final _adminRouterProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(adminAuthProvider);
+  final refreshNotifier = _RouterRefreshNotifier();
+  ref.listen<AdminAuthState>(adminAuthProvider, (_, __) => refreshNotifier.refresh());
+  ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
     initialLocation: '/login',
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final auth = ref.read(adminAuthProvider);
       if (auth.isInitializing) return null;
       final loggedIn = auth.isAuthenticated;
-      final onLogin = state.matchedLocation == '/login';
+      final loc = state.matchedLocation;
+      final onLogin = loc == '/login';
       if (!loggedIn && !onLogin) return '/login';
-      if (loggedIn && onLogin) return '/console';
+      if (loggedIn && (onLogin || loc == '/')) return '/console';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/',
+        redirect: (_, __) => '/console',
+      ),
       GoRoute(
         path: '/login',
         builder: (_, __) => const AdminLoginScreen(),

@@ -8,17 +8,26 @@ interface RateLimitOptions {
   max: number;
   /** Sliding/fixed window duration in milliseconds */
   windowMs: number;
-  /** Optional custom key suffix; defaults to client IP */
+  /** Optional custom key suffix; defaults to trusted client IP */
   keyFn?: (req: Request) => string;
 }
 
 export function getClientIp(req: Request): string {
+  // On Cloudflare Workers / Proxies, cf-connecting-ip is set by the edge and cannot be spoofed by clients
+  const cfIp = req.headers["cf-connecting-ip"];
+  if (typeof cfIp === "string" && cfIp.trim()) {
+    return cfIp.trim();
+  }
+  if (Array.isArray(cfIp) && cfIp.length > 0 && cfIp[0].trim()) {
+    return cfIp[0].trim();
+  }
+
   const xff = req.headers["x-forwarded-for"];
   if (typeof xff === "string" && xff.trim()) {
     return xff.split(",")[0].trim();
   }
-  if (Array.isArray(xff) && xff.length > 0) {
-    return xff[0].trim();
+  if (Array.isArray(xff) && xff.length > 0 && xff[0].trim()) {
+    return xff[0].split(",")[0].trim();
   }
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
@@ -37,21 +46,15 @@ async function incrementUpstash(key: string, windowMs: number): Promise<{ count:
       },
       body: JSON.stringify([
         ["INCR", key],
+        ["PEXPIRE", key, windowMs, "NX"],
         ["PTTL", key],
       ]),
     });
     if (!resp.ok) return null;
     const data = (await resp.json()) as Array<{ result?: number }>;
     const count = Number(data?.[0]?.result ?? 1);
-    let ttlMs = Number(data?.[1]?.result ?? -1);
-    if (count === 1 || ttlMs < 0) {
-      await fetch(`${url.replace(/\/+$/, "")}/pexpire/${encodeURIComponent(key)}/${windowMs}`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      ttlMs = windowMs;
-    }
-    return { count, ttlMs };
+    const ttlMs = Number(data?.[2]?.result ?? windowMs);
+    return { count, ttlMs: ttlMs > 0 ? ttlMs : windowMs };
   } catch {
     return null;
   }
@@ -107,7 +110,6 @@ export function rateLimit({ prefix, max, windowMs, keyFn }: RateLimitOptions) {
 
       return next();
     } catch {
-      // Fail-open on rate-limiter infrastructure errors so legitimate traffic is not blocked
       return next();
     }
   };

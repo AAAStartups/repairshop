@@ -9,11 +9,28 @@ export const adminRouter = Router();
 adminRouter.use(authenticate, requireRole("ADMIN"));
 
 function slugify(input: string): string {
-  return input
+  const slug = input
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  return slug || `item-${Date.now().toString(36)}`;
+}
+
+function handleAdminError(res: Response, error: any, defaultStatus = 400) {
+  if (error?.code === "P2025") {
+    return res.status(404).json({ success: false, message: "Requested record was not found" });
+  }
+  if (error?.code === "P2002") {
+    return res.status(409).json({ success: false, message: "A record with this identifier already exists" });
+  }
+  if (error?.code === "P2003") {
+    return res.status(400).json({ success: false, message: "Referenced parent record does not exist" });
+  }
+  return res.status(defaultStatus).json({
+    success: false,
+    message: error?.errors?.[0]?.message || error?.message || "Request failed",
+  });
 }
 
 // GET /api/admin/overview - Operational KPIs
@@ -121,7 +138,7 @@ adminRouter.get("/orders", async (req: AuthenticatedRequest, res: Response) => {
         id: b.id,
         bookingNumber: b.bookingNumber,
         device: `${b.deviceModel.brand.name} ${b.deviceModel.name}`,
-        customerName: b.user.fullName || "QuickFix Customer",
+        customerName: b.user.fullName || "KaptonLab Customer",
         customerPhone: b.user.phoneNumber,
         address: `${b.address.addressLine1}, ${b.address.city} - ${b.address.postalCode}`,
         city: b.address.city,
@@ -187,11 +204,33 @@ adminRouter.patch("/orders/:id/assign-tech", async (req: AuthenticatedRequest, r
   }
 });
 
-const updateOrderStatusSchema = z.object({
-  status: z.string().trim().min(1).optional(),
-  paymentStatus: z.enum(["PENDING", "PAID", "PARTIAL", "REFUNDED"]).optional(),
-  advancePaid: z.number().min(0).optional(),
-});
+const ALLOWED_ORDER_STATUSES = [
+  "BOOKING_CONFIRMED",
+  "TECH_ASSIGNED",
+  "EN_ROUTE_TO_PICKUP",
+  "PICKUP_INSPECTION",
+  "DEVICE_SEALED",
+  "IN_TRANSIT_TO_LAB",
+  "LAB_DIAGNOSTICS",
+  "REPAIR_IN_PROGRESS",
+  "QC_TESTING",
+  "DISPATCHED_FOR_RETURN",
+  "DELIVERED",
+  "DELIVERED_AND_VERIFIED",
+  "PAYMENT_COMPLETED",
+  "CANCELLED",
+] as const;
+
+const updateOrderStatusSchema = z
+  .object({
+    status: z.enum(ALLOWED_ORDER_STATUSES).optional(),
+    paymentStatus: z.enum(["PENDING", "PAID", "PARTIAL", "REFUNDED"]).optional(),
+    advancePaid: z.number().min(0).optional(),
+  })
+  .refine(
+    (d) => d.status !== undefined || d.paymentStatus !== undefined || d.advancePaid !== undefined,
+    { message: "Provide status, paymentStatus, or advancePaid to update" }
+  );
 
 // PATCH /api/admin/orders/:id/status - Admin order status & payment control
 adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: Response) => {
@@ -201,28 +240,64 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
 
     const booking = await prisma.booking.findFirst({
       where: { OR: [{ id }, { bookingNumber: id.toUpperCase() }] },
+      include: { timelineEvents: { orderBy: { stageIndex: "asc" } } },
     });
     if (!booking) return res.status(404).json({ success: false, message: "Order not found" });
 
-    const updated = await prisma.booking.update({
-      where: { id: booking.id },
-      data: {
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.paymentStatus ? { paymentStatus: data.paymentStatus } : {}),
-        ...(data.advancePaid !== undefined ? { advancePaid: data.advancePaid } : {}),
-      },
-    });
+    const effectivePaymentStatus =
+      data.paymentStatus ??
+      (data.status === "PAYMENT_COMPLETED" && booking.paymentStatus === "PENDING"
+        ? "PAID"
+        : undefined);
 
-    if (data.status === "CANCELLED") {
-      await prisma.orderTimelineEvent.updateMany({
-        where: { bookingId: booking.id },
-        data: { isCurrent: false },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          ...(data.status ? { status: data.status } : {}),
+          ...(effectivePaymentStatus ? { paymentStatus: effectivePaymentStatus } : {}),
+          ...(data.advancePaid !== undefined ? { advancePaid: data.advancePaid } : {}),
+        },
       });
-    }
+
+      if (data.status === "CANCELLED") {
+        await tx.orderTimelineEvent.updateMany({
+          where: { bookingId: booking.id, isCurrent: true },
+          data: { isCurrent: false },
+        });
+      } else if (data.status === "PAYMENT_COMPLETED") {
+        await tx.orderTimelineEvent.updateMany({
+          where: { bookingId: booking.id },
+          data: { isCompleted: true, isCurrent: false },
+        });
+        await tx.orderTimelineEvent.updateMany({
+          where: { bookingId: booking.id, stageIndex: 12 },
+          data: { isCompleted: true, isCurrent: true, timestamp: new Date() },
+        });
+      } else if (data.status) {
+        const target = booking.timelineEvents.find((e) => e.stageCode === data.status);
+        if (target) {
+          await tx.orderTimelineEvent.updateMany({
+            where: { bookingId: booking.id, stageIndex: { lt: target.stageIndex } },
+            data: { isCompleted: true, isCurrent: false },
+          });
+          await tx.orderTimelineEvent.updateMany({
+            where: { bookingId: booking.id, stageIndex: target.stageIndex },
+            data: { isCompleted: false, isCurrent: true, timestamp: new Date() },
+          });
+          await tx.orderTimelineEvent.updateMany({
+            where: { bookingId: booking.id, stageIndex: { gt: target.stageIndex } },
+            data: { isCompleted: false, isCurrent: false },
+          });
+        }
+      }
+
+      return saved;
+    });
 
     return res.json({ success: true, order: updated });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -256,8 +331,16 @@ adminRouter.get("/technicians", async (_req: AuthenticatedRequest, res: Response
 
 const createTechSchema = z.object({
   fullName: z.string().trim().min(2).max(80),
-  phoneNumber: z.string().trim().min(10).max(20),
-  vehicleType: z.string().trim().min(2).max(80).default("QuickFix Express EV"),
+  phoneNumber: z
+    .string()
+    .trim()
+    .min(10)
+    .max(20)
+    .refine((v) => {
+      const len = v.replace(/\D/g, "").length;
+      return len >= 10 && len <= 15;
+    }, "Enter a valid phone number"),
+  vehicleType: z.string().trim().min(2).max(80).default("KaptonLab Express EV"),
   role: z.enum(["TECHNICIAN", "ADMIN"]).default("TECHNICIAN"),
 });
 
@@ -268,8 +351,8 @@ adminRouter.post("/technicians", async (req: AuthenticatedRequest, res: Response
     const normalizedPhone =
       digits.length === 10
         ? `+91${digits}`
-        : data.phoneNumber.startsWith("+")
-          ? data.phoneNumber
+        : digits.length === 11 && digits.startsWith("0")
+          ? `+91${digits.slice(1)}`
           : `+${digits}`;
 
     const [tech] = await prisma.$transaction([
@@ -310,7 +393,7 @@ adminRouter.post("/technicians", async (req: AuthenticatedRequest, res: Response
       technician: tech,
     });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -325,13 +408,38 @@ adminRouter.patch("/technicians/:id", async (req: AuthenticatedRequest, res: Res
   try {
     const { id } = req.params;
     const data = updateTechSchema.parse(req.body);
-    const tech = await prisma.technician.update({
-      where: { id },
-      data,
+    const existing = await prisma.technician.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: "Technician not found" });
+    }
+
+    const tech = await prisma.$transaction(async (tx) => {
+      const updated = await tx.technician.update({
+        where: { id },
+        data,
+      });
+
+      if (data.isActive !== undefined) {
+        const digits = existing.phoneNumber.replace(/\D/g, "");
+        const last10 = digits.slice(-10);
+        const candidates = Array.from(
+          new Set([existing.phoneNumber, `+91${last10}`, `91${last10}`, last10])
+        );
+        await tx.user.updateMany({
+          where: { phoneNumber: { in: candidates } },
+          data: {
+            isVerified: data.isActive,
+            ...(data.isActive === false ? { tokenVersion: { increment: 1 } } : {}),
+          },
+        });
+      }
+
+      return updated;
     });
+
     return res.json({ success: true, technician: tech });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -350,7 +458,7 @@ adminRouter.get("/customers", async (_req: AuthenticatedRequest, res: Response) 
       success: true,
       customers: users.map((u) => ({
         id: u.id,
-        fullName: u.fullName || "QuickFix Member",
+        fullName: u.fullName || "KaptonLab Member",
         phoneNumber: u.phoneNumber,
         email: u.email,
         role: u.role,
@@ -394,7 +502,12 @@ adminRouter.get("/catalog/summary", async (_req: AuthenticatedRequest, res: Resp
 const createBrandSchema = z.object({
   name: z.string().trim().min(1).max(60),
   popularity: z.number().int().min(0).max(1000).default(50),
-  logoUrl: z.string().trim().optional(),
+  logoUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((u) => u.startsWith("https://"), "Logo URL must start with https://")
+    .optional(),
 });
 
 adminRouter.post("/brands", async (req: AuthenticatedRequest, res: Response) => {
@@ -411,7 +524,7 @@ adminRouter.post("/brands", async (req: AuthenticatedRequest, res: Response) => 
     });
     return res.status(201).json({ success: true, brand });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -430,7 +543,7 @@ adminRouter.patch("/brands/:id", async (req: AuthenticatedRequest, res: Response
     });
     return res.json({ success: true, brand });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -487,7 +600,7 @@ adminRouter.post("/models", async (req: AuthenticatedRequest, res: Response) => 
     });
     return res.status(201).json({ success: true, model });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -507,7 +620,7 @@ adminRouter.patch("/models/:id", async (req: AuthenticatedRequest, res: Response
     });
     return res.json({ success: true, model });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -539,12 +652,13 @@ adminRouter.post("/repairs", async (req: AuthenticatedRequest, res: Response) =>
     const repair = await prisma.repairService.create({
       data: {
         ...data,
+        category: data.category.toUpperCase(),
         isActive: true,
       },
     });
     return res.status(201).json({ success: true, repair });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });
 
@@ -567,6 +681,6 @@ adminRouter.patch("/repairs/:id", async (req: AuthenticatedRequest, res: Respons
     });
     return res.json({ success: true, repair });
   } catch (error: any) {
-    return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    return handleAdminError(res, error);
   }
 });

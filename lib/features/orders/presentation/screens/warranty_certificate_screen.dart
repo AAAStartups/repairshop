@@ -100,7 +100,7 @@ class WarrantyCertificateScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'quickfix. Hardware Pass',
+                                      'kaptonlab. Hardware Pass',
                                       style: TextStyle(
                                         fontFamily: 'SpaceGrotesk',
                                         fontSize: 16.5,
@@ -156,7 +156,7 @@ class WarrantyCertificateScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'SERIAL: QF-WAR-${orderId.replaceAll("QF-", "")}',
+                            'SERIAL: KL-WAR-${orderId.replaceAll("QF-", "")}',
                             style: const TextStyle(
                               fontFamily: 'SpaceMono',
                               fontSize: 11,
@@ -297,7 +297,7 @@ class WarrantyCertificateScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      'QuickFix Lab QA Manager',
+                                      'KaptonLab QA Manager',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -321,7 +321,7 @@ class WarrantyCertificateScreen extends StatelessWidget {
                                   ),
                                   child: Center(
                                     child: Text(
-                                      'QUICKFIX\nSEAL',
+                                      'KAPTONLAB\nSEAL',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 9,
@@ -354,7 +354,7 @@ class WarrantyCertificateScreen extends StatelessWidget {
                       height: 50,
                       fontSize: 13.5,
                       onPressed: () {
-                        final serial = 'QF-WAR-${orderId.replaceAll("QF-", "")}';
+                        final serial = 'KL-WAR-${orderId.replaceAll("QF-", "")}';
                         Clipboard.setData(ClipboardData(text: serial));
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(

@@ -13,12 +13,24 @@ orderRouter.get(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const filter = typeof req.query.filter === "string" ? req.query.filter.trim() : "active";
-      const whereClause =
+      const myTech = await prisma.technician.findUnique({
+        where: { phoneNumber: req.user!.phoneNumber },
+      });
+
+      const statusClause =
         filter === "completed"
           ? { status: "PAYMENT_COMPLETED" }
           : { status: { notIn: ["CANCELLED", "PAYMENT_COMPLETED"] } };
 
-      const [bookings, topTech, myTech] = await Promise.all([
+      const whereClause =
+        req.user!.role === "TECHNICIAN" && myTech
+          ? {
+              ...statusClause,
+              OR: [{ assignedTechId: myTech.id }, { assignedTechId: null }],
+            }
+          : statusClause;
+
+      const [bookings, topTech] = await Promise.all([
         prisma.booking.findMany({
           where: whereClause,
           orderBy: { createdAt: "desc" },
@@ -35,9 +47,6 @@ orderRouter.get(
         prisma.technician.findFirst({
           where: { isActive: true },
           orderBy: { rating: "desc" },
-        }),
-        prisma.technician.findUnique({
-          where: { phoneNumber: req.user!.phoneNumber },
         }),
       ]);
 
@@ -63,7 +72,7 @@ orderRouter.get(
         id: b.id,
         bookingNumber: b.bookingNumber,
         device: `${b.deviceModel.brand.name} ${b.deviceModel.name}`,
-        customerName: b.user.fullName || "QuickFix Customer",
+        customerName: b.user.fullName || "KaptonLab Customer",
         customerPhone: b.user.phoneNumber,
         address: `${b.address.addressLine1}, ${b.address.city} - ${b.address.postalCode}`,
         city: b.address.city,
@@ -109,7 +118,7 @@ orderRouter.get(
             phone: activeTech.phoneNumber,
             rating: activeTech.rating,
             totalJobs: activeTech.totalJobs,
-            vehicle: activeTech.vehicleType || "QuickFix Express Unit",
+            vehicle: activeTech.vehicleType || "KaptonLab Express Unit",
           }
         : null,
       jobs,
@@ -144,8 +153,20 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
     if (!isStaff && booking.userId !== req.user!.userId) {
       return res.status(403).json({ success: false, message: "Access denied for this order" });
     }
+    if (req.user!.role === "TECHNICIAN" && booking.assignedTechId) {
+      const myTech = await prisma.technician.findUnique({
+        where: { phoneNumber: req.user!.phoneNumber },
+      });
+      if (myTech && booking.assignedTechId !== myTech.id) {
+        return res.status(403).json({ success: false, message: "Order is assigned to another technician" });
+      }
+    }
 
     const currentStage = booking.timelineEvents.find((t) => t.isCurrent) || booking.timelineEvents[0];
+    const warrantyDays =
+      booking.repairItems.length > 0
+        ? Math.max(...booking.repairItems.map((r) => r.warrantyDays))
+        : 180;
 
     return res.json({
       success: true,
@@ -184,9 +205,9 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
           timestamp: t.timestamp,
         })),
         warrantyCertificate: {
-          durationDays: 180,
-          title: "180-Day QuickFix Diamond Warranty",
-          coverage: "All replaced OEM panels, batteries, and charging boards.",
+          durationDays: warrantyDays,
+          title: `${warrantyDays}-Day KaptonLab ${warrantyDays >= 180 ? "Diamond" : "Care"} Warranty`,
+          coverage: "All replaced panels, batteries, and charging boards.",
         },
       },
       currentStage: {
@@ -228,6 +249,14 @@ orderRouter.post(
     if (!booking) {
       return res.status(404).json({ success: false, message: "Order not found in database" });
     }
+    if (req.user!.role === "TECHNICIAN" && booking.assignedTechId) {
+      const myTech = await prisma.technician.findUnique({
+        where: { phoneNumber: req.user!.phoneNumber },
+      });
+      if (myTech && booking.assignedTechId !== myTech.id) {
+        return res.status(403).json({ success: false, message: "Order is assigned to another technician" });
+      }
+    }
     if (booking.status === "CANCELLED") {
       return res.status(400).json({ success: false, message: "Cannot advance a cancelled order" });
     }
@@ -236,54 +265,82 @@ orderRouter.post(
     const checklistSummary = body.checklistSummary || "";
 
     const currentEvent = booking.timelineEvents.find((e) => e.isCurrent);
-    if (!currentEvent || currentEvent.stageIndex >= 12) {
+    if (!currentEvent || (currentEvent.stageIndex >= 12 && currentEvent.isCompleted)) {
       return res.json({ success: true, message: "Order is already at final completed stage", stageIndex: 12 });
     }
 
     const nextIndex = currentEvent.stageIndex + 1;
     const nextEvent = booking.timelineEvents.find((e) => e.stageIndex === nextIndex);
 
-    // Update current to completed
-    await prisma.orderTimelineEvent.update({
-      where: { id: currentEvent.id },
-      data: { isCompleted: true, isCurrent: false },
-    });
+    if (!nextEvent) {
+      await prisma.$transaction([
+        prisma.orderTimelineEvent.update({
+          where: { id: currentEvent.id },
+          data: { isCompleted: true, isCurrent: true },
+        }),
+        prisma.booking.update({
+          where: { id: booking.id },
+          data: { status: "PAYMENT_COMPLETED", paymentStatus: "PAID" },
+        }),
+      ]);
+      return res.json({ success: true, message: "Order is already at final completed stage", stageIndex: 12 });
+    }
 
-    let updatedNextEvent = nextEvent;
-    if (nextEvent) {
-      const verificationParts = [
-        sealCode ? `Seal ${sealCode}` : "",
-        checklistSummary || "",
-      ].filter(Boolean);
-      const updatedDesc =
-        verificationParts.length > 0
-          ? `${nextEvent.description} (${verificationParts.join(" • ")})`
-          : nextEvent.description;
+    const verificationParts = [
+      sealCode ? `Seal ${sealCode}` : "",
+      checklistSummary || "",
+    ].filter(Boolean);
+    const updatedDesc =
+      verificationParts.length > 0
+        ? `${nextEvent.description} (${verificationParts.join(" • ")})`
+        : nextEvent.description;
+    const isFinalStage = nextIndex >= 12 || nextEvent.stageCode === "PAYMENT_COMPLETED";
 
-      updatedNextEvent = await prisma.orderTimelineEvent.update({
+    const updatedNextEvent = await prisma.$transaction(async (tx) => {
+      await tx.orderTimelineEvent.updateMany({
+        where: { bookingId: booking.id, isCurrent: true },
+        data: { isCompleted: true, isCurrent: false },
+      });
+
+      const nextRow = await tx.orderTimelineEvent.update({
         where: { id: nextEvent.id },
         data: {
-          isCompleted: false,
+          isCompleted: isFinalStage,
           isCurrent: true,
           description: updatedDesc,
           timestamp: new Date(),
         },
       });
 
-      await prisma.booking.update({
+      await tx.booking.update({
         where: { id: booking.id },
-        data: { status: nextEvent.stageCode },
+        data: {
+          status: nextEvent.stageCode,
+          ...(isFinalStage ? { paymentStatus: "PAID" } : {}),
+        },
       });
-    }
+
+      if (isFinalStage && booking.assignedTechId) {
+        await tx.technician.update({
+          where: { id: booking.assignedTechId },
+          data: { totalJobs: { increment: 1 } },
+        });
+      }
+
+      return nextRow;
+    });
 
     return res.json({
       success: true,
-      message: `Advanced to stage ${nextIndex}: ${updatedNextEvent?.title}`,
+      message: `Advanced to stage ${nextIndex}: ${updatedNextEvent.title}`,
       newStageIndex: nextIndex,
-      stageTitle: updatedNextEvent?.title,
+      stageTitle: updatedNextEvent.title,
       advancedStage: updatedNextEvent,
     });
   } catch (error: any) {
+    if (error?.name === "ZodError" || Array.isArray(error?.errors)) {
+      return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+    }
     return res.status(500).json({ success: false, message: error.message });
   }
 });

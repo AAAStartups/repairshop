@@ -25,7 +25,6 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
   late final AnimationController _pulseCtrl;
   Timer? _autoSyncTimer;
   DateTime _lastSynced = DateTime.now();
-  bool _isAdvancing = false;
   bool _reduceMotion = false;
   final Map<int, bool> _phaseExpandedOverride = {};
 
@@ -87,7 +86,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     },
     {
       'title': 'Packed with Warranty Certificate',
-      'sub': '180-day QuickFix guarantee certificate enclosed in box',
+      'sub': 'Up to 180-day KaptonLab guarantee certificate enclosed in box',
       'icon': Icons.inventory_2_rounded,
     },
     {
@@ -114,7 +113,10 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
       final current = ref.read(orderTrackingProvider(widget.orderId)).valueOrNull;
       final stage = (current?['currentStageIndex'] as int?) ?? 1;
       final status = (current?['status'] ?? '').toString().toUpperCase();
-      if (stage < 12 && status != 'CANCELLED') {
+      if (stage < 12 &&
+          status != 'CANCELLED' &&
+          status != 'PAYMENT_COMPLETED' &&
+          status != 'DELIVERED_AND_VERIFIED') {
         ref.invalidate(orderTrackingProvider(widget.orderId));
         if (mounted) setState(() => _lastSynced = DateTime.now());
       }
@@ -158,27 +160,10 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     );
   }
 
-  Future<void> _handleAdvanceStage() async {
-    setState(() => _isAdvancing = true);
-    final success = await ref.read(trackingRepositoryProvider).advanceStage(widget.orderId);
-    if (mounted) {
-      ref.invalidate(orderTrackingProvider(widget.orderId));
-      setState(() => _isAdvancing = false);
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Order advanced to the next milestone in real-time.'),
-            backgroundColor: AppColors.primary,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    }
-  }
-
   void _showDoorstepPaymentModal(BuildContext context, Map<String, dynamic>? order) {
-    final total = order?['totalAmount'] != null ? '₹${(order!['totalAmount'] as num).toInt()}' : '₹3,899';
-    final device = order?['device'] ?? 'Smartphone';
+    final amountVal = (order?['totalAmount'] as num?)?.toInt() ?? 0;
+    final total = amountVal > 0 ? '₹$amountVal' : 'Price on Inspection';
+    final device = (order?['device'] ?? order?['deviceName'] ?? 'Smartphone').toString();
 
     showModalBottomSheet(
       context: context,
@@ -423,14 +408,44 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
       );
     }
 
-    final currentStageIndex = (order['currentStageIndex'] as int?) ?? 1;
-    final totalAmount = '₹${(order['totalAmount'] as num? ?? 0).toInt()}';
-    final device = (order['device'] as String?) ?? 'Device';
+    final currentStageIndex =
+        (order['currentStageIndex'] as int?) ?? (order['currentStage'] as int?) ?? 1;
+    final statusUpper = (order['status'] ?? '').toString().toUpperCase();
+    final isCancelled = statusUpper == 'CANCELLED';
+    final isCompleted = statusUpper == 'PAYMENT_COMPLETED' ||
+        statusUpper == 'DELIVERED_AND_VERIFIED' ||
+        statusUpper == 'DELIVERED' ||
+        statusUpper == 'COMPLETED';
+    final paymentStatus = (order['paymentStatus'] ?? 'PENDING').toString().toUpperCase();
+    final amountNum = (order['totalAmount'] as num?)?.toInt() ?? 0;
+    final totalAmount = amountNum > 0 ? '₹$amountNum' : 'Quote Pending';
+    final device = (order['device'] ?? order['deviceName'] ?? 'Device').toString();
     final tech = order['technician'];
-    final techName = (tech?['name'] ?? 'Assigned Specialist').toString();
-    final techVehicle = (tech?['vehicle'] ?? 'QuickFix Express Unit').toString();
+    final techName = (tech?['name'] ?? order['technicianName'] ?? 'Assigned Specialist').toString();
+    final techVehicle = (tech?['vehicle'] ?? 'KaptonLab Express Unit').toString();
     final techRating = (tech?['rating'] as num?)?.toDouble() ?? 4.9;
-    final activeStage = _defaultStages[(currentStageIndex - 1).clamp(0, _defaultStages.length - 1)];
+
+    final rawTimeline = (order['timeline'] as List<dynamic>?) ?? const [];
+    final List<Map<String, dynamic>> resolvedStages = List.generate(_defaultStages.length, (i) {
+      final fallback = _defaultStages[i];
+      if (i < rawTimeline.length && rawTimeline[i] is Map) {
+        final item = rawTimeline[i] as Map;
+        return {
+          'title': (item['title'] ?? fallback['title']).toString(),
+          'sub': (item['description'] ?? fallback['sub']).toString(),
+          'icon': fallback['icon'],
+          'isCompleted': item['isCompleted'] == true,
+          'isCurrent': item['isCurrent'] == true,
+        };
+      }
+      return {
+        ...fallback,
+        'isCompleted': !isCancelled && ((i + 1) < currentStageIndex || isCompleted),
+        'isCurrent': !isCancelled && !isCompleted && (i + 1) == currentStageIndex,
+      };
+    });
+
+    final activeStage = resolvedStages[(currentStageIndex - 1).clamp(0, resolvedStages.length - 1)];
 
     return Scaffold(
       backgroundColor: context.qfBg,
@@ -458,7 +473,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
       ),
       body: RefreshIndicator(
         color: context.qfBrandHighlight,
-        onRefresh: () async => ref.invalidate(orderTrackingProvider(widget.orderId)),
+        onRefresh: () async => ref.refresh(orderTrackingProvider(widget.orderId).future),
         child: QFResponsiveContainer(
           maxWidth: 820,
           child: ListView(
@@ -490,9 +505,14 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: AppColors.successTextDark.withValues(alpha: 0.14),
+                              color: (isCancelled
+                                      ? AppColors.error
+                                      : AppColors.successTextDark)
+                                  .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.successTextDark),
+                              border: Border.all(
+                                color: isCancelled ? AppColors.error : AppColors.successTextDark,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -501,20 +521,24 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                                   child: Container(
                                     width: 7,
                                     height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.successTextDark,
+                                    decoration: BoxDecoration(
+                                      color: isCancelled ? AppColors.error : AppColors.successTextDark,
                                       shape: BoxShape.circle,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'STAGE $currentStageIndex OF 12 • LIVE',
-                                  style: const TextStyle(
+                                  isCancelled
+                                      ? 'ORDER CANCELLED'
+                                      : (isCompleted
+                                          ? 'REPAIR COMPLETED • VERIFIED'
+                                          : 'STAGE $currentStageIndex OF 12 • LIVE'),
+                                  style: TextStyle(
                                     fontFamily: 'SpaceMono',
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.successTextDark,
+                                    color: isCancelled ? AppColors.error : AppColors.successTextDark,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
@@ -541,7 +565,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        activeStage['title'] as String,
+                        isCancelled ? 'Repair Order Cancelled' : (activeStage['title'] as String),
                         style: const TextStyle(
                           fontFamily: 'SpaceGrotesk',
                           fontSize: 21,
@@ -552,7 +576,9 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        activeStage['sub'] as String,
+                        isCancelled
+                            ? 'This booking was cancelled. No charges apply and you can schedule a new pickup anytime.'
+                            : (activeStage['sub'] as String),
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12.5,
@@ -564,10 +590,14 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
-                          value: (currentStageIndex / 12).clamp(0.05, 1.0),
+                          value: isCancelled
+                              ? 0.0
+                              : (isCompleted ? 1.0 : (currentStageIndex / 12).clamp(0.05, 1.0)),
                           minHeight: 5,
                           backgroundColor: Colors.white.withValues(alpha: 0.14),
-                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            isCancelled ? AppColors.error : AppColors.accent,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -606,7 +636,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                                 border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
                               ),
                               child: Text(
-                                'OTP ${(widget.orderId.hashCode.abs() % 9000) + 1000}',
+                                paymentStatus == 'PAID' ? 'PAID' : 'PAY POST-CHECK',
                                 style: const TextStyle(
                                   fontFamily: 'SpaceMono',
                                   fontSize: 10,
@@ -718,33 +748,73 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
 
               const SizedBox(height: 14),
 
-              // Action Bar
-              Row(
-                children: [
-                  Expanded(
-                    child: QFButton(
-                      label: 'Advance Stage',
-                      variant: QFButtonVariant.outlined,
-                      prefixIcon: Icons.fast_forward_rounded,
-                      height: 48,
-                      fontSize: 13,
-                      isLoading: _isAdvancing,
-                      onPressed: _isAdvancing ? null : _handleAdvanceStage,
+              // Customer Action Bar
+              if (isCancelled)
+                Row(
+                  children: [
+                    Expanded(
+                      child: QFButton(
+                        label: 'Back to Orders',
+                        variant: QFButtonVariant.outlined,
+                        prefixIcon: Icons.receipt_long_rounded,
+                        height: 48,
+                        fontSize: 13,
+                        onPressed: () => context.go('/orders'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: QFButton(
-                      label: 'Pay & Warranty',
-                      variant: QFButtonVariant.accent,
-                      prefixIcon: Icons.payments_rounded,
-                      height: 48,
-                      fontSize: 13,
-                      onPressed: () => _showDoorstepPaymentModal(context, order),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: QFButton(
+                        label: 'Book New Repair',
+                        variant: QFButtonVariant.accent,
+                        prefixIcon: Icons.add_circle_outline_rounded,
+                        height: 48,
+                        fontSize: 13,
+                        onPressed: () => context.push('/select-brand'),
+                      ),
                     ),
+                  ],
+                )
+              else if (isCompleted)
+                QFButton(
+                  label: 'View Digital Warranty & Invoice',
+                  variant: QFButtonVariant.accent,
+                  prefixIcon: Icons.verified_user_rounded,
+                  height: 48,
+                  fontSize: 13.5,
+                  onPressed: () => context.push(
+                    '/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=$amountNum',
                   ),
-                ],
-              ),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: QFButton(
+                        label: 'Refresh Telemetry',
+                        variant: QFButtonVariant.outlined,
+                        prefixIcon: Icons.sync_rounded,
+                        height: 48,
+                        fontSize: 13,
+                        onPressed: () {
+                          ref.invalidate(orderTrackingProvider(widget.orderId));
+                          setState(() => _lastSynced = DateTime.now());
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: QFButton(
+                        label: 'Pay & Warranty',
+                        variant: QFButtonVariant.accent,
+                        prefixIcon: Icons.payments_rounded,
+                        height: 48,
+                        fontSize: 13,
+                        onPressed: () => _showDoorstepPaymentModal(context, order),
+                      ),
+                    ),
+                  ],
+                ),
 
               const SizedBox(height: 18),
 
@@ -782,12 +852,14 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                 final phaseId = phase['id'] as int;
                 final start = phase['start'] as int;
                 final end = phase['end'] as int;
-                final phaseStages = _defaultStages.sublist(start, end);
+                final phaseStages = resolvedStages.sublist(start, end);
                 final activeOneBased = currentStageIndex;
-                final isPhaseDone = activeOneBased > end;
-                final isPhaseActive = activeOneBased >= (start + 1) && activeOneBased <= end;
+                final isPhaseDone = !isCancelled && (isCompleted || activeOneBased > end);
+                final isPhaseActive = !isCancelled && !isCompleted && activeOneBased >= (start + 1) && activeOneBased <= end;
                 final isExpanded = _phaseExpandedOverride[phaseId] ?? isPhaseActive;
-                final completedCount = (activeOneBased - 1 - start).clamp(0, phaseStages.length);
+                final completedCount = isCancelled
+                    ? 0
+                    : (isCompleted ? phaseStages.length : (activeOneBased - 1 - start).clamp(0, phaseStages.length));
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -905,8 +977,11 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                                 final stageIndex = globalIdx + 1;
                                 final stage = entry.value;
                                 final isLast = localIdx == phaseStages.length - 1;
-                                final isDone = stageIndex < currentStageIndex;
-                                final isActive = stageIndex == currentStageIndex;
+                                final isDone = !isCancelled &&
+                                    (stage['isCompleted'] == true || stageIndex < currentStageIndex || isCompleted);
+                                final isActive = !isCancelled &&
+                                    !isCompleted &&
+                                    (stage['isCurrent'] == true || stageIndex == currentStageIndex);
                                 final statusLabel =
                                     isDone ? 'Completed' : (isActive ? 'In progress' : 'Upcoming');
 
