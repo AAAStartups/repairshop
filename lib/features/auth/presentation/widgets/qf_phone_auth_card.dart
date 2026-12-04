@@ -18,7 +18,7 @@ class QFPhoneAuthCard extends ConsumerStatefulWidget {
   const QFPhoneAuthCard({
     super.key,
     this.title = 'Sign in with Mobile',
-    this.subtitle = 'Quick verification with one-time SMS passcode',
+    this.subtitle = 'Quick verification with WhatsApp or SMS OTP',
     this.verifyButtonLabel = 'Verify & Continue',
     this.onSuccess,
     this.onClose,

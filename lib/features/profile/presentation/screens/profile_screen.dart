@@ -441,7 +441,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       child: const QFPhoneAuthCard(
                         title: 'Sign in with Mobile',
-                        subtitle: 'Quick verification with one-time SMS passcode',
+                        subtitle: 'Quick verification with WhatsApp or SMS OTP',
                         verifyButtonLabel: 'Verify & Sign In',
                       ),
                     ),

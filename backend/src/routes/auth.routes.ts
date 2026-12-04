@@ -46,13 +46,134 @@ function hashOtp(code: string, phoneNumber: string, portal: string): string {
   return crypto.createHash("sha256").update(`${portal}:${phoneNumber}:${code}`).digest("hex");
 }
 
-function hasExternalSmsProvider(): boolean {
-  return Boolean(process.env.MSG91_AUTH_KEY || process.env.TWILIO_ACCOUNT_SID);
+type OtpChannel = "whatsapp" | "sms" | "dev";
+
+function getWhatsAppConfig(): {
+  accessToken: string;
+  phoneNumberId: string;
+  graphVersion: string;
+  templateName: string;
+  templateLang: string;
+  templateHasButton: boolean;
+} | null {
+  if (process.env.DISABLE_WHATSAPP_OTP === "true") return null;
+  const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
+  if (!accessToken || !phoneNumberId) return null;
+  return {
+    accessToken,
+    phoneNumberId,
+    graphVersion: (process.env.WHATSAPP_GRAPH_VERSION || "v22.0").trim(),
+    templateName: (process.env.WHATSAPP_AUTH_TEMPLATE_NAME || "").trim(),
+    templateLang: (process.env.WHATSAPP_AUTH_TEMPLATE_LANG || "en_US").trim(),
+    templateHasButton: process.env.WHATSAPP_TEMPLATE_HAS_BUTTON !== "false",
+  };
 }
 
-async function dispatchSms(phoneNumber: string, code: string): Promise<void> {
+function hasExternalOtpProvider(): boolean {
+  return Boolean(
+    getWhatsAppConfig() ||
+      (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) ||
+      process.env.TWILIO_ACCOUNT_SID
+  );
+}
+
+async function sendWhatsAppOtp(
+  cfg: NonNullable<ReturnType<typeof getWhatsAppConfig>>,
+  phoneNumber: string,
+  code: string
+): Promise<void> {
+  const recipient = phoneNumber.replace(/\D/g, "");
+  const endpoint = `https://graph.facebook.com/${cfg.graphVersion}/${cfg.phoneNumberId}/messages`;
+
+  const payload = cfg.templateName
+    ? {
+        messaging_product: "whatsapp",
+        to: recipient,
+        type: "template",
+        template: {
+          name: cfg.templateName,
+          language: { code: cfg.templateLang },
+          components: [
+            {
+              type: "body",
+              parameters: [{ type: "text", text: code }],
+            },
+            ...(cfg.templateHasButton
+              ? [
+                  {
+                    type: "button",
+                    sub_type: "url",
+                    index: "0",
+                    parameters: [{ type: "text", text: code }],
+                  },
+                ]
+              : []),
+          ],
+        },
+      }
+    : {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "text",
+        text: {
+          preview_url: false,
+          body: `Your KaptonLab verification OTP is *${code}*. Valid for 5 minutes. Do not share this code with anyone.`,
+        },
+      };
+
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cfg.accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!resp.ok) {
+    let metaMessage = `HTTP ${resp.status}`;
+    let metaCode: number | undefined;
+    try {
+      const errJson = (await resp.json()) as {
+        error?: { message?: string; code?: number; error_data?: { details?: string } };
+      };
+      metaCode = errJson?.error?.code;
+      metaMessage =
+        errJson?.error?.error_data?.details ||
+        errJson?.error?.message ||
+        metaMessage;
+    } catch {}
+
+    if (metaCode === 131030) {
+      throw new Error(
+        `WhatsApp Sandbox (#131030): Add ${phoneNumber} to allowed test recipients in Meta API Setup.`
+      );
+    }
+    if (metaCode === 131047) {
+      throw new Error(
+        `WhatsApp Sandbox (#131047): Reply "Hi" to your Meta test WhatsApp number from ${phoneNumber} first, or set WHATSAPP_AUTH_TEMPLATE_NAME.`
+      );
+    }
+    if (resp.status === 401 || metaCode === 190) {
+      throw new Error(
+        "WhatsApp token expired or invalid. Generate a fresh WHATSAPP_ACCESS_TOKEN in Meta API Setup and update Worker secret."
+      );
+    }
+    throw new Error(`WhatsApp OTP failed: ${metaMessage}`);
+  }
+}
+
+async function dispatchOtp(phoneNumber: string, code: string): Promise<OtpChannel> {
+  const waCfg = getWhatsAppConfig();
+  if (waCfg) {
+    await sendWhatsAppOtp(waCfg, phoneNumber, code);
+    return "whatsapp";
+  }
+
   if (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
-    await fetch("https://control.msg91.com/api/v5/otp", {
+    const resp = await fetch("https://control.msg91.com/api/v5/otp", {
       method: "POST",
       headers: {
         authkey: process.env.MSG91_AUTH_KEY,
@@ -64,13 +185,21 @@ async function dispatchSms(phoneNumber: string, code: string): Promise<void> {
         otp: code,
       }),
     });
-    return;
+    if (!resp.ok) {
+      throw new Error(`SMS provider failed (${resp.status})`);
+    }
+    return "sms";
   }
-  console.log(`📲 [SMS GATEWAY] Issued OTP challenge for ${phoneNumber}`);
+
+  console.log(`📲 [DEV OTP] Issued dev OTP challenge for ${phoneNumber}`);
+  return "dev";
 }
 
 function allowDevOtp(): boolean {
-  return !hasExternalSmsProvider() && process.env.DISABLE_DEV_OTP !== "true";
+  return (
+    (!hasExternalOtpProvider() || process.env.ALLOW_DEV_OTP_FALLBACK === "true") &&
+    process.env.DISABLE_DEV_OTP !== "true"
+  );
 }
 
 async function issueOtpChallenge(phoneNumber: string, portal: "CUSTOMER" | "TECHNICIAN" | "ADMIN") {
@@ -87,8 +216,9 @@ async function issueOtpChallenge(phoneNumber: string, portal: "CUSTOMER" | "TECH
     return { rateLimited: true as const, retryAfterSeconds: 600 };
   }
 
-  const code = allowDevOtp() ? "123456" : String(crypto.randomInt(100000, 999999));
-  await prisma.otpChallenge.create({
+  const useDevCode = !hasExternalOtpProvider() && process.env.DISABLE_DEV_OTP !== "true";
+  const code = useDevCode ? "123456" : String(crypto.randomInt(100000, 999999));
+  const challenge = await prisma.otpChallenge.create({
     data: {
       phoneNumber,
       portal,
@@ -97,8 +227,13 @@ async function issueOtpChallenge(phoneNumber: string, portal: "CUSTOMER" | "TECH
     },
   });
 
-  await dispatchSms(phoneNumber, code);
-  return { rateLimited: false as const };
+  try {
+    const channel = await dispatchOtp(phoneNumber, code);
+    return { rateLimited: false as const, channel };
+  } catch (err) {
+    await prisma.otpChallenge.delete({ where: { id: challenge.id } }).catch(() => {});
+    throw err;
+  }
 }
 
 async function verifyOtpChallenge(
@@ -195,7 +330,11 @@ authRouter.post("/send-otp", sendOtpIpLimiter, async (req: Request, res: Respons
     }
     return res.json({
       success: true,
-      message: `OTP sent successfully to ${normalized}`,
+      channel: result.channel,
+      message:
+        result.channel === "whatsapp"
+          ? `OTP sent via WhatsApp to ${normalized}`
+          : `OTP sent successfully to ${normalized}`,
       expiresInSeconds: 300,
     });
   } catch (error: any) {
@@ -486,7 +625,11 @@ authRouter.post("/staff/send-otp", sendOtpIpLimiter, async (req: Request, res: R
 
     return res.json({
       success: true,
-      message: `Staff OTP sent to ${user.phoneNumber}`,
+      channel: result.channel,
+      message:
+        result.channel === "whatsapp"
+          ? `Staff OTP sent via WhatsApp to ${user.phoneNumber}`
+          : `Staff OTP sent to ${user.phoneNumber}`,
       expiresInSeconds: 300,
     });
   } catch (error: any) {
