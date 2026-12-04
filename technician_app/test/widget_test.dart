@@ -6,7 +6,7 @@ void main() {
   testWidgets('QuickFixTechApp renders StaffLoginScreen', (WidgetTester tester) async {
     await tester.pumpWidget(const ProviderScope(child: QuickFixTechApp()));
     await tester.pumpAndSettle();
-    expect(find.text('QuickFix Tech'), findsOneWidget);
+    expect(find.textContaining('kaptonlab', findRichText: true), findsWidgets);
     expect(find.text('Authorized Staff Sign In'), findsOneWidget);
   });
 }

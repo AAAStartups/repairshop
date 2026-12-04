@@ -6,7 +6,7 @@ void main() {
   testWidgets('QuickFixAdminApp renders AdminLoginScreen', (WidgetTester tester) async {
     await tester.pumpWidget(const ProviderScope(child: QuickFixAdminApp()));
     await tester.pumpAndSettle();
-    expect(find.text('QuickFix Admin'), findsOneWidget);
+    expect(find.textContaining('kaptonlab', findRichText: true), findsWidgets);
     expect(find.text('Admin Sign In'), findsOneWidget);
   });
 }

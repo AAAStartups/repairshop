@@ -38,6 +38,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         if: inputs.app == 'all' || inputs.app == matrix.app.key
         with:
+          flutter-version: '3.44.8'
           channel: stable
           cache: true
 
