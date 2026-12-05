@@ -538,11 +538,11 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('DOORSTEP LAB VAN'), findsOneWidget);
-        expect(find.text('30m'), findsOneWidget);
-        expect(find.text('42-Point'), findsOneWidget);
-        expect(find.text('₹0 Upfront'), findsOneWidget);
-        expect(find.text('Screen Glass'), findsOneWidget);
+        expect(find.text('OEM HARDWARE DIRECTORY'), findsOneWidget);
+        expect(find.text('1. Pick Your Brand'), findsOneWidget);
+        expect(find.text('PRECISION REPAIR MODULES'), findsOneWidget);
+        expect(find.text('2. What Needs Fixing?'), findsOneWidget);
+        expect(find.text('FREE 42-POINT DIAGNOSTIC'), findsOneWidget);
 
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

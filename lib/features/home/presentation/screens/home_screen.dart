@@ -262,11 +262,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // 2. Hardware-Studio Bento Hero Cluster + Live Search
+            // 2. Simple Hero + Direct Live Inline Search
             SliverToBoxAdapter(
               child: QFResponsiveContainer(
                 maxWidth: 1080,
-                padding: EdgeInsets.fromLTRB(20, 8, 20, isWide ? 18 : 12),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -274,13 +274,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       _buildActiveOrderBanner(context, activeBooking, isDark),
                       const SizedBox(height: 14),
                     ],
-                    _buildHeroBentoCluster(
-                      context,
-                      isDark: isDark,
-                      isWide: isWide,
-                      locState: locState,
-                      brands: brandsAsync.valueOrNull ?? _fallbackBrands,
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const KaptonLogoMark(size: 36),
+                            const SizedBox(width: 9),
+                            KaptonWordmark(fontSize: 22, dark: isDark),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: context.qfSurface,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: context.qfBorder),
+                          ),
+                          child: Text(
+                            '₹0 Advance • 180-Day Warranty',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: context.qfSuccessText,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 10),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Phone broken?\nFixed at your door in 30 mins.',
+                        style: AppTypography.display(dark: isDark).copyWith(
+                          fontSize: isWide ? 34 : 26,
+                          height: 1.12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildInlineSearchInput(context, isDark),
+                    if (_rawQuery.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _InlineSearchResults(
+                        rawQuery: _rawQuery,
+                        debouncedQuery: _debouncedQuery,
+                        brands: brandsAsync.valueOrNull ?? _fallbackBrands,
+                        onPickModel: _startModelFlow,
+                        onPickBrand: _startBrandFlow,
+                        onBrowseAll: () => _startCategoryFlow(null),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -593,282 +642,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildHeroBentoCluster(
-    BuildContext context, {
-    required bool isDark,
-    required bool isWide,
-    required UserLocationState locState,
-    required List<BrandModel> brands,
-  }) {
-    final heroMainCard = QFBentoTile(
-      tone: QFBentoTone.elevated,
-      borderRadius: 24,
-      padding: EdgeInsets.all(isWide ? 24 : 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const KaptonLogoMark(size: 36),
-                  const SizedBox(width: 9),
-                  KaptonWordmark(fontSize: 22, dark: isDark),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: context.qfSurfaceMuted,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: context.qfBorder),
-                ),
-                child: Text(
-                  '₹0 Advance • 180-Day Warranty',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: context.qfSuccessText,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Semantics(
-            header: true,
-            child: Text(
-              'Phone broken?\nFixed at your door in 30 mins.',
-              style: AppTypography.display(dark: isDark).copyWith(
-                fontSize: isWide ? 32 : 25,
-                height: 1.12,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildInlineSearchInput(context, isDark),
-          if (_rawQuery.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _InlineSearchResults(
-              rawQuery: _rawQuery,
-              debouncedQuery: _debouncedQuery,
-              brands: brands,
-              onPickModel: _startModelFlow,
-              onPickBrand: _startBrandFlow,
-              onBrowseAll: () => _startCategoryFlow(null),
-            ),
-          ] else if (isWide) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _HeroQuickChip(
-                  icon: Icons.smartphone_outlined,
-                  label: 'Screen Glass',
-                  isDark: isDark,
-                  onTap: () => _startCategoryFlow('SCREEN'),
-                ),
-                _HeroQuickChip(
-                  icon: Icons.battery_charging_full_rounded,
-                  label: 'Battery Swap',
-                  isDark: isDark,
-                  onTap: () => _startCategoryFlow('BATTERY'),
-                ),
-                _HeroQuickChip(
-                  icon: Icons.build_circle_outlined,
-                  label: 'Browse All OEMs',
-                  isDark: isDark,
-                  accent: true,
-                  onTap: () => _startCategoryFlow(null),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-
-    final expressBentoCard = QFBentoTile(
-      tone: QFBentoTone.obsidian,
-      borderRadius: 20,
-      padding: const EdgeInsets.all(18),
-      tag: 'DOORSTEP LAB VAN',
-      cornerWidget: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const QFAnimatedPulse(size: 6, glowRadius: 8, color: AppColors.successTextDark),
-            const SizedBox(width: 6),
-            Text(
-              'LIVE',
-              style: AppTypography.mono(
-                dark: true,
-                color: AppColors.successTextDark,
-                size: 9.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-      onTap: () => _showLocationSheet(context),
-      semanticLabel: 'Doorstep Express Dispatch in 30 minutes. Tap to update area.',
-      excludeChildSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '30m',
-                style: TextStyle(
-                  fontFamily: 'SpaceGrotesk',
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.accent,
-                  letterSpacing: -1.0,
-                ),
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'ESD Van Dispatch',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'SpaceGrotesk',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.darkTextPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              const Icon(Icons.my_location_rounded, size: 13, color: AppColors.darkTextSecondary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  locState.hasLocation
-                      ? 'Zone: ${locState.displayLabel}'
-                      : 'Tap to auto-detect service zone',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: AppColors.darkTextSecondary,
-                  ),
-                ),
-              ),
-              const Icon(Icons.arrow_outward_rounded, size: 15, color: AppColors.accent),
-            ],
-          ),
-        ],
-      ),
-    );
-
-    final statsPairRow = IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: QFBentoTile(
-              tone: QFBentoTone.subtle,
-              borderRadius: 18,
-              padding: const EdgeInsets.all(14),
-              tag: 'QC PROTOCOL',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '42-Point',
-                    style: AppTypography.title(dark: isDark).copyWith(fontSize: 19),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Pre & post scan',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption(dark: isDark),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: QFBentoTile(
-              tone: QFBentoTone.accent,
-              borderRadius: 18,
-              padding: const EdgeInsets.all(14),
-              tag: 'ZERO ADVANCE',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '₹0 Upfront',
-                    style: AppTypography.title(
-                      dark: isDark,
-                      color: context.qfAccentText,
-                    ).copyWith(fontSize: 19),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Pay post-check',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption(dark: isDark),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 780) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 7, child: heroMainCard),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 5,
-                child: Column(
-                  children: [
-                    expressBentoCard,
-                    const SizedBox(height: 12),
-                    statsPairRow,
-                  ],
-                ),
-              ),
-            ],
-          );
-        }
-        return heroMainCard;
-      },
     );
   }
 
@@ -1288,64 +1061,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HeroQuickChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isDark;
-  final bool accent;
-  final VoidCallback onTap;
-
-  const _HeroQuickChip({
-    required this.icon,
-    required this.label,
-    required this.isDark,
-    this.accent = false,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return QFPressable(
-      onTap: onTap,
-      semanticLabel: label,
-      excludeChildSemantics: true,
-      enforceMinTapTarget: true,
-      focusBorderRadius: 11,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: accent ? context.qfAccentSurface : context.qfSurfaceMuted,
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(
-            color: accent ? context.qfAccentBorder : context.qfBorder,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: accent ? context.qfAccentText : context.qfTextPrimary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'SpaceGrotesk',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: accent ? context.qfAccentText : context.qfTextPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
