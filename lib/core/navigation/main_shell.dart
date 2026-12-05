@@ -43,11 +43,11 @@ class MainShell extends ConsumerWidget {
               onDestinationSelected: (i) => navigationShell.goBranch(i),
               extended: width >= 1120,
               minWidth: 80,
-              minExtendedWidth: 224,
-              indicatorColor: context.qfSubtle,
+              minExtendedWidth: 232,
+              indicatorColor: context.qfAccentSurface,
               indicatorShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: context.qfBorder, width: 1),
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: context.qfAccentBorder, width: 1.2),
               ),
               leading: Padding(
                 padding: const EdgeInsets.only(top: 20, bottom: 24),
@@ -81,23 +81,37 @@ class MainShell extends ConsumerWidget {
                         ),
                         if (width >= 1120) ...[
                           const SizedBox(width: 10),
-                          RichText(
-                            text: TextSpan(
-                              style: TextStyle(
-                                fontFamily: 'SpaceGrotesk',
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.6,
-                                color: context.qfTextPrimary,
-                              ),
-                              children: const [
-                                TextSpan(text: 'kaptonlab'),
-                                TextSpan(
-                                  text: '.',
-                                  style: TextStyle(color: AppColors.accent),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RichText(
+                                text: TextSpan(
+                                  style: TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.6,
+                                    color: context.qfTextPrimary,
+                                  ),
+                                  children: const [
+                                    TextSpan(text: 'kaptonlab'),
+                                    TextSpan(
+                                      text: '.',
+                                      style: TextStyle(color: AppColors.accent),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              Text(
+                                'HARDWARE STUDIO',
+                                style: AppTypography.mono(
+                                  dark: isDark,
+                                  color: context.qfTextSecondary,
+                                  size: 9,
+                                  letterSpacing: 0.9,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ],
@@ -286,15 +300,16 @@ class _NavItem extends StatelessWidget {
               children: [
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isActive ? context.qfSubtle : Colors.transparent,
+                    color: isActive ? context.qfAccentSurface : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
-                    border: isActive ? Border.all(color: context.qfBorder, width: 1) : null,
+                    border: isActive ? Border.all(color: context.qfAccentBorder, width: 1.1) : null,
                   ),
                   child: Icon(
                     isActive ? activeIcon : icon,
-                    color: isActive ? activeColor : inactiveColor,
+                    color: isActive ? context.qfAccentText : inactiveColor,
                     size: 21,
                   ),
                 ),

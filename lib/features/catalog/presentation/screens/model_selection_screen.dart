@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_bento_tile.dart';
 import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
@@ -381,25 +382,15 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
     final semanticLabel =
         'Select ${m.name}${m.releaseYear != null ? ', ${m.releaseYear}' : ''}, Genuine parts in stock';
 
-    return QFPressable(
+    return QFBentoTile(
       onTap: () => _selectAndContinue(m),
       selected: isSelected,
       semanticLabel: semanticLabel,
       excludeChildSemantics: true,
-      pressedScale: 0.98,
-      focusBorderRadius: 16,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 94),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: context.qfCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.accent : context.qfBorder,
-            width: isSelected ? 1.8 : 1,
-          ),
-        ),
-        child: Row(
+      borderRadius: 16,
+      constraints: const BoxConstraints(minHeight: 94),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
           children: [
             _DeviceModelThumbnail(
               imageUrl: m.imageUrl,
@@ -475,7 +466,6 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 }

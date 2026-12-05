@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
@@ -35,15 +36,16 @@ class QFCard extends StatefulWidget {
 class _QFCardState extends State<QFCard> with SingleTickerProviderStateMixin {
   late final AnimationController _pressController;
   late final Animation<double> _scaleAnimation;
+  bool _hovered = false;
 
   @override
   void initState() {
     super.initState();
     _pressController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 90),
+      duration: const Duration(milliseconds: 100),
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.98).animate(
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.985).animate(
       CurvedAnimation(parent: _pressController, curve: Curves.easeOutCubic),
     );
   }
@@ -76,10 +78,15 @@ class _QFCardState extends State<QFCard> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final bg = widget.backgroundColor ?? context.qfCard;
-    final border = widget.borderColor ?? context.qfBorder;
+    final baseBorder = widget.borderColor ?? context.qfBorder;
+    final border = (_hovered && widget.onTap != null)
+        ? AppColors.accent.withValues(alpha: 0.72)
+        : baseBorder;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final cardContent = Container(
+    final cardContent = AnimatedContainer(
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 150),
+      curve: Curves.easeOutCubic,
       padding: widget.padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: widget.gradient == null ? bg : null,
@@ -90,7 +97,7 @@ class _QFCardState extends State<QFCard> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
 
-    final interactive = Material(
+    Widget interactive = Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(widget.borderRadius),
       elevation: widget.elevation,
@@ -101,12 +108,27 @@ class _QFCardState extends State<QFCard> with SingleTickerProviderStateMixin {
               onTapUp: _onTapUp,
               onTapCancel: _onTapCancel,
               borderRadius: BorderRadius.circular(widget.borderRadius),
-              splashColor: context.qfBrandHighlight.withValues(alpha: 0.08),
+              splashColor: AppColors.accent.withValues(alpha: 0.08),
               highlightColor: Colors.transparent,
               child: cardContent,
             )
           : cardContent,
     );
+
+    if (widget.onTap != null) {
+      interactive = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (e) {
+          if (e.kind != PointerDeviceKind.mouse) return;
+          if (mounted && !_hovered) setState(() => _hovered = true);
+        },
+        onExit: (e) {
+          if (e.kind != PointerDeviceKind.mouse) return;
+          if (mounted && _hovered) setState(() => _hovered = false);
+        },
+        child: interactive,
+      );
+    }
 
     final animated = reduceMotion
         ? interactive

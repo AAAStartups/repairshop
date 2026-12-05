@@ -9,6 +9,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/kapton_logo.dart';
 import '../../core/widgets/qf_animated_pulse.dart';
 import '../../core/widgets/qf_badge.dart';
+import '../../core/widgets/qf_bento_tile.dart';
 import '../../core/widgets/qf_button.dart';
 import '../../core/widgets/qf_error_view.dart';
 import '../../core/widgets/qf_responsive.dart';
@@ -153,7 +154,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       body: SafeArea(
         top: false,
         child: QFResponsiveContainer(
-          maxWidth: 1020,
+          maxWidth: 1120,
           child: queueAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(20),
@@ -183,101 +184,9 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.darkCard,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.darkBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          const KaptonLogoMark(size: 48, badge: 'PRO'),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  auth.user?.fullName ?? tech?['name'] ?? 'Field Technician',
-                                  style: const TextStyle(
-                                    fontFamily: 'SpaceGrotesk',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'KaptonLab Express Unit'}',
-                                  style: AppTypography.mono(
-                                    dark: true,
-                                    color: AppColors.darkTextSecondary,
-                                    size: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.success.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const QFAnimatedPulse(size: 7, color: AppColors.success),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '${allJobs.length} ${_filter.toUpperCase()}',
-                                  style: AppTypography.mono(
-                                    dark: true,
-                                    color: AppColors.success,
-                                    size: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _buildHeaderBentoCluster(context, auth, tech, allJobs.length, isDark),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Active Queue'),
-                          selected: _filter == 'active',
-                          onSelected: (_) => setState(() => _filter = 'active'),
-                        ),
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: const Text('Completed'),
-                          selected: _filter == 'completed',
-                          onSelected: (_) => setState(() => _filter = 'completed'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _searchCtrl,
-                      onChanged: (v) => setState(() => _query = v),
-                      decoration: InputDecoration(
-                        hintText: 'Filter by #QF-..., customer, device, or area...',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _query.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear_rounded),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() => _query = '');
-                                },
-                              )
-                            : null,
-                      ),
-                    ),
+                    _buildQueueToolbarBento(context, isDark),
                     const SizedBox(height: 16),
                     if (jobs.isEmpty)
                       QFEmptyView(
@@ -290,12 +199,14 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                         onAction: () => ref.invalidate(orderQueueProvider(_filter)),
                       )
                     else
-                      ...jobs.map((job) {
-                        final bn = job['bookingNumber']?.toString() ?? 'QF-ORDER';
-                        return Padding(
-                          key: ValueKey(bn),
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: _DispatchJobCard(
+                      QFBentoGrid(
+                        desktopColumns: 2,
+                        tabletColumns: 2,
+                        mobileColumns: 1,
+                        spacing: 14,
+                        children: jobs.map((job) {
+                          final bn = job['bookingNumber']?.toString() ?? 'QF-ORDER';
+                          return _DispatchJobCard(
                             key: ValueKey('card_$bn'),
                             job: job,
                             isAdvancing: _advancingIds.contains(bn),
@@ -304,15 +215,233 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                               sealCode: sealCode,
                               checklistSummary: checklistSummary,
                             ),
-                          ),
-                        );
-                      }),
+                          );
+                        }).toList(),
+                      ),
                   ],
                 ),
               );
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderBentoCluster(
+    BuildContext context,
+    dynamic auth,
+    Map<String, dynamic>? tech,
+    int jobCount,
+    bool isDark,
+  ) {
+    final operatorTile = QFBentoTile(
+      tone: QFBentoTone.obsidian,
+      borderRadius: 20,
+      padding: const EdgeInsets.all(18),
+      tag: 'FIELD OPERATOR',
+      cornerWidget: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.success.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const QFAnimatedPulse(size: 6, color: AppColors.successTextDark),
+            const SizedBox(width: 6),
+            Text(
+              'ONLINE',
+              style: AppTypography.mono(
+                dark: true,
+                color: AppColors.successTextDark,
+                size: 10,
+              ),
+            ),
+          ],
+        ),
+      ),
+      child: Row(
+        children: [
+          const KaptonLogoMark(size: 46, badge: 'PRO'),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  auth.user?.fullName ?? tech?['name'] ?? 'Field Technician',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'KaptonLab Express Unit'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.mono(
+                    dark: true,
+                    color: AppColors.darkTextSecondary,
+                    size: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final queueCountTile = QFBentoTile(
+      tone: QFBentoTone.accent,
+      borderRadius: 18,
+      padding: const EdgeInsets.all(16),
+      tag: _filter == 'active' ? 'ACTIVE QUEUE' : 'COMPLETED',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            '$jobCount',
+            style: TextStyle(
+              fontFamily: 'SpaceGrotesk',
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              color: context.qfAccentText,
+              letterSpacing: -0.8,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              jobCount == 1 ? 'dispatch job' : 'dispatch jobs',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.caption(dark: isDark),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final protocolTile = QFBentoTile(
+      tone: QFBentoTone.subtle,
+      borderRadius: 18,
+      padding: const EdgeInsets.all(16),
+      tag: 'PROTOCOL',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('12-Stage', style: AppTypography.title(dark: isDark).copyWith(fontSize: 20)),
+          const SizedBox(height: 2),
+          Text('Seal & 42-pt QC verified', style: AppTypography.caption(dark: isDark)),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 820) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 6, child: operatorTile),
+                const SizedBox(width: 12),
+                Expanded(flex: 3, child: queueCountTile),
+                const SizedBox(width: 12),
+                Expanded(flex: 3, child: protocolTile),
+              ],
+            ),
+          );
+        }
+        return Column(
+          children: [
+            operatorTile,
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: queueCountTile),
+                  const SizedBox(width: 10),
+                  Expanded(child: protocolTile),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildQueueToolbarBento(BuildContext context, bool isDark) {
+    final filterChips = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ChoiceChip(
+          label: const Text('Active Queue'),
+          selected: _filter == 'active',
+          onSelected: (_) => setState(() => _filter = 'active'),
+        ),
+        const SizedBox(width: 8),
+        ChoiceChip(
+          label: const Text('Completed'),
+          selected: _filter == 'completed',
+          onSelected: (_) => setState(() => _filter = 'completed'),
+        ),
+      ],
+    );
+
+    final searchBox = TextField(
+      controller: _searchCtrl,
+      onChanged: (v) => setState(() => _query = v),
+      decoration: InputDecoration(
+        hintText: 'Filter by #QF-..., customer, device, or area...',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear_rounded),
+                onPressed: () {
+                  _searchCtrl.clear();
+                  setState(() => _query = '');
+                },
+              )
+            : null,
+      ),
+    );
+
+    return QFBentoTile(
+      tone: QFBentoTone.elevated,
+      borderRadius: 18,
+      padding: const EdgeInsets.all(14),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 760) {
+            return Row(
+              children: [
+                filterChips,
+                const SizedBox(width: 14),
+                Expanded(child: searchBox),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              filterChips,
+              const SizedBox(height: 10),
+              searchBox,
+            ],
+          );
+        },
       ),
     );
   }
@@ -389,13 +518,10 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
     final needsSeal = stageIdx == 5;
     final needsChecklist = stageIdx == 4 || stageIdx == 9;
 
-    return Container(
+    return QFBentoTile(
+      tone: QFBentoTone.elevated,
+      borderRadius: 20,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.qfCard,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.qfBorder),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -426,32 +552,83 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
             ],
           ),
           const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: (stageIdx / 12).clamp(0.0, 1.0),
-            backgroundColor: context.qfSubtle,
-            color: AppColors.accent,
-            minHeight: 5,
-            borderRadius: BorderRadius.circular(4),
+          Row(
+            children: List.generate(12, (idx) {
+              final step = idx + 1;
+              final done = step < stageIdx;
+              final current = step == stageIdx;
+              return Expanded(
+                child: Container(
+                  height: current ? 5 : 4,
+                  margin: EdgeInsets.only(right: idx < 11 ? 3 : 0),
+                  decoration: BoxDecoration(
+                    color: current
+                        ? AppColors.accent
+                        : (done ? AppColors.success : context.qfBorder),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              );
+            }),
           ),
-          const SizedBox(height: 10),
-          Text(
-            services,
-            style: AppTypography.bodyMedium(dark: isDark).copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '$customerName • ₹$amount • $slot',
-            style: AppTypography.caption(dark: isDark),
-          ),
-          const SizedBox(height: 4),
-          Text(address, style: AppTypography.caption(dark: isDark)),
-          if (notes != null && notes.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Customer Note: $notes',
-              style: AppTypography.caption(dark: isDark).copyWith(fontStyle: FontStyle.italic),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: context.qfSurfaceMuted,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: context.qfBorder),
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        services,
+                        style: AppTypography.bodyMedium(dark: isDark).copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: context.qfAccentSurface,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: context.qfAccentBorder),
+                      ),
+                      child: Text(
+                        '₹$amount',
+                        style: AppTypography.mono(
+                          dark: isDark,
+                          color: context.qfAccentText,
+                          size: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$customerName • $slot',
+                  style: AppTypography.caption(dark: isDark),
+                ),
+                const SizedBox(height: 2),
+                Text(address, style: AppTypography.caption(dark: isDark)),
+                if (notes != null && notes.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Customer Note: $notes',
+                    style: AppTypography.caption(dark: isDark).copyWith(fontStyle: FontStyle.italic),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [

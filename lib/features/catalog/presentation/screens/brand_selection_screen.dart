@@ -7,8 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_bento_tile.dart';
 import '../../../../core/widgets/qf_error_view.dart';
-import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
 import '../../../../core/widgets/qf_shimmer.dart';
 import '../../../../core/widgets/qf_step_indicator.dart';
@@ -212,28 +212,18 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                       itemBuilder: (context, index) {
                                         final brand = popularBrands[index];
                                         final isSelected = draft.brandId == brand.id;
-                                        return QFPressable(
-                                          onTap: () => _selectAndContinue(brand),
-                                          selected: isSelected,
-                                          semanticLabel: 'Select ${brand.name}',
-                                          excludeChildSemantics: true,
-                                          pressedScale: 0.95,
-                                          focusBorderRadius: 14,
-                                          child: Container(
-                                            width: 126,
+                                        return SizedBox(
+                                          width: 126,
+                                          child: QFBentoTile(
+                                            onTap: () => _selectAndContinue(brand),
+                                            selected: isSelected,
+                                            semanticLabel: 'Select ${brand.name}',
+                                            excludeChildSemantics: true,
+                                            borderRadius: 14,
                                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? (isDark ? AppColors.darkCard : AppColors.primary)
-                                                  : context.qfCard,
-                                              borderRadius: BorderRadius.circular(14),
-                                              border: Border.all(
-                                                color: isSelected
-                                                    ? AppColors.accent
-                                                    : context.qfBorder,
-                                                width: isSelected ? 1.8 : 1,
-                                              ),
-                                            ),
+                                            backgroundColor: isSelected
+                                                ? (isDark ? AppColors.darkCard : AppColors.primary)
+                                                : context.qfCard,
                                             child: Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
@@ -356,70 +346,58 @@ class _BrandSelectionScreenState extends ConsumerState<BrandSelectionScreen> {
                                     final semanticLabel =
                                         'Select ${brand.name}${brand.subtitle != null ? ', ${brand.subtitle}' : ''}';
 
-                                    return QFPressable(
+                                    return QFBentoTile(
                                       onTap: () => _selectAndContinue(brand),
                                       selected: isSelected,
                                       semanticLabel: semanticLabel,
                                       excludeChildSemantics: true,
-                                      pressedScale: 0.96,
-                                      focusBorderRadius: 16,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                        decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? (isDark ? AppColors.darkCard : AppColors.primary)
-                                              : context.qfCard,
-                                          borderRadius: BorderRadius.circular(16),
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? AppColors.accent
-                                                : context.qfBorder,
-                                            width: isSelected ? 1.8 : 1,
+                                      borderRadius: 16,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                      backgroundColor: isSelected
+                                          ? (isDark ? AppColors.darkCard : AppColors.primary)
+                                          : context.qfCard,
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          _BrandLogoContainer(
+                                            brand: brand,
+                                            width: double.infinity,
+                                            height: 76,
+                                            isSelected: isSelected,
                                           ),
-                                        ),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            _BrandLogoContainer(
-                                              brand: brand,
-                                              width: double.infinity,
-                                              height: 76,
-                                              isSelected: isSelected,
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            brand.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontFamily: 'SpaceGrotesk',
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : context.qfTextPrimary,
                                             ),
-                                            const SizedBox(height: 10),
+                                          ),
+                                          if (brand.subtitle != null) ...[
+                                            const SizedBox(height: 3),
                                             Text(
-                                              brand.name,
+                                              brand.subtitle!,
+                                              textAlign: TextAlign.center,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.center,
                                               style: TextStyle(
-                                                fontFamily: 'SpaceGrotesk',
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
+                                                fontFamily: 'Inter',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
                                                 color: isSelected
-                                                    ? Colors.white
-                                                    : context.qfTextPrimary,
+                                                    ? Colors.white.withValues(alpha: 0.78)
+                                                    : context.qfTextSecondary,
                                               ),
                                             ),
-                                            if (brand.subtitle != null) ...[
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                brand.subtitle!,
-                                                textAlign: TextAlign.center,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: isSelected
-                                                      ? Colors.white.withValues(alpha: 0.78)
-                                                      : context.qfTextSecondary,
-                                                ),
-                                              ),
-                                            ],
                                           ],
-                                        ),
+                                        ],
                                       ),
                                     );
                                   },

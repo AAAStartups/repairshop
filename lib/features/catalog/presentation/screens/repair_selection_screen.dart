@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/widgets/qf_app_bar.dart';
+import '../../../../core/widgets/qf_bento_tile.dart';
 import '../../../../core/widgets/qf_button.dart';
 import '../../../../core/widgets/qf_error_view.dart';
 import '../../../../core/widgets/qf_pressable.dart';
@@ -236,7 +237,7 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                                   final isSelected = selectedIds.contains(service.id);
                                   final tierPrice = service.priceForTier(activeTier) ?? 0;
 
-                                  return QFPressable(
+                                  return QFBentoTile(
                                     onTap: () {
                                       HapticFeedback.selectionClick();
                                       ref.read(bookingFlowProvider.notifier).toggleService(
@@ -249,19 +250,9 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                                     semanticLabel:
                                         '${service.name}, ${service.priceDisplayForTier(activeTier)}, ${service.warrantyForTier(activeTier)}, ${service.estimatedTime ?? '30 mins'}, ${isSelected ? 'selected' : 'not selected'}',
                                     excludeChildSemantics: true,
-                                    pressedScale: 0.985,
-                                    focusBorderRadius: 16,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(14),
-                                      decoration: BoxDecoration(
-                                        color: context.qfCard,
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: isSelected ? AppColors.accent : context.qfBorder,
-                                          width: isSelected ? 1.8 : 1,
-                                        ),
-                                      ),
-                                      child: Row(
+                                    borderRadius: 16,
+                                    padding: const EdgeInsets.all(14),
+                                    child: Row(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Container(
@@ -388,7 +379,6 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                                           ),
                                         ],
                                       ),
-                                    ),
                                   );
                                 },
                               );

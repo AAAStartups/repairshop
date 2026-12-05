@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quickfix/core/theme/app_theme.dart';
 import 'package:quickfix/core/widgets/qf_animated_pulse.dart';
+import 'package:quickfix/core/widgets/qf_bento_tile.dart';
 import 'package:quickfix/core/widgets/qf_app_bar.dart';
 import 'package:quickfix/core/widgets/qf_badge.dart';
 import 'package:quickfix/core/widgets/qf_button.dart';
@@ -493,6 +494,81 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
       expect(find.text('Precision Doorstep Device Care'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
+    });
+
+    testWidgets('HomeScreen Desktop Bento Grid & QFBentoTile meet WCAG guidelines in Light & Dark', (tester) async {
+      const mockBrands = [
+        BrandModel(id: 'apple', name: 'Apple', isPopular: true),
+        BrandModel(id: 'samsung', name: 'Samsung', isPopular: true),
+      ];
+      const mockRepairs = [
+        RepairServiceModel(
+          id: 'r1',
+          name: 'OLED Screen Replacement',
+          description: 'Original calibrated display module',
+          estimatedPrice: 6499,
+          mrp: 8999,
+          estimatedTime: '30 mins',
+          warrantyPeriod: '180 days',
+          category: 'SCREEN',
+        ),
+      ];
+
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              brandsListProvider.overrideWith((ref) async => mockBrands),
+              popularRepairsProvider.overrideWith((ref) async => mockRepairs),
+              flagshipModelsProvider.overrideWith((ref) async => const []),
+            ],
+            child: MaterialApp(
+              theme: theme,
+              home: const HomeScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('DOORSTEP LAB VAN'), findsOneWidget);
+        expect(find.text('30m'), findsOneWidget);
+        expect(find.text('42-Point'), findsOneWidget);
+        expect(find.text('₹0 Upfront'), findsOneWidget);
+        expect(find.text('Screen Glass'), findsOneWidget);
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
+      }
+
+      int taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: QFBentoTile(
+              tag: 'TEST CELL',
+              semanticLabel: 'Interactive Bento Tile',
+              excludeChildSemantics: true,
+              onTap: () => taps++,
+              child: const Text('Tap Cell'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Tap Cell'));
+      await tester.pump();
+      expect(taps, 1);
     });
   });
 }

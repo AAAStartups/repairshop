@@ -9,6 +9,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/kapton_logo.dart';
 import '../../core/widgets/qf_animated_pulse.dart';
 import '../../core/widgets/qf_badge.dart';
+import '../../core/widgets/qf_bento_tile.dart';
 import '../../core/widgets/qf_button.dart';
 import '../../core/widgets/qf_error_view.dart';
 import '../../core/widgets/qf_responsive.dart';
@@ -452,7 +453,24 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 selectedIndex: _tabIndex,
                 onDestinationSelected: (i) => setState(() => _tabIndex = i),
                 labelType: NavigationRailLabelType.all,
+                indicatorColor: context.qfAccentSurface,
+                indicatorShape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: context.qfAccentBorder, width: 1.2),
+                ),
                 selectedIconTheme: const IconThemeData(color: AppColors.accent),
+                selectedLabelTextStyle: TextStyle(
+                  fontFamily: 'SpaceGrotesk',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: context.qfTextPrimary,
+                ),
+                unselectedLabelTextStyle: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: context.qfTextSecondary,
+                ),
                 destinations: const [
                   NavigationRailDestination(
                     icon: Icon(Icons.dashboard_outlined),
@@ -479,7 +497,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             if (isDesktop) VerticalDivider(width: 1, color: context.qfDivider),
             Expanded(
               child: QFResponsiveContainer(
-                maxWidth: 1180,
+                maxWidth: 1220,
                 child: bodyContent,
               ),
             ),
@@ -535,63 +553,77 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           overviewAsync.when(
-            loading: () => const QFShimmerList(count: 1, itemHeight: 96),
+            loading: () => const QFShimmerList(count: 1, itemHeight: 112),
             error: (e, _) => QFErrorView(
               title: 'Failed to load live KPIs',
               message: e.toString(),
               onRetry: _refreshAll,
             ),
-            data: (ov) => Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                _KpiTile(label: 'ACTIVE ORDERS', value: '${ov['activeOrders']}', accent: true),
-                _KpiTile(label: 'TOTAL ORDERS', value: '${ov['totalOrders']}'),
-                _KpiTile(label: 'REVENUE', value: '₹${(ov['totalRevenue'] as num).toInt()}'),
-                _KpiTile(label: 'ACTIVE TECHS', value: '${ov['activeTechnicians']}'),
-                _KpiTile(label: 'CUSTOMERS', value: '${ov['totalCustomers']}'),
-                _KpiTile(label: 'REPAIR SKUS', value: '${ov['totalRepairs'] ?? ov['totalModels']}'),
-              ],
-            ),
+            data: (ov) => _buildOverviewKpiBento(context, ov, isDark),
           ),
-          const SizedBox(height: 18),
-          TextField(
-            controller: _orderSearchCtrl,
-            onSubmitted: (v) => setState(() => _orderQuery = v),
-            decoration: InputDecoration(
-              hintText: 'Search by #QF-2026..., customer, phone, or device...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _orderQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded),
-                      onPressed: () {
-                        _orderSearchCtrl.clear();
-                        setState(() => _orderQuery = '');
-                      },
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      onPressed: () => setState(() => _orderQuery = _orderSearchCtrl.text),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: ['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((f) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(f),
-                    selected: _orderFilter == f,
-                    onSelected: (_) => setState(() => _orderFilter = f),
+          const SizedBox(height: 16),
+          QFBentoTile(
+            tone: QFBentoTone.elevated,
+            borderRadius: 18,
+            padding: const EdgeInsets.all(14),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final searchField = TextField(
+                  controller: _orderSearchCtrl,
+                  onSubmitted: (v) => setState(() => _orderQuery = v),
+                  decoration: InputDecoration(
+                    hintText: 'Search by #QF-2026..., customer, phone, or device...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _orderQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _orderSearchCtrl.clear();
+                              setState(() => _orderQuery = '');
+                            },
+                          )
+                        : IconButton(
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            onPressed: () => setState(() => _orderQuery = _orderSearchCtrl.text),
+                          ),
                   ),
                 );
-              }).toList(),
+                final filterBar = SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((f) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(f),
+                          selected: _orderFilter == f,
+                          onSelected: (_) => setState(() => _orderFilter = f),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                );
+                if (constraints.maxWidth >= 820) {
+                  return Row(
+                    children: [
+                      filterBar,
+                      const SizedBox(width: 12),
+                      Expanded(child: searchField),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    searchField,
+                    const SizedBox(height: 10),
+                    filterBar,
+                  ],
+                );
+              },
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           ordersAsync.when(
             loading: () => const QFShimmerList(count: 4, itemHeight: 140),
             error: (e, _) => QFErrorView(
@@ -606,22 +638,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   child: Center(child: Text('No orders found in database.')),
                 );
               }
-              return Column(
+              return QFBentoGrid(
+                desktopColumns: 2,
+                tabletColumns: 2,
+                mobileColumns: 1,
+                spacing: 12,
                 children: orders.map((o) {
                   final tech = o['technician'] as Map<String, dynamic>?;
                   final isPaid = o['paymentStatus'] == 'PAID';
                   final isCancelled = o['status'] == 'CANCELLED';
                   final isCompleted = o['status'] == 'PAYMENT_COMPLETED';
+                  final stageIdx = (o['currentStageIndex'] as num?)?.toInt() ?? 1;
                   final services = (o['services'] as List?)?.join(' • ') ?? '';
 
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
+                  return QFBentoTile(
+                    tone: QFBentoTone.elevated,
+                    borderRadius: 20,
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: context.qfCard,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: context.qfBorder),
-                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -632,7 +665,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '#${o['bookingNumber']} • Stage ${o['currentStageIndex']}/12',
+                                    '#${o['bookingNumber']} • Stage $stageIdx/12',
                                     style: AppTypography.mono(
                                       dark: isDark,
                                       color: context.qfAccentText,
@@ -655,29 +688,70 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        if (services.isNotEmpty)
-                          Text(
-                            services,
-                            style: AppTypography.bodyMedium(dark: isDark).copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${o['customerName']} (${o['customerPhone']}) • ₹${((o['totalAmount'] as num?) ?? 0).toInt()} (${o['paymentStatus']})',
-                          style: AppTypography.bodyMedium(dark: isDark),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: List.generate(12, (idx) {
+                            final step = idx + 1;
+                            final done = step < stageIdx;
+                            final current = step == stageIdx;
+                            return Expanded(
+                              child: Container(
+                                height: current ? 4.5 : 3.5,
+                                margin: EdgeInsets.only(right: idx < 11 ? 3 : 0),
+                                decoration: BoxDecoration(
+                                  color: isCancelled
+                                      ? AppColors.error.withValues(alpha: 0.45)
+                                      : current
+                                          ? AppColors.accent
+                                          : (done ? AppColors.success : context.qfBorder),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            );
+                          }),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${o['address']} • ${o['timeSlot']}',
-                          style: AppTypography.caption(dark: isDark),
-                        ),
-                        if (o['problemNotes'] != null && o['problemNotes'].toString().isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Notes: ${o['problemNotes']}',
-                            style: AppTypography.caption(dark: isDark).copyWith(fontStyle: FontStyle.italic),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: context.qfSurfaceMuted,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: context.qfBorder),
                           ),
-                        ],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (services.isNotEmpty) ...[
+                                Text(
+                                  services,
+                                  style: AppTypography.bodyMedium(dark: isDark).copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                              ],
+                              Text(
+                                '${o['customerName']} (${o['customerPhone']}) • ₹${((o['totalAmount'] as num?) ?? 0).toInt()} (${o['paymentStatus']})',
+                                style: AppTypography.bodyMedium(dark: isDark).copyWith(fontSize: 13),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${o['address']} • ${o['timeSlot']}',
+                                style: AppTypography.caption(dark: isDark),
+                              ),
+                              if (o['problemNotes'] != null && o['problemNotes'].toString().isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Notes: ${o['problemNotes']}',
+                                  style: AppTypography.caption(dark: isDark).copyWith(
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 10),
                         Text(
                           tech != null
@@ -744,6 +818,147 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
+  Widget _buildOverviewKpiBento(BuildContext context, Map<String, dynamic> ov, bool isDark) {
+    final activeTile = QFBentoTile(
+      tone: QFBentoTone.obsidian,
+      borderRadius: 20,
+      padding: const EdgeInsets.all(18),
+      tag: 'LIVE OPERATIONS',
+      cornerWidget: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: const QFAnimatedPulse(size: 7, color: AppColors.accent),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${ov['activeOrders']}',
+            style: const TextStyle(
+              fontFamily: 'SpaceGrotesk',
+              fontSize: 32,
+              fontWeight: FontWeight.w700,
+              color: AppColors.accent,
+              letterSpacing: -1,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Active Repairs',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12.5,
+              color: AppColors.darkTextSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final revenueTile = QFBentoTile(
+      tone: QFBentoTone.accent,
+      borderRadius: 20,
+      padding: const EdgeInsets.all(18),
+      tag: 'TOTAL REVENUE',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '₹${(ov['totalRevenue'] as num).toInt()}',
+            style: TextStyle(
+              fontFamily: 'SpaceGrotesk',
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              color: context.qfAccentText,
+              letterSpacing: -0.9,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Completed & booked volume',
+            style: AppTypography.caption(dark: isDark),
+          ),
+        ],
+      ),
+    );
+
+    final subTiles = [
+      _KpiTile(label: 'TOTAL ORDERS', value: '${ov['totalOrders']}'),
+      _KpiTile(label: 'ACTIVE TECHS', value: '${ov['activeTechnicians']}'),
+      _KpiTile(label: 'CUSTOMERS', value: '${ov['totalCustomers']}'),
+      _KpiTile(label: 'REPAIR SKUS', value: '${ov['totalRepairs'] ?? ov['totalModels']}'),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 900) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: activeTile),
+                const SizedBox(width: 12),
+                Expanded(flex: 3, child: revenueTile),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 6,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(child: subTiles[0]),
+                            const SizedBox(width: 10),
+                            Expanded(child: subTiles[1]),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(child: subTiles[2]),
+                            const SizedBox(width: 10),
+                            Expanded(child: subTiles[3]),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Column(
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: activeTile),
+                  const SizedBox(width: 10),
+                  Expanded(child: revenueTile),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            QFBentoGrid(
+              desktopColumns: 2,
+              tabletColumns: 2,
+              mobileColumns: 2,
+              spacing: 10,
+              children: subTiles,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   // -------------------------------------------------------------------------
   // Tab 1: Full Catalog & Pricing Drilldown
   // -------------------------------------------------------------------------
@@ -784,17 +999,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           repairsAsync.when(
             loading: () => const QFShimmerList(count: 5, itemHeight: 82),
             error: (e, _) => QFErrorView(title: 'Failed to load repairs', message: e.toString(), onRetry: _refreshAll),
-            data: (repairs) => Column(
+            data: (repairs) => QFBentoGrid(
+              desktopColumns: 2,
+              tabletColumns: 2,
+              mobileColumns: 1,
+              spacing: 10,
               children: repairs.map((r) {
                 final active = r['isActive'] == true;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
+                return QFBentoTile(
+                  tone: QFBentoTone.elevated,
+                  borderRadius: 16,
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: context.qfCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: context.qfBorder),
-                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -878,17 +1093,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           modelsAsync.when(
             loading: () => const QFShimmerList(count: 6, itemHeight: 74),
             error: (e, _) => QFErrorView(title: 'Failed to load models', message: e.toString(), onRetry: _refreshAll),
-            data: (models) => Column(
+            data: (models) => QFBentoGrid(
+              desktopColumns: 2,
+              tabletColumns: 2,
+              mobileColumns: 1,
+              spacing: 10,
               children: models.map((m) {
                 final active = m['isActive'] == true;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
+                return QFBentoTile(
+                  tone: QFBentoTone.elevated,
+                  borderRadius: 16,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: context.qfCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: context.qfBorder),
-                  ),
+                  onTap: () => setState(() => _selectedModel = m),
                   child: Row(
                     children: [
                       Expanded(
@@ -955,17 +1171,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         brandsAsync.when(
           loading: () => const QFShimmerList(count: 6, itemHeight: 68),
           error: (e, _) => QFErrorView(title: 'Failed to load brands', message: e.toString(), onRetry: _refreshAll),
-          data: (brands) => Column(
+          data: (brands) => QFBentoGrid(
+            desktopColumns: 3,
+            tabletColumns: 2,
+            mobileColumns: 1,
+            spacing: 10,
             children: brands.map((b) {
               final active = b['isActive'] == true;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: context.qfCard,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.qfBorder),
-                ),
+              return QFBentoTile(
+                tone: QFBentoTone.elevated,
+                borderRadius: 16,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                onTap: () => setState(() => _selectedBrand = b),
                 child: Row(
                   children: [
                     Expanded(
@@ -979,7 +1196,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     ),
                     TextButton(
                       onPressed: () => setState(() => _selectedBrand = b),
-                      child: const Text('Manage Models →'),
+                      child: const Text('Models →'),
                     ),
                     Switch(
                       value: active,
@@ -1025,20 +1242,29 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         techsAsync.when(
           loading: () => const QFShimmerList(count: 3, itemHeight: 86),
           error: (e, _) => QFErrorView(title: 'Failed to load technicians', message: e.toString(), onRetry: _refreshAll),
-          data: (techs) => Column(
+          data: (techs) => QFBentoGrid(
+            desktopColumns: 2,
+            tabletColumns: 2,
+            mobileColumns: 1,
+            spacing: 12,
             children: techs.map((t) {
               final active = t['isActive'] == true;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
+              return QFBentoTile(
+                tone: QFBentoTone.elevated,
+                borderRadius: 16,
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.qfCard,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.qfBorder),
-                ),
                 child: Row(
                   children: [
-                    const Icon(Icons.engineering_rounded, color: AppColors.accent),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: context.qfAccentSurface,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: context.qfAccentBorder),
+                      ),
+                      child: const Icon(Icons.engineering_rounded, color: AppColors.accent, size: 20),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -1089,16 +1315,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         customersAsync.when(
           loading: () => const QFShimmerList(count: 5, itemHeight: 74),
           error: (e, _) => QFErrorView(title: 'Failed to load users', message: e.toString(), onRetry: _refreshAll),
-          data: (users) => Column(
+          data: (users) => QFBentoGrid(
+            desktopColumns: 2,
+            tabletColumns: 2,
+            mobileColumns: 1,
+            spacing: 10,
             children: users.map((u) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
+              return QFBentoTile(
+                tone: QFBentoTone.elevated,
+                borderRadius: 16,
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.qfCard,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: context.qfBorder),
-                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -1135,43 +1361,24 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 class _KpiTile extends StatelessWidget {
   final String label;
   final String value;
-  final bool accent;
 
-  const _KpiTile({required this.label, required this.value, this.accent = false});
+  const _KpiTile({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.qfIsDark;
-    return Container(
-      width: 175,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: accent ? AppColors.darkCard : context.qfCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent ? AppColors.accent : context.qfBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.mono(
-              dark: accent ? true : isDark,
-              color: accent ? AppColors.darkTextSecondary : context.qfTextSecondary,
-              size: 10,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: 'SpaceGrotesk',
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: accent ? AppColors.accent : context.qfTextPrimary,
-            ),
-          ),
-        ],
+    return QFBentoTile(
+      tone: QFBentoTone.elevated,
+      borderRadius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      tag: label,
+      child: Text(
+        value,
+        style: TextStyle(
+          fontFamily: 'SpaceGrotesk',
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          color: context.qfTextPrimary,
+        ),
       ),
     );
   }

@@ -19,7 +19,7 @@ class QFPressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.pressedScale = 0.96,
-    this.duration = const Duration(milliseconds: 90),
+    this.duration = const Duration(milliseconds: 105),
     this.semanticLabel,
     this.selected,
     this.checked,
@@ -49,7 +49,7 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
     _scaleAnimation = Tween<double>(
       begin: 1.0,
       end: widget.pressedScale,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
   }
 
   @override

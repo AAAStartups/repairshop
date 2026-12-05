@@ -45,9 +45,12 @@ class QFStepIndicator extends StatelessWidget {
                   final stepNum = index + 1;
                   final isActive = stepNum == clampedStep;
                   final isDone = stepNum < clampedStep;
+                  final reduceMotion = MediaQuery.disableAnimationsOf(context);
                   return Expanded(
-                    child: Container(
-                      height: isActive ? 3 : 2,
+                    child: AnimatedContainer(
+                      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      height: isActive ? 4 : 2.5,
                       margin: EdgeInsets.only(right: index < safeTotal - 1 ? 4 : 0),
                       decoration: BoxDecoration(
                         color: isActive

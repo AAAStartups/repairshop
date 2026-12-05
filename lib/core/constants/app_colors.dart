@@ -87,4 +87,14 @@ extension QFThemeColors on BuildContext {
   Color get qfWarningText => qfIsDark ? AppColors.warningTextDark : AppColors.warningTextLight;
   Color get qfErrorText => qfIsDark ? AppColors.errorTextDark : AppColors.errorTextLight;
   Color get qfInfoText => qfIsDark ? AppColors.infoTextDark : AppColors.infoTextLight;
+
+  // Hardware-Studio Bento Surface Tokens
+  Color get qfCardElevated => qfIsDark ? const Color(0xFF1E1E24) : AppColors.white;
+  Color get qfSurfaceMuted => qfIsDark ? const Color(0xFF141418) : const Color(0xFFF1F1ED);
+  Color get qfHeroSurface => const Color(0xFF0E0E12);
+  Color get qfHeroBorder => const Color(0xFF282832);
+  Color get qfAccentSurface =>
+      AppColors.accent.withValues(alpha: qfIsDark ? 0.16 : 0.08);
+  Color get qfAccentBorder =>
+      AppColors.accent.withValues(alpha: qfIsDark ? 0.45 : 0.36);
 }
