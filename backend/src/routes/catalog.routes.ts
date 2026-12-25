@@ -1,5 +1,19 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../db.js";
+import { rateLimit } from "../middleware/rateLimit.js";
+
+const MAX_CATALOG_LIMIT = 100;
+const MAX_SEARCH_LENGTH = 80;
+const searchLimiter = rateLimit({ prefix: "catalog_search_ip", max: 120, windowMs: 10 * 60 * 1000 });
+
+function catalogLimit(req: Request, fallback: number): number {
+  return Math.min(MAX_CATALOG_LIMIT, Math.max(1, Number(req.query.limit) || fallback));
+}
+
+function handleCatalogError(res: Response, error: unknown, context: string) {
+  console.error(`[catalog] ${context} failed`, error);
+  return res.status(500).json({ success: false, message: "Something went wrong. Please try again." });
+}
 
 export const catalogRouter = Router();
 
@@ -79,11 +93,12 @@ const CATEGORY_TEMPLATES: Record<
 };
 
 // GET /api/catalog/brands
-catalogRouter.get("/brands", async (_req: Request, res: Response) => {
+catalogRouter.get("/brands", async (req: Request, res: Response) => {
   try {
     const brands = await prisma.brand.findMany({
       where: { isActive: true },
       orderBy: { popularity: "desc" },
+      take: catalogLimit(req, MAX_CATALOG_LIMIT),
       select: {
         id: true,
         name: true,
@@ -113,8 +128,8 @@ catalogRouter.get("/brands", async (_req: Request, res: Response) => {
         popularity: b.popularity,
       })),
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleCatalogError(res, error, "catalog request");
   }
 });
 
@@ -190,8 +205,8 @@ catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
       success: true,
       repairs,
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleCatalogError(res, error, "catalog request");
   }
 });
 
@@ -199,7 +214,11 @@ catalogRouter.get("/repairs/popular", async (_req: Request, res: Response) => {
 catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response) => {
   try {
     const { brandId } = req.params;
-    const series = typeof req.query.series === "string" ? req.query.series.trim() : undefined;
+    if (brandId.length > 100) {
+      return res.status(404).json({ success: false, message: "Brand not found" });
+    }
+    const series =
+      typeof req.query.series === "string" ? req.query.series.trim().slice(0, 60) : undefined;
 
     const brand = await prisma.brand.findFirst({
       where: {
@@ -213,6 +232,7 @@ catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response)
         models: {
           where: { isActive: true },
           orderBy: [{ releaseYear: "desc" }, { name: "asc" }],
+          take: catalogLimit(req, MAX_CATALOG_LIMIT),
           select: {
             id: true,
             name: true,
@@ -255,8 +275,8 @@ catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response)
         hasOemParts: m.hasOemParts,
       })),
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleCatalogError(res, error, "catalog request");
   }
 });
 
@@ -264,6 +284,9 @@ catalogRouter.get("/brands/:brandId/models", async (req: Request, res: Response)
 catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response) => {
   try {
     const { modelId } = req.params;
+    if (modelId.length > 100) {
+      return res.status(404).json({ success: false, message: "Device model not found" });
+    }
 
     const model = await prisma.deviceModel.findFirst({
       where: {
@@ -280,6 +303,7 @@ catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response
         repairs: {
           where: { isActive: true },
           orderBy: [{ isPopular: "desc" }, { price: "asc" }],
+          take: catalogLimit(req, MAX_CATALOG_LIMIT),
           select: {
             id: true,
             title: true,
@@ -311,15 +335,18 @@ catalogRouter.get("/models/:modelId/repairs", async (req: Request, res: Response
       },
       repairs: model.repairs,
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleCatalogError(res, error, "catalog request");
   }
 });
 
 // GET /api/catalog/search?q=iphone&limit=20 - Global model & brand search across 1,619 phones
-catalogRouter.get("/search", async (req: Request, res: Response) => {
+catalogRouter.get("/search", searchLimiter, async (req: Request, res: Response) => {
   try {
     const q = String(req.query.q || "").trim();
+    if (q.length > MAX_SEARCH_LENGTH) {
+      return res.status(400).json({ success: false, message: "Search query is too long" });
+    }
     const limit = Math.min(25, Math.max(1, Number(req.query.limit) || 20));
     if (!q) {
       return res.json({ success: true, query: "", models: [] });
@@ -370,8 +397,8 @@ catalogRouter.get("/search", async (req: Request, res: Response) => {
         startingPrice: m.repairs[0]?.price ?? null,
       })),
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleCatalogError(res, error, "catalog request");
   }
 });
 
@@ -436,7 +463,7 @@ catalogRouter.get("/flagships", async (_req: Request, res: Response) => {
         startingPrice: m.repairs[0]?.price ?? null,
       })),
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleCatalogError(res, error, "catalog request");
   }
 });

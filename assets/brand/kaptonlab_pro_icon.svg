@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="obsidianGlow" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#1A1A20"/>
+      <stop offset="65%" stop-color="#0D0D10"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </radialGradient>
+    <linearGradient id="kaptonOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6D2E"/>
+      <stop offset="55%" stop-color="#FF4D00"/>
+      <stop offset="100%" stop-color="#E04300"/>
+    </linearGradient>
+    <linearGradient id="ceramicWhite" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#ECECE8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#obsidianGlow)"/>
+  <rect x="18" y="18" width="988" height="988" rx="208" fill="none" stroke="#26262E" stroke-width="3"/>
+
+  <g transform="translate(216, 178) scale(0.92)">
+    <path d="M 48 0 L 146 0 Q 170 0 170 24 L 170 576 Q 170 600 146 600 L 24 600 Q 0 600 0 576 L 0 48 Z" fill="url(#ceramicWhite)"/>
+    <circle cx="85" cy="96" r="18" fill="#09090B"/>
+    <circle cx="85" cy="96" r="7" fill="#FF4D00"/>
+    <path d="M 218 292 L 468 18 Q 486 0 512 0 L 556 0 Q 574 0 562 20 L 348 268 Q 334 284 312 292 Z" fill="url(#kaptonOrange)"/>
+    <path d="M 218 308 L 312 308 Q 334 316 348 332 L 564 578 Q 576 600 556 600 L 502 600 Q 478 600 460 580 L 218 308 Z" fill="#FF4D00"/>
+    <path d="M 218 292 L 468 18 Q 486 0 512 0 L 522 0 L 254 292 Z" fill="#FF8552" opacity="0.32"/>
+  </g>
+
+  <!-- PRO Badge (Technician) -->
+  <g transform="translate(556, 756)">
+    <rect x="0" y="0" width="376" height="164" rx="44" fill="#FF4D00" stroke="#09090B" stroke-width="14"/>
+    <text x="188" y="114" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="96" font-weight="900" letter-spacing="10" fill="#FFFFFF">PRO</text>
+  </g>
+</svg>

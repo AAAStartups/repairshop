@@ -1,8 +1,8 @@
-# QuickFix UI Direction
+# Fixilex UI Direction
 
 ## Direction
 
-QuickFix should feel like a well-run device-care studio: clear service choices, exact prices, and calm confidence. Keep the existing forest-green, gold, charcoal, and pale-neutral palette unchanged. Use generous alignment, restrained surfaces, and a single strong action in each section.
+Fixilex should feel like a well-run device-care studio: clear service choices, exact prices, and calm confidence. Keep the existing forest-green, gold, charcoal, and pale-neutral palette unchanged. Use generous alignment, restrained surfaces, and a single strong action in each section.
 
 ## Foundations
 
@@ -25,6 +25,6 @@ Use short press feedback and state transitions. Avoid idle pulses, autoplay, or 
 
 ## Reference
 
-Use the Circle Store homepage at `https://www.circlestore.in/` as a structural reference for the dark brand header, searchable category browsing, and horizontal product discovery. Do not copy its assets or replace QuickFix colors with Circle colors.
+Use the Circle Store homepage at `https://www.circlestore.in/` as a structural reference for the dark brand header, searchable category browsing, and horizontal product discovery. Do not copy its assets or replace Fixilex colors with Circle colors.
 
 Prefer flat brand surfaces and restrained shadows. Keep existing illustration colors within the image area, and avoid decorative glows around interface chrome.

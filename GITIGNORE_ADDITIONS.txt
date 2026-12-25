@@ -1,0 +1,84 @@
+Fixilex - merge these patterns into .gitignore (root, and backend/ + each app if they have their own)
+==================================================================================================
+Created 25 Dec 2026, expanded for security audit #23, because hidden dot-files
+are not visible/editable through the Muse laptop connection.
+
+AKASH, DO THIS BY HAND:
+1. Open the real .gitignore at the repo root (and backend/.gitignore,
+   technician_app/.gitignore, admin_app/.gitignore if they exist).
+2. Paste everything below the dashed line into it/them.
+3. Run: git status   -- key.properties, .env, *.jks, *.apk must NOT appear.
+   If any of them was EVER committed, gitignore is not enough: that secret
+   must be rotated/replaced and history cleaned.
+4. Delete this GITIGNORE_ADDITIONS.txt file once merged.
+--------------------------------------------------------------------------------
+
+# --- Signing secrets: NEVER commit (audit #23) ---
+**/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+
+# --- Environment / secrets ---
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+**/*.pem
+**/*.key
+
+# --- Cloud / service-account credentials ---
+# DECISION NEEDED (flagged, not silently decided): google-services.json is
+# NOT secret by itself (it ships inside the APK) and Firebase builds usually
+# need it in the repo. It is listed commented-out below. Uncomment only if
+# you do not use Firebase/Google services, or you inject the file in CI.
+# **/google-services.json
+# GoogleService-Info.plist
+# Service-account keys ARE secret - never commit these:
+*service-account*.json
+*service_account*.json
+**/*service-account*.json
+**/*service_account*.json
+firebase-adminsdk*.json
+**/firebase-adminsdk*.json
+
+# --- Cloudflare / Wrangler local state ---
+.wrangler/
+**/.wrangler/
+.dev.vars
+**/.dev.vars
+
+# --- Build artifacts (regenerable, audit #24) ---
+*.apk
+*.aab
+**/*.apk
+**/*.aab
+build/
+**/build/
+**/node_modules/
+backend/dist/
+dist/
+**/dist/
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+pubspec.lock.orig
+coverage/
+**/coverage/
+
+# --- Local config ---
+**/local.properties
+*.iml
+.idea/
+.vscode/
+
+# --- OS junk ---
+.DS_Store
+Thumbs.db

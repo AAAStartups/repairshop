@@ -10,26 +10,39 @@ interface RateLimitOptions {
   windowMs: number;
   /** Optional custom key suffix; defaults to trusted client IP */
   keyFn?: (req: Request) => string;
+  /**
+   * When true, a rate-limit store error returns 503 instead of letting the
+   * request through. Required for auth/OTP limiters; the generous global
+   * limiter leaves this false so a store blip cannot take the API down.
+   */
+  failClosed?: boolean;
 }
 
 export function getClientIp(req: Request): string {
-  // On Cloudflare Workers / Proxies, cf-connecting-ip is set by the edge and cannot be spoofed by clients
-  const cfIp = req.headers["cf-connecting-ip"];
-  if (typeof cfIp === "string" && cfIp.trim()) {
-    return cfIp.trim();
-  }
-  if (Array.isArray(cfIp) && cfIp.length > 0 && cfIp[0].trim()) {
-    return cfIp[0].trim();
-  }
+  // Proxy IP headers are client-spoofable unless a trusted edge overwrites
+  // them. Trust cf-connecting-ip / x-forwarded-for ONLY when
+  // TRUST_PROXY_HEADERS=true, which must be set exclusively on deployments
+  // that sit behind Cloudflare (the Worker) or an equivalent trusted proxy
+  // that strips/sets these headers. On a directly reachable Node/Vercel
+  // origin leave it unset/false and the socket address is used instead.
+  if (process.env.TRUST_PROXY_HEADERS === "true") {
+    const cfIp = req.headers["cf-connecting-ip"];
+    if (typeof cfIp === "string" && cfIp.trim()) {
+      return cfIp.trim();
+    }
+    if (Array.isArray(cfIp) && cfIp.length > 0 && cfIp[0].trim()) {
+      return cfIp[0].trim();
+    }
 
-  const xff = req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) {
-    return xff.split(",")[0].trim();
+    const xff = req.headers["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+      return xff.split(",")[0].trim();
+    }
+    if (Array.isArray(xff) && xff.length > 0 && xff[0].trim()) {
+      return xff[0].split(",")[0].trim();
+    }
   }
-  if (Array.isArray(xff) && xff.length > 0 && xff[0].trim()) {
-    return xff[0].split(",")[0].trim();
-  }
-  return req.ip || req.socket?.remoteAddress || "unknown";
+  return req.socket?.remoteAddress || req.ip || "unknown";
 }
 
 async function incrementUpstash(key: string, windowMs: number): Promise<{ count: number; ttlMs: number } | null> {
@@ -87,7 +100,7 @@ async function incrementPostgres(key: string, windowMs: number): Promise<{ count
  * Distributed rate-limiting middleware across serverless instances.
  * Uses Upstash Redis REST when configured, otherwise atomic Supabase PostgreSQL buckets.
  */
-export function rateLimit({ prefix, max, windowMs, keyFn }: RateLimitOptions) {
+export function rateLimit({ prefix, max, windowMs, keyFn, failClosed }: RateLimitOptions) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = keyFn ? keyFn(req) : getClientIp(req);
@@ -110,6 +123,12 @@ export function rateLimit({ prefix, max, windowMs, keyFn }: RateLimitOptions) {
 
       return next();
     } catch {
+      if (failClosed) {
+        return res.status(503).json({
+          success: false,
+          message: "Service temporarily unavailable. Please try again shortly.",
+        });
+      }
       return next();
     }
   };

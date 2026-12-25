@@ -52,3 +52,65 @@ android/local.properties
 
 scratch/
 
+# --- Fixilex security additions (merged 25 Dec 2026) ---
+# Signing secrets: NEVER commit
+**/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+**/*.pem
+**/*.key
+
+# Service-account credentials (secret - never commit)
+*service-account*.json
+*service_account*.json
+**/*service-account*.json
+**/*service_account*.json
+firebase-adminsdk*.json
+**/firebase-adminsdk*.json
+# google-services.json intentionally NOT ignored (ships in APK; decide per SECURITY_RELEASE_CHECKLIST.md)
+
+# Cloudflare / Wrangler local state
+.wrangler/
+**/.wrangler/
+.dev.vars
+**/.dev.vars
+
+# Build artifacts (regenerable)
+*.apk
+*.aab
+**/*.apk
+**/*.aab
+build/
+**/build/
+**/node_modules/
+backend/dist/
+dist/
+**/dist/
+**/.dart_tool/
+.flutter-plugins
+.packages
+pubspec.lock.orig
+coverage/
+**/coverage/
+
+# Local config / OS junk
+**/local.properties
+.vscode/
+Thumbs.db
+
+# Stale / archive trees (decision pending, see STALE_ARTIFACTS.md)
+webapp/
+webapp_react_archive/
+

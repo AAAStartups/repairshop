@@ -1,32 +1,53 @@
 import crypto from "node:crypto";
-import { Router, Request, Response } from "express";
+import { Router, Response } from "express";
 import { z } from "zod";
-import { optionalAuthenticate } from "../middleware/auth.js";
-import { rateLimit } from "../middleware/rateLimit.js";
+import { prisma } from "../db.js";
+import { authenticate, AuthenticatedRequest } from "../middleware/auth.js";
+import { getClientIp, rateLimit } from "../middleware/rateLimit.js";
+import { writeAuditLog } from "../lib/audit.js";
 
 export const storageRouter = Router();
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || "https://alenvqljzoobubcpsuxa.supabase.co").trim().replace(/\/+$/, "");
 const BUCKET_NAME = "device-photos";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB max decoded size
-const SIGNED_URL_TTL_SEC = 3600; // 1 hour for private signed URLs
+const SIGNED_URL_TTL_SEC = 3600; // 1 hour for private Supabase signed URLs
+const MAX_UPLOADS_PER_USER_PER_DAY = 20;
 
 const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
-const uploadLimiter = rateLimit({
+const uploadIpLimiter = rateLimit({
   prefix: "storage_upload_ip",
-  max: 15,
+  max: 30,
   windowMs: 10 * 60 * 1000,
+});
+const uploadUserLimiter = rateLimit({
+  prefix: "storage_upload_user",
+  max: 30,
+  windowMs: 10 * 60 * 1000,
+  keyFn: (req) => (req as AuthenticatedRequest).user?.userId || getClientIp(req),
 });
 
 const uploadSchema = z.object({
-  fileName: z.string().optional(),
-  fileData: z.string().min(1, "fileData (base64) is required"),
+  fileName: z.string().max(120).optional(),
+  // ~6.7M base64 chars encode 5 MB; cap before decoding.
+  fileData: z.string().min(1, "fileData (base64) is required").max(7_000_000, "Image is too large"),
   contentType: z
     .string()
     .default("image/jpeg")
     .refine((v) => ALLOWED_IMAGE_MIME.has(v.toLowerCase()), "Only JPEG, PNG, or WEBP images are allowed"),
 });
+
+function handleRouteError(res: Response, error: unknown, context: string) {
+  if (error instanceof z.ZodError) {
+    return res
+      .status(400)
+      .json({ success: false, message: error.errors[0]?.message || "Invalid request" });
+  }
+  console.error(`[storage] ${context} failed`, error);
+  return res
+    .status(500)
+    .json({ success: false, message: "Something went wrong. Please try again." });
+}
 
 function getCloudinaryConfig(): { cloudName: string; apiKey: string; apiSecret: string } | null {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
@@ -91,147 +112,349 @@ function signCloudinaryParams(params: Record<string, string | number>, apiSecret
   return crypto.createHash("sha1").update(`${sorted}${apiSecret}`).digest("hex");
 }
 
-// POST /api/storage/upload - Upload diagnostic image to Cloudinary (with Supabase fallback)
-storageRouter.post("/upload", optionalAuthenticate, uploadLimiter, async (req: Request, res: Response) => {
-  try {
-    const { fileData, contentType } = uploadSchema.parse(req.body);
-    const base64Data = fileData
-      .trim()
-      .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/i, "")
-      .replace(/\s+/g, "");
-    const buffer = Buffer.from(base64Data, "base64");
+// Private by default: uploads are authenticated/signed unless an operator
+// explicitly opts into public delivery with the *_PUBLIC_* flag.
+function cloudinaryIsPrivate(): boolean {
+  return process.env.CLOUDINARY_PUBLIC_UPLOADS !== "true";
+}
+function supabaseIsPrivate(): boolean {
+  return process.env.SUPABASE_PUBLIC_BUCKET !== "true";
+}
 
-    if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) {
-      return res.status(400).json({
-        success: false,
-        message: "Image must be non-empty and under 5 MB.",
+// POST /api/storage/upload - Authenticated diagnostic image upload.
+// Ownership is recorded in the Upload table; per-user daily quota applies.
+storageRouter.post(
+  "/upload",
+  authenticate,
+  uploadIpLimiter,
+  uploadUserLimiter,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const userId = req.user!.userId;
+      const { fileData, contentType } = uploadSchema.parse(req.body);
+
+      const startOfDayUtc = new Date();
+      startOfDayUtc.setUTCHours(0, 0, 0, 0);
+      const todaysUploads = await prisma.upload.count({
+        where: { userId, createdAt: { gte: startOfDayUtc } },
       });
-    }
-
-    const detected = detectImageType(buffer);
-    if (!detected) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid or corrupted image content. Only real JPEG, PNG, or WEBP files are allowed.",
-      });
-    }
-    const safeMime = detected.mime || contentType.toLowerCase();
-    const ext = detected.ext;
-    const uniqueName = `device_${Date.now()}_${crypto.randomBytes(6).toString("hex")}.${ext}`;
-
-    // 1. Primary: Cloudinary REST Upload (Worker + Node compatible)
-    const cloudCfg = getCloudinaryConfig();
-    if (cloudCfg) {
-      const usePrivate = process.env.CLOUDINARY_PRIVATE_UPLOADS === "true";
-      const timestamp = Math.floor(Date.now() / 1000);
-      const publicId = uniqueName.replace(/\.[^/.]+$/, "");
-      const signParams: Record<string, string | number> = {
-        folder: "quickfix_devices",
-        public_id: publicId,
-        timestamp,
-        ...(usePrivate ? { type: "authenticated" } : {}),
-      };
-      const signature = signCloudinaryParams(signParams, cloudCfg.apiSecret);
-
-      const form = new URLSearchParams();
-      form.set("file", `data:${safeMime};base64,${base64Data}`);
-      form.set("api_key", cloudCfg.apiKey);
-      form.set("timestamp", String(timestamp));
-      form.set("folder", "quickfix_devices");
-      form.set("public_id", publicId);
-      form.set("signature", signature);
-      if (usePrivate) form.set("type", "authenticated");
-
-      const clResp = await fetch(`https://api.cloudinary.com/v1_1/${cloudCfg.cloudName}/image/upload`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: form.toString(),
-      });
-
-      if (!clResp.ok) {
-        const errText = await clResp.text();
-        return res.status(clResp.status).json({
+      if (todaysUploads >= MAX_UPLOADS_PER_USER_PER_DAY) {
+        return res.status(429).json({
           success: false,
-          message: `Cloudinary upload failed: ${errText}`,
+          message: "Daily photo upload limit reached. Please try again tomorrow.",
         });
       }
 
-      const uploadResult = (await clResp.json()) as { secure_url: string; public_id: string };
-      const finalUrl = usePrivate
-        ? signCloudinaryDeliveryUrl(uploadResult.secure_url, cloudCfg.apiSecret)
-        : uploadResult.secure_url;
-      return res.json({
-        success: true,
-        provider: "cloudinary",
-        visibility: usePrivate ? "private_signed" : "public",
-        message: "Photo uploaded to Cloudinary successfully",
-        fileName: uniqueName,
-        url: finalUrl,
-        publicId: uploadResult.public_id,
-      });
-    }
+      const base64Data = fileData
+        .trim()
+        .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/i, "")
+        .replace(/\s+/g, "");
+      const buffer = Buffer.from(base64Data, "base64");
 
-    // 2. Secondary fallback: Supabase Storage
-    const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-    if (!supabaseServiceKey) {
-      return res.status(503).json({
-        success: false,
-        message: "Photo storage provider is not configured on the server.",
-      });
-    }
-    const supabaseUrl = (process.env.SUPABASE_URL || SUPABASE_URL).trim().replace(/\/+$/, "");
-    const uploadUrl = `${supabaseUrl}/storage/v1/object/${BUCKET_NAME}/${uniqueName}`;
-    const response = await fetch(uploadUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${supabaseServiceKey}`,
-        apikey: supabaseServiceKey,
-        "Content-Type": safeMime,
-      },
-      body: buffer,
-    });
+      if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) {
+        return res.status(400).json({
+          success: false,
+          message: "Image must be non-empty and under 5 MB.",
+        });
+      }
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return res.status(response.status).json({
-        success: false,
-        message: `Failed to upload to cloud storage: ${errText}`,
-      });
-    }
+      const detected = detectImageType(buffer);
+      if (!detected) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid or corrupted image content. Only real JPEG, PNG, or WEBP files are allowed.",
+        });
+      }
+      const safeMime = detected.mime || contentType.toLowerCase();
+      const ext = detected.ext;
+      const uniqueName = `device_${Date.now()}_${crypto.randomBytes(6).toString("hex")}.${ext}`;
 
-    const usePrivateBucket = process.env.SUPABASE_PRIVATE_BUCKET === "true";
-    let finalUrl = `${supabaseUrl}/storage/v1/object/public/${BUCKET_NAME}/${uniqueName}`;
+      // 1. Primary: Cloudinary REST Upload (Worker + Node compatible).
+      // EXIF/profile stripping: no image library (e.g. sharp) is in
+      // package.json, so we request Cloudinary's strip-profile incoming
+      // transformation. This is partial until verified against the live
+      // Cloudinary account settings (strict transformations may reject it).
+      const cloudCfg = getCloudinaryConfig();
+      if (cloudCfg) {
+        const usePrivate = cloudinaryIsPrivate();
+        const timestamp = Math.floor(Date.now() / 1000);
+        const publicId = uniqueName.replace(/\.[^/.]+$/, "");
+        const signParams: Record<string, string | number> = {
+          folder: "fixilex_devices",
+          public_id: publicId,
+          timestamp,
+          transformation: "fl_strip_profile",
+          ...(usePrivate ? { type: "authenticated" } : {}),
+        };
+        const signature = signCloudinaryParams(signParams, cloudCfg.apiSecret);
 
-    if (usePrivateBucket) {
-      const signResp = await fetch(`${supabaseUrl}/storage/v1/object/sign/${BUCKET_NAME}/${uniqueName}`, {
+        const form = new URLSearchParams();
+        form.set("file", `data:${safeMime};base64,${base64Data}`);
+        form.set("api_key", cloudCfg.apiKey);
+        form.set("timestamp", String(timestamp));
+        form.set("folder", "fixilex_devices");
+        form.set("public_id", publicId);
+        form.set("transformation", "fl_strip_profile");
+        form.set("signature", signature);
+        if (usePrivate) form.set("type", "authenticated");
+
+        const clResp = await fetch(`https://api.cloudinary.com/v1_1/${cloudCfg.cloudName}/image/upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: form.toString(),
+        });
+
+        if (!clResp.ok) {
+          console.error("[storage] cloudinary upload failed", { status: clResp.status });
+          return res.status(502).json({
+            success: false,
+            message: "Photo upload failed. Please try again.",
+          });
+        }
+
+        const uploadResult = (await clResp.json()) as { secure_url: string; public_id: string };
+        const finalUrl = usePrivate
+          ? signCloudinaryDeliveryUrl(uploadResult.secure_url, cloudCfg.apiSecret)
+          : uploadResult.secure_url;
+        const record = await prisma.upload.create({
+          data: {
+            userId,
+            provider: "cloudinary",
+            publicId: uploadResult.public_id,
+            fileName: uniqueName,
+            url: finalUrl,
+            contentType: safeMime,
+            sizeBytes: buffer.length,
+            visibility: usePrivate ? "private" : "public",
+          },
+        });
+        return res.json({
+          success: true,
+          id: record.id,
+          uploadId: record.id,
+          provider: "cloudinary",
+          visibility: usePrivate ? "private_signed" : "public",
+          message: "Photo uploaded to Cloudinary successfully",
+          fileName: uniqueName,
+          url: finalUrl,
+          publicId: uploadResult.public_id,
+        });
+      }
+
+      // 2. Secondary fallback: Supabase Storage (private bucket + short-lived
+      // signed URL by default; EXIF is NOT stripped on this path).
+      const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      const supabaseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+      if (!supabaseServiceKey || !supabaseUrl) {
+        return res.status(503).json({
+          success: false,
+          message: "Photo storage provider is not configured on the server.",
+        });
+      }
+      const uploadUrl = `${supabaseUrl}/storage/v1/object/${BUCKET_NAME}/${uniqueName}`;
+      const response = await fetch(uploadUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${supabaseServiceKey}`,
           apikey: supabaseServiceKey,
-          "Content-Type": "application/json",
+          "Content-Type": safeMime,
         },
-        body: JSON.stringify({ expiresIn: SIGNED_URL_TTL_SEC }),
+        body: buffer,
       });
-      if (signResp.ok) {
-        const signJson = (await signResp.json()) as { signedURL?: string };
-        if (signJson.signedURL) {
-          finalUrl = `${supabaseUrl}/storage/v1${signJson.signedURL}`;
-        }
+
+      if (!response.ok) {
+        console.error("[storage] supabase upload failed", { status: response.status });
+        return res.status(502).json({
+          success: false,
+          message: "Photo upload failed. Please try again.",
+        });
       }
+
+      const usePrivateBucket = supabaseIsPrivate();
+      let finalUrl = `${supabaseUrl}/storage/v1/object/public/${BUCKET_NAME}/${uniqueName}`;
+
+      if (usePrivateBucket) {
+        const signResp = await fetch(`${supabaseUrl}/storage/v1/object/sign/${BUCKET_NAME}/${uniqueName}`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${supabaseServiceKey}`,
+            apikey: supabaseServiceKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ expiresIn: SIGNED_URL_TTL_SEC }),
+        });
+        const signJson = signResp.ok
+          ? ((await signResp.json()) as { signedURL?: string })
+          : null;
+        if (!signJson?.signedURL) {
+          // Never fall back to a public URL for a private upload.
+          console.error("[storage] supabase signing failed", { status: signResp.status });
+          return res.status(502).json({
+            success: false,
+            message: "Photo upload failed. Please try again.",
+          });
+        }
+        finalUrl = `${supabaseUrl}/storage/v1${signJson.signedURL}`;
+      }
+
+      const record = await prisma.upload.create({
+        data: {
+          userId,
+          provider: "supabase",
+          publicId: uniqueName,
+          fileName: uniqueName,
+          url: finalUrl,
+          contentType: safeMime,
+          sizeBytes: buffer.length,
+          visibility: usePrivateBucket ? "private" : "public",
+        },
+      });
+      return res.json({
+        success: true,
+        id: record.id,
+        uploadId: record.id,
+        provider: "supabase",
+        visibility: usePrivateBucket ? "private_signed" : "public",
+        ...(usePrivateBucket ? { expiresInSec: SIGNED_URL_TTL_SEC } : {}),
+        message: "Photo uploaded to cloud storage successfully",
+        fileName: uniqueName,
+        url: finalUrl,
+      });
+    } catch (error) {
+      return handleRouteError(res, error, "upload");
+    }
+  }
+);
+
+// GET /api/storage/:id/url - Fresh signed URL for the owner or an admin.
+// Use this instead of persisting signed URLs, which expire.
+storageRouter.get("/:id/url", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const upload = await prisma.upload.findUnique({ where: { id: req.params.id } });
+    if (!upload || (req.user!.role !== "ADMIN" && upload.userId !== req.user!.userId)) {
+      return res.status(404).json({ success: false, message: "Upload not found" });
     }
 
-    return res.json({
-      success: true,
-      provider: "supabase",
-      visibility: usePrivateBucket ? "private_signed" : "public",
-      message: "Photo uploaded to cloud storage successfully",
-      fileName: uniqueName,
-      url: finalUrl,
-    });
-  } catch (error: any) {
-    return res.status(400).json({
-      success: false,
-      message: error.errors?.[0]?.message || error.message,
-    });
+    if (upload.provider === "supabase" && upload.visibility === "private" && upload.publicId) {
+      const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      const supabaseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+      if (!supabaseServiceKey || !supabaseUrl) {
+        return res.status(503).json({
+          success: false,
+          message: "Photo storage provider is not configured on the server.",
+        });
+      }
+      const signResp = await fetch(
+        `${supabaseUrl}/storage/v1/object/sign/${BUCKET_NAME}/${upload.publicId}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${supabaseServiceKey}`,
+            apikey: supabaseServiceKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ expiresIn: SIGNED_URL_TTL_SEC }),
+        }
+      );
+      const signJson = signResp.ok
+        ? ((await signResp.json()) as { signedURL?: string })
+        : null;
+      if (!signJson?.signedURL) {
+        console.error("[storage] supabase re-sign failed", { status: signResp.status });
+        return res.status(502).json({
+          success: false,
+          message: "Could not load photo. Please try again.",
+        });
+      }
+      return res.json({
+        success: true,
+        id: upload.id,
+        url: `${supabaseUrl}/storage/v1${signJson.signedURL}`,
+        expiresInSec: SIGNED_URL_TTL_SEC,
+      });
+    }
+
+    // Cloudinary authenticated URLs are signed but do not expire under the
+    // current delivery scheme; the stored URL is returned as-is. Rotating
+    // to expiring delivery tokens is a provider-side follow-up.
+    return res.json({ success: true, id: upload.id, url: upload.url });
+  } catch (error) {
+    return handleRouteError(res, error, "signed url");
   }
 });
+
+// DELETE /api/storage/:id - Owner or admin deletes the upload record and,
+// best-effort, the provider object.
+storageRouter.delete("/:id", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const upload = await prisma.upload.findUnique({ where: { id: req.params.id } });
+    if (!upload || (req.user!.role !== "ADMIN" && upload.userId !== req.user!.userId)) {
+      return res.status(404).json({ success: false, message: "Upload not found" });
+    }
+
+    let providerDeleted = false;
+    try {
+      if (upload.provider === "cloudinary" && upload.publicId) {
+        const cloudCfg = getCloudinaryConfig();
+        if (cloudCfg) {
+          const timestamp = Math.floor(Date.now() / 1000);
+          const signParams: Record<string, string | number> = {
+            public_id: upload.publicId,
+            timestamp,
+            ...(upload.visibility === "private" ? { type: "authenticated" } : {}),
+          };
+          const form = new URLSearchParams();
+          form.set("public_id", upload.publicId);
+          form.set("api_key", cloudCfg.apiKey);
+          form.set("timestamp", String(timestamp));
+          if (upload.visibility === "private") form.set("type", "authenticated");
+          form.set("signature", signCloudinaryParams(signParams, cloudCfg.apiSecret));
+          const resp = await fetch(
+            `https://api.cloudinary.com/v1_1/${cloudCfg.cloudName}/image/destroy`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: form.toString(),
+            }
+          );
+          providerDeleted = resp.ok;
+          if (!resp.ok) console.error("[storage] cloudinary destroy failed", { status: resp.status });
+        }
+      } else if (upload.provider === "supabase" && upload.publicId) {
+        const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+        const supabaseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+        if (supabaseServiceKey && supabaseUrl) {
+          const resp = await fetch(
+            `${supabaseUrl}/storage/v1/object/${BUCKET_NAME}/${upload.publicId}`,
+            {
+              method: "DELETE",
+              headers: {
+                Authorization: `Bearer ${supabaseServiceKey}`,
+                apikey: supabaseServiceKey,
+              },
+            }
+          );
+          providerDeleted = resp.ok;
+          if (!resp.ok) console.error("[storage] supabase delete failed", { status: resp.status });
+        }
+      }
+    } catch (error) {
+      console.error("[storage] provider delete failed", error);
+    }
+
+    await prisma.upload.delete({ where: { id: upload.id } });
+    await writeAuditLog({
+      actorId: req.user!.userId,
+      actorRole: req.user!.role,
+      action: "storage.delete",
+      entity: "Upload",
+      entityId: upload.id,
+      metadata: { provider: upload.provider, providerDeleted },
+    });
+
+    return res.json({ success: true, message: "Photo deleted", providerDeleted });
+  } catch (error) {
+    return handleRouteError(res, error, "delete upload");
+  }
+});
+

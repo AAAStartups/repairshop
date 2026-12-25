@@ -60,7 +60,7 @@ class QuickFixAdminApp extends ConsumerWidget {
     final router = ref.watch(_adminRouterProvider);
 
     return MaterialApp.router(
-      title: 'kaptonlab.ops',
+      title: 'Fixilex Admin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

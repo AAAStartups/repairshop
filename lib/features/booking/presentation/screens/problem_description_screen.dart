@@ -13,6 +13,7 @@ import '../../../../core/widgets/qf_pressable.dart';
 import '../../../../core/widgets/qf_responsive.dart';
 import '../../../../core/widgets/qf_step_indicator.dart';
 import '../controllers/booking_flow_controller.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 
 class ProblemDescriptionScreen extends ConsumerStatefulWidget {
   const ProblemDescriptionScreen({super.key});
@@ -46,6 +47,20 @@ class _ProblemDescriptionScreenState extends ConsumerState<ProblemDescriptionScr
   ];
 
   Future<void> _pickAndUploadPhoto() async {
+    // Uploads require an authenticated session; prompt login first.
+    if (!ref.read(authProvider).isAuthenticated) {
+      await context.push('/auth/login');
+      if (!mounted) return;
+      if (!ref.read(authProvider).isAuthenticated) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please sign in to upload diagnostic photos.'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+        return;
+      }
+    }
     try {
       final picker = ImagePicker();
       final XFile? image = await picker.pickImage(

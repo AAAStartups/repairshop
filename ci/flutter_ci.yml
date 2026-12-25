@@ -1,4 +1,29 @@
-name: KaptonLab Multi-App CI
+# Fixilex CI (security audit #25).
+#
+# INSTALL: GitHub only runs workflows from .github/workflows/. This file is
+# the source copy; the installed copy must live at
+# .github/workflows/flutter_ci.yml (identical content). If the two ever
+# differ, .github/workflows/ is the one that actually runs - keep them in
+# sync, or delete this ci/ copy once the workflow is confirmed running.
+#
+# Hardening notes:
+# - permissions: contents: read (least-privilege GITHUB_TOKEN).
+# - No APK/AAB is built or uploaded: release signing fails closed without
+#   key.properties (audit #22), and CI must never produce a debug-signed or
+#   unsigned "release" artifact. Build signed releases locally / in a
+#   dedicated release pipeline with Play App Signing.
+# - Flutter version is pinned exactly. Wrangler is pinned to the exact
+#   version previously used here (4.101.0) via npx; to move it into
+#   backend/package-lock.json instead, run locally:
+#     cd backend && npm install --save-dev --save-exact wrangler@4.101.0
+#   then commit package.json + package-lock.json together and change the
+#   dry-run step to `npx wrangler deploy --dry-run`. (Adding it to
+#   package.json without the lockfile would break `npm ci`.)
+# - FOLLOW-UP: pin actions to full commit SHAs. That needs verified SHAs
+#   from each action's repo, so it is deliberately NOT done with invented
+#   values here; major-version tags are used until then.
+
+name: Fixilex Multi-App CI
 
 on:
   push:
@@ -10,20 +35,57 @@ on:
     paths-ignore:
       - '**.md'
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  backend-verify:
-    name: Backend Typecheck, Prisma & Worker Dry-Run
+  secret-scan:
+    name: Secret Scan & Regression Guards
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No committed secret files
+        run: |
+          if git ls-files | grep -E '(^|/)(key\.properties|\.env($|\.)|[^/]*\.(jks|keystore|pem|key))$' | grep -v '\.env\.example$'; then
+            echo "::error::Secret file(s) above are tracked in git. Remove them, rotate the secret, and check GITIGNORE_ADDITIONS.txt / .gitignore."
+            exit 1
+          fi
+          echo "No tracked key.properties/.env/keystore/key files."
+
+      - name: No private key material in source
+        run: |
+          if grep -RInE --exclude-dir=.git --exclude-dir=build --exclude-dir=node_modules --exclude-dir=webapp --exclude-dir=webapp_react_archive -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' .; then
+            echo "::error::Private key material found in the lines above. Remove and rotate it."
+            exit 1
+          fi
+          echo "No private key material found."
+
+      - name: Regression guard - staff direct-login route stays removed (audit #1)
+        run: |
+          if grep -RIn --exclude-dir=build -e 'staff/direct-login' backend/src lib technician_app/lib admin_app/lib; then
+            echo "::error::The phone-number-only staff direct-login route is back. Staff auth must require OTP (audit finding #1)."
+            exit 1
+          fi
+          echo "No staff direct-login route found."
+
+  backend-verify:
+    name: Backend Typecheck, Prisma, Audit & Worker Dry-Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: ./backend
     env:
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/kaptonlab_ci
-      DIRECT_URL: postgresql://ci:ci@localhost:5432/kaptonlab_ci
+      # Dummy local values so Prisma can validate/generate in CI.
+      # These are NOT real credentials and must never point at production.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/fixilex_ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/fixilex_ci
     steps:
       - uses: actions/checkout@v4
 
@@ -37,6 +99,12 @@ jobs:
       - name: Install Backend Dependencies
         run: npm ci
 
+      # Blocking on high/critical production vulnerabilities. If this fails
+      # on first run, triage/upgrade the dependency - do not silence the
+      # step or lower the level without recording why.
+      - name: Audit Production Dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Validate Prisma Schema
         run: npx prisma validate
 
@@ -46,14 +114,20 @@ jobs:
       - name: TypeScript Compile Check
         run: npm run build
 
-      - name: Cloudflare Worker Bundle Dry-Run
+      # Runs backend tests as soon as a test script exists in package.json;
+      # a no-op until then (backend tests are a release-checklist item).
+      - name: Backend Tests (if present)
+        run: npm test --if-present
+
+      - name: Cloudflare Worker Bundle Dry-Run (wrangler pinned exactly)
         run: |
           npx --yes wrangler@4.101.0 deploy --dry-run --outdir dist-dry
           rm -rf dist-dry
 
   customer-verify:
-    name: Customer App (kaptonlab) Lint, Test, Web & APK
+    name: Customer App (Fixilex) Analyze, Test & Web Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -63,7 +137,7 @@ jobs:
           distribution: zulu
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Setup Flutter (pinned)
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.8'
@@ -79,31 +153,24 @@ jobs:
       - name: Run Unit & Widget Tests
         run: flutter test --no-pub
 
-      - name: Build Web Wasm Bundle
+      # Compile check only - no artifact is uploaded. In particular, no
+      # release APK: signing fails closed without key.properties (#22).
+      - name: Build Web Wasm Bundle (compile check, not uploaded)
         run: flutter build web --release --wasm --base-href / --no-pub
 
-      - name: Build Release APK
-        run: flutter build apk --release --no-pub
-
-      - name: Upload Customer Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: kaptonlab-customer-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 14
-
   staff-apps-verify:
-    name: ${{ matrix.app.name }} Lint, Web & APK
+    name: ${{ matrix.app.name }} Analyze, Test & Web Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         app:
-          - name: kaptonlab.pro (Technician)
-            slug: kaptonlab-pro
+          - name: Fixilex Technician
+            slug: fixilex-technician
             dir: technician_app
-          - name: kaptonlab.ops (Admin)
-            slug: kaptonlab-ops
+          - name: Fixilex Admin
+            slug: fixilex-admin
             dir: admin_app
     defaults:
       run:
@@ -117,7 +184,7 @@ jobs:
           distribution: zulu
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Setup Flutter (pinned)
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.8'
@@ -134,15 +201,6 @@ jobs:
       - name: Run Widget Tests
         run: flutter test --no-pub
 
-      - name: Build Web Bundle
+      # Compile check only - no artifact is uploaded, no release APK (#22).
+      - name: Build Web Bundle (compile check, not uploaded)
         run: flutter build web --release --base-href / --no-pub
-
-      - name: Build Release APK
-        run: flutter build apk --release --no-pub
-
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.app.slug }}-apk
-          path: ${{ matrix.app.dir }}/build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 14

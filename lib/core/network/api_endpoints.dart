@@ -33,6 +33,8 @@ class ApiEndpoints {
   static const String orderQueue = '/orders/queue';
   static String trackOrder(String orderId) => '/orders/${Uri.encodeComponent(orderId)}/track';
   static String advanceOrderStage(String orderId) => '/orders/${Uri.encodeComponent(orderId)}/advance-stage';
+  static String claimOrder(String orderId) => '/orders/${Uri.encodeComponent(orderId)}/claim';
+  static String warranty(String orderId) => '/orders/${Uri.encodeComponent(orderId)}/warranty';
 
   // Cloud Storage
   static const String storageUpload = '/storage/upload';

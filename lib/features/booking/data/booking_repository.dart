@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
@@ -34,6 +35,8 @@ class BookingResult {
 
 class BookingRepository {
   final ApiClient _client;
+  String? _pendingIdempotencyKey;
+  String? _pendingFingerprint;
 
   BookingRepository(this._client);
 
@@ -60,12 +63,27 @@ class BookingRepository {
         },
       };
 
-      final res = await _client.post(ApiEndpoints.bookings, data: payload);
+      final fingerprint = payload.toString();
+      if (_pendingIdempotencyKey == null || _pendingFingerprint != fingerprint) {
+        final rand = Random.secure();
+        _pendingIdempotencyKey =
+            'bk-${DateTime.now().microsecondsSinceEpoch}-${rand.nextInt(1 << 32).toRadixString(16)}';
+        _pendingFingerprint = fingerprint;
+      }
+      final idempotencyKey = _pendingIdempotencyKey!;
+      payload['clientRequestId'] = idempotencyKey;
+      final res = await _client.post(
+        ApiEndpoints.bookings,
+        data: payload,
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      );
       if ((res.statusCode == 200 || res.statusCode == 201) && res.data['success'] == true) {
+        _pendingIdempotencyKey = null;
+        _pendingFingerprint = null;
         final bookingData = res.data['booking'];
         return BookingResult(
           isSuccess: true,
-          bookingNumber: bookingData['bookingNumber'] ?? 'QF-2026-9021',
+          bookingNumber: bookingData['bookingNumber']?.toString() ?? '',
           totalAmount: (bookingData['totalAmount'] as num?)?.toDouble() ?? draft.estimatedCost,
           message: res.data['message'],
         );
@@ -81,7 +99,7 @@ class BookingRepository {
         isSuccess: false,
         bookingNumber: '',
         totalAmount: draft.estimatedCost,
-        message: 'Network error: Unable to connect to QuickFix server.',
+        message: 'Network error: Unable to connect to Fixilex server.',
       );
     }
   }
@@ -116,12 +134,12 @@ class BookingRepository {
       final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
       return (
         success: false,
-        message: msg ?? 'Network error: Unable to reach KaptonLab server.',
+        message: msg ?? 'Network error: Unable to reach Fixilex server.',
       );
     } catch (_) {
       return (
         success: false,
-        message: 'Network error: Unable to reach KaptonLab server.',
+        message: 'Network error: Unable to reach Fixilex server.',
       );
     }
   }
@@ -150,12 +168,12 @@ class BookingRepository {
       final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
       return (
         success: false,
-        message: msg ?? 'Network error: Unable to reach KaptonLab server.',
+        message: msg ?? 'Network error: Unable to reach Fixilex server.',
       );
     } catch (_) {
       return (
         success: false,
-        message: 'Network error: Unable to reach KaptonLab server.',
+        message: 'Network error: Unable to reach Fixilex server.',
       );
     }
   }

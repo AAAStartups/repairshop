@@ -169,9 +169,9 @@ class KaptonWordmark extends StatelessWidget {
           color: dark ? AppColors.white : AppColors.primary,
         ),
         children: [
-          const TextSpan(text: 'kapton'),
+          const TextSpan(text: 'Fixi'),
           const TextSpan(
-            text: 'lab',
+            text: 'lex',
             style: TextStyle(color: AppColors.accent),
           ),
           if (suffix != null)

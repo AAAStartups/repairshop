@@ -1,5 +1,5 @@
 name: quickfix_admin
-description: "QuickFix Admin - Operations, Dispatch & Technician Management Portal"
+description: "Fixilex Admin - Operations, Dispatch & Technician Management Portal"
 publish_to: "none"
 version: 1.0.0+1
 
@@ -15,6 +15,7 @@ dependencies:
   google_fonts: ^6.2.1
   intl: ^0.19.0
   shared_preferences: ^2.2.3
+  flutter_secure_storage: ^9.2.2
   url_launcher: ^6.3.0
   shimmer: ^3.0.0
   cupertino_icons: ^1.0.8

@@ -590,7 +590,7 @@ class _OrdersListView extends StatelessWidget {
               if (isLiveTab || isCancelledTab) {
                 context.push('/track-repair/$orderId');
               } else {
-                context.push('/warranty/$orderId?device=${Uri.encodeComponent(device)}&amount=$amount');
+                context.push('/warranty/$orderId');
               }
             },
           );

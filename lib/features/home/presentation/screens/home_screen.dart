@@ -532,7 +532,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final String initials = auth.isAuthenticated && auth.user?.name != null
         ? auth.user!.name!.trim().isNotEmpty
             ? auth.user!.name!.trim()[0].toUpperCase()
-            : 'K'
+            : 'F'
         : '';
 
     return Row(

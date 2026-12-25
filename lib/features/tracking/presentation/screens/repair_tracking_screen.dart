@@ -86,7 +86,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     },
     {
       'title': 'Packed with Warranty Certificate',
-      'sub': 'Up to 180-day KaptonLab guarantee certificate enclosed in box',
+      'sub': 'Up to 180-day Fixilex guarantee certificate enclosed in box',
       'icon': Icons.inventory_2_rounded,
     },
     {
@@ -153,201 +153,51 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          cleaned.isNotEmpty ? 'Call $techName: $cleaned' : 'Calling $techName...',
+          'Technician phone is not available for this order.',
         ),
         backgroundColor: AppColors.primary,
       ),
     );
   }
 
-  void _showDoorstepPaymentModal(BuildContext context, Map<String, dynamic>? order) {
+  void _showPayAfterRepairInfo(BuildContext context, Map<String, dynamic>? order) {
     final amountVal = (order?['totalAmount'] as num?)?.toInt() ?? 0;
     final total = amountVal > 0 ? '₹$amountVal' : 'Price on Inspection';
-    final device = (order?['device'] ?? order?['deviceName'] ?? 'Smartphone').toString();
-
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
         decoration: BoxDecoration(
           color: ctx.qfSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
           top: false,
-          child: QFResponsiveContainer(
-            maxWidth: 520,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 48,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: ctx.qfBorder,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Doorstep Post-Service Payment',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: ctx.qfTextPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Zero Advance • Verify phone first before paying',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12,
-                                color: ctx.qfTextSecondary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'VERIFIED',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: ctx.qfSuccessText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: ctx.qfSubtle,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: ctx.qfBorder),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Total Payable Amount',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  color: ctx.qfTextSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                device,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13.5,
-                                  color: ctx.qfTextPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          total,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: ctx.qfBrandHighlight,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.accent, width: 1.5),
-                      ),
-                      child: Column(
-                        children: [
-                          Semantics(
-                            image: true,
-                            label: 'UPI Payment QR code for doorstep checkout',
-                            child: const Icon(Icons.qr_code_2_rounded, size: 140, color: AppColors.primary),
-                          ),
-                          const SizedBox(height: 8),
-                          const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.qr_code_scanner_rounded, size: 15, color: AppColors.primary),
-                              SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'Scan with GPay, PhonePe, or Paytm',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondaryAccessibleLight,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  QFButton(
-                    label: 'Complete Payment & View Warranty',
-                    variant: QFButtonVariant.accent,
-                    prefixIcon: Icons.check_circle_rounded,
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      context.push(
-                        '/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=${total.replaceAll("₹", "")}',
-                      );
-                    },
-                  ),
-                ],
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Pay after repair',
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w800, color: ctx.qfTextPrimary)),
+                const SizedBox(height: 8),
+                Text(
+                  'No advance payment. Inspect your repaired device first, then pay $total '
+                  'by cash or UPI directly to the technician at handover. '
+                  'Your warranty certificate becomes available here after completion and payment are recorded.',
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 13, height: 1.5, color: ctx.qfTextSecondary),
+                ),
+                const SizedBox(height: 20),
+                QFButton(
+                  label: 'View Warranty Status',
+                  variant: QFButtonVariant.accent,
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.push('/warranty/${widget.orderId}');
+                  },
+                ),
+              ],
             ),
           ),
         ),
@@ -422,7 +272,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     final device = (order['device'] ?? order['deviceName'] ?? 'Device').toString();
     final tech = order['technician'];
     final techName = (tech?['name'] ?? order['technicianName'] ?? 'Assigned Specialist').toString();
-    final techVehicle = (tech?['vehicle'] ?? 'KaptonLab Express Unit').toString();
+    final techVehicle = (tech?['vehicle'] ?? 'Fixilex Express Unit').toString();
     final techRating = (tech?['rating'] as num?)?.toDouble() ?? 4.9;
 
     final rawTimeline = (order['timeline'] as List<dynamic>?) ?? const [];
@@ -731,6 +581,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
+                    if ((tech?['phone']?.toString() ?? '').isNotEmpty)
                     IconButton(
                       tooltip: 'Call technician $techName',
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -777,13 +628,13 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                 )
               else if (isCompleted)
                 QFButton(
-                  label: 'View Digital Warranty & Invoice',
+                  label: 'View Warranty Certificate',
                   variant: QFButtonVariant.accent,
                   prefixIcon: Icons.verified_user_rounded,
                   height: 48,
                   fontSize: 13.5,
                   onPressed: () => context.push(
-                    '/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=$amountNum',
+                    '/warranty/${widget.orderId}',
                   ),
                 )
               else
@@ -805,12 +656,12 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                     const SizedBox(width: 10),
                     Expanded(
                       child: QFButton(
-                        label: 'Pay & Warranty',
+                        label: 'Pay After Repair',
                         variant: QFButtonVariant.accent,
                         prefixIcon: Icons.payments_rounded,
                         height: 48,
                         fontSize: 13,
-                        onPressed: () => _showDoorstepPaymentModal(context, order),
+                        onPressed: () => _showPayAfterRepairInfo(context, order),
                       ),
                     ),
                   ],
@@ -1143,10 +994,8 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
               const SizedBox(height: 16),
 
               QFPressable(
-                onTap: () => context.push(
-                  '/warranty/${widget.orderId}?device=${Uri.encodeComponent(device)}&amount=${totalAmount.replaceAll("₹", "")}',
-                ),
-                semanticLabel: '180-Day QuickFix Diamond Warranty, view certificate and seal',
+                onTap: () => context.push('/warranty/${widget.orderId}'),
+                semanticLabel: 'Fixilex warranty, view certificate status',
                 excludeChildSemantics: true,
                 focusBorderRadius: 16,
                 child: Container(
@@ -1173,7 +1022,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '180-Day QuickFix Diamond Warranty',
+                              'Fixilex Warranty',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 14,
@@ -1182,7 +1031,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                               ),
                             ),
                             Text(
-                              'Tap to view your active warranty certificate & seal',
+                              'Available after repair completion and payment — server verified',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,

@@ -707,6 +707,12 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       onPressed: (_isAdvancing || nextTitle == null)
           ? null
           : () async {
+              if (stageIdx >= 11) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Final payment confirmation must be completed in the Fixilex Technician app.')),
+                );
+                return;
+              }
               setState(() => _isAdvancing = true);
               final ok = await ref.read(trackingRepositoryProvider).advanceStage(
                     bn,

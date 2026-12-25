@@ -2,7 +2,7 @@
   "name": "quickfix-backend",
   "version": "1.0.0",
   "type": "module",
-  "description": "QuickFix Device Care - REST API Server & Real-Time Tracking Engine",
+  "description": "Fixilex Device Care - REST API Server & Real-Time Tracking Engine",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -12,7 +12,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "keywords": [
     "quickfix",
@@ -21,7 +22,7 @@
     "express",
     "prisma"
   ],
-  "author": "QuickFix Engineering",
+  "author": "Fixilex Engineering",
   "license": "ISC",
   "dependencies": {
     "@prisma/adapter-pg": "^5.22.0",

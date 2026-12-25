@@ -16,7 +16,7 @@ class ProfileScreen extends ConsumerWidget {
 
   String _initials(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return 'QF';
+    if (parts.isEmpty) return 'FX';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
@@ -93,7 +93,7 @@ class ProfileScreen extends ConsumerWidget {
     required String currentName,
     String? currentEmail,
   }) async {
-    final nameCtrl = TextEditingController(text: currentName == 'QuickFix Member' ? '' : currentName);
+    final nameCtrl = TextEditingController(text: (currentName == 'Fixilex Member' || currentName == 'QuickFix Member' || currentName == 'KaptonLab Member') ? '' : currentName);
     final emailCtrl = TextEditingController(text: currentEmail ?? '');
     bool saving = false;
 
@@ -474,7 +474,7 @@ class ProfileScreen extends ConsumerWidget {
           st == 'COMPLETED';
     }).length;
 
-    final userName = auth.user?.name ?? 'KaptonLab Member';
+    final userName = auth.user?.name ?? 'Fixilex Member';
     final userPhone = auth.user?.phone ?? '';
 
     final menuItems = [
@@ -705,7 +705,7 @@ class ProfileScreen extends ConsumerWidget {
                                   case 'warranty':
                                     _showInfoSheet(
                                       context,
-                                      title: '180-Day KaptonLab Warranty',
+                                      title: '180-Day Fixilex Warranty',
                                       body: 'Every replacement component is protected for up to 180 days against manufacturing defects and touch calibration failures with free doorstep pickup.',
                                     );
                                     break;
@@ -713,7 +713,7 @@ class ProfileScreen extends ConsumerWidget {
                                     _showInfoSheet(
                                       context,
                                       title: 'Data Privacy & Zero-Wipe Security',
-                                      body: 'KaptonLab technicians do not request personal passwords when Maintenance/Repair Mode is enabled, and every device is sealed in a barcoded ESD pouch.',
+                                      body: 'Fixilex technicians do not request personal passwords when Maintenance/Repair Mode is enabled, and every device is sealed in a barcoded ESD pouch.',
                                     );
                                     break;
                                   case 'terms':

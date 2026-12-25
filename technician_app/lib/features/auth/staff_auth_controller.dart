@@ -21,7 +21,7 @@ class StaffUser {
     return StaffUser(
       id: (json['id'] ?? '').toString(),
       phoneNumber: (json['phoneNumber'] ?? '').toString(),
-      fullName: (json['fullName'] ?? 'KaptonLab Technician').toString(),
+      fullName: (json['fullName'] ?? 'Fixilex Technician').toString(),
       role: (json['role'] ?? 'CUSTOMER').toString(),
     );
   }
@@ -88,7 +88,17 @@ class StaffAuthController extends StateNotifier<StaffAuthState> {
   Future<void> restoreSession() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString(TechApiConfig.tokenKey);
+      var token = await TechApiConfig.secureStorage.read(key: TechApiConfig.tokenKey);
+      if (token == null) {
+        // One-time migration from the old plain-text token location.
+        final legacyToken = prefs.getString(TechApiConfig.legacyTokenKey);
+        if (legacyToken != null) {
+          await TechApiConfig.secureStorage.write(key: TechApiConfig.tokenKey, value: legacyToken);
+          await prefs.remove(TechApiConfig.legacyTokenKey);
+          token = legacyToken;
+        }
+      }
+      if (token != null) await prefs.remove(TechApiConfig.legacyTokenKey);
       if (token == null || token.isEmpty) {
         state = state.copyWith(isInitializing: false, clearUser: true);
         return;
@@ -102,68 +112,14 @@ class StaffAuthController extends StateNotifier<StaffAuthState> {
           return;
         }
       }
-      await prefs.remove(TechApiConfig.tokenKey);
+      await TechApiConfig.secureStorage.delete(key: TechApiConfig.tokenKey);
+      await prefs.remove(TechApiConfig.legacyTokenKey);
       state = state.copyWith(isInitializing: false, clearUser: true);
     } catch (_) {
+      await TechApiConfig.secureStorage.delete(key: TechApiConfig.tokenKey);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(TechApiConfig.tokenKey);
+      await prefs.remove(TechApiConfig.legacyTokenKey);
       state = state.copyWith(isInitializing: false, clearUser: true);
-    }
-  }
-
-  Future<bool> directLogin(String phone) async {
-    final trimmed = phone.trim();
-    if (trimmed.replaceAll(RegExp(r'\D'), '').length < 10) {
-      state = state.copyWith(error: 'Please enter a valid 10-digit registered mobile number.');
-      return false;
-    }
-    state = state.copyWith(isLoading: true, clearError: true);
-    try {
-      final res = await _client.post('/auth/staff/direct-login', data: {
-        'phoneNumber': trimmed,
-        'portal': 'TECHNICIAN',
-      });
-      if (res.statusCode == 200 && res.data is Map && res.data['success'] == true) {
-        final token = res.data['token']?.toString();
-        final userMap = res.data['user'];
-        if (token == null || userMap is! Map<String, dynamic>) {
-          state = state.copyWith(isLoading: false, error: 'Invalid server response.');
-          return false;
-        }
-        final user = StaffUser.fromJson(userMap);
-        if (user.role != 'TECHNICIAN' && user.role != 'ADMIN') {
-          state = state.copyWith(isLoading: false, error: 'Technician role required.');
-          return false;
-        }
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(TechApiConfig.tokenKey, token);
-        state = state.copyWith(
-          isLoading: false,
-          otpSent: false,
-          user: user,
-          clearError: true,
-        );
-        return true;
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: res.data is Map ? (res.data['message']?.toString() ?? 'Unauthorized staff number') : 'Unauthorized staff number',
-      );
-      return false;
-    } on DioException catch (e) {
-      final status = e.response?.statusCode;
-      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
-      if (status == 403 && msg != null && msg.toLowerCase().contains('otp')) {
-        return sendOtp(trimmed);
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: msg ?? 'Unable to sign in',
-      );
-      return false;
-    } catch (_) {
-      state = state.copyWith(isLoading: false, error: 'Unable to complete sign in.');
-      return false;
     }
   }
 
@@ -189,15 +145,16 @@ class StaffAuthController extends StateNotifier<StaffAuthState> {
       }
       state = state.copyWith(
         isLoading: false,
-        error: res.data is Map ? (res.data['message']?.toString() ?? 'Unauthorized staff number') : 'Unauthorized staff number',
+        error: 'If this number is registered for staff access, an OTP has been sent.',
       );
       return false;
     } on DioException catch (e) {
-      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
-      state = state.copyWith(
-        isLoading: false,
-        error: msg ?? 'Unable to verify technician phone',
-      );
+      if (e.response?.statusCode == 403) {
+        // Uniform response: do not reveal whether the number is registered.
+        state = state.copyWith(isLoading: false, otpSent: true, pendingPhone: trimmed, error: 'If this number is registered for staff access, an OTP has been sent.');
+        return true;
+      }
+      state = state.copyWith(isLoading: false, error: 'Unable to send OTP. Please try again.');
       return false;
     } catch (_) {
       state = state.copyWith(isLoading: false, error: 'Unable to send OTP.');
@@ -231,8 +188,9 @@ class StaffAuthController extends StateNotifier<StaffAuthState> {
           state = state.copyWith(isLoading: false, error: 'Technician role required.');
           return false;
         }
+        await TechApiConfig.secureStorage.write(key: TechApiConfig.tokenKey, value: token);
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(TechApiConfig.tokenKey, token);
+        await prefs.remove(TechApiConfig.legacyTokenKey);
         state = state.copyWith(
           isLoading: false,
           otpSent: false,
@@ -243,15 +201,11 @@ class StaffAuthController extends StateNotifier<StaffAuthState> {
       }
       state = state.copyWith(
         isLoading: false,
-        error: res.data is Map ? (res.data['message']?.toString() ?? 'Invalid OTP') : 'Invalid OTP',
+        error: 'Invalid or expired OTP. Please try again.',
       );
       return false;
-    } on DioException catch (e) {
-      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
-      state = state.copyWith(
-        isLoading: false,
-        error: msg ?? 'Verification failed',
-      );
+    } on DioException catch (_) {
+      state = state.copyWith(isLoading: false, error: 'Invalid or expired OTP. Please try again.');
       return false;
     } catch (_) {
       state = state.copyWith(isLoading: false, error: 'Verification failed.');
@@ -271,8 +225,18 @@ class StaffAuthController extends StateNotifier<StaffAuthState> {
     try {
       await _client.post('/auth/logout');
     } catch (_) {}
+    await TechApiConfig.secureStorage.delete(key: TechApiConfig.tokenKey);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(TechApiConfig.tokenKey);
+    await prefs.remove(TechApiConfig.legacyTokenKey);
+    for (final key in prefs.getKeys().toList()) {
+      final k = key.toLowerCase();
+      if (k.contains('phone') || k.contains('name') || k.contains('email') ||
+          k.contains('location') || k.contains('address') || k.contains('street') ||
+          k.contains('postal') || k.contains('city') || k.contains('area') ||
+          k.startsWith('qf_loc_')) {
+        await prefs.remove(key);
+      }
+    }
     state = const StaffAuthState(isInitializing: false);
   }
 }

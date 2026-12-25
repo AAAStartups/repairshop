@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/network/api_client.dart';
 import '../../data/auth_repository.dart';
 import '../../domain/models/user_model.dart';
 
@@ -40,9 +42,19 @@ class AuthState {
 
 class AuthController extends StateNotifier<AuthState> {
   final AuthRepository _repo;
+  StreamSubscription<void>? _unauthSub;
 
   AuthController(this._repo) : super(const AuthState()) {
+    _unauthSub = ApiClient.onUnauthorized.listen((_) {
+      state = const AuthState();
+    });
     checkSavedSession();
+  }
+
+  @override
+  void dispose() {
+    _unauthSub?.cancel();
+    super.dispose();
   }
 
   Future<void> checkSavedSession() async {
@@ -75,7 +87,11 @@ class AuthController extends StateNotifier<AuthState> {
   Future<bool> verifyOtp(String otp, {String? fullName}) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final phone = state.pendingPhone ?? '+919876543210';
+      final phone = state.pendingPhone;
+      if (phone == null || phone.isEmpty) {
+        state = state.copyWith(isLoading: false, error: 'Please enter your mobile number first.');
+        return false;
+      }
       final user = await _repo.verifyOtp(
         phoneNumber: phone,
         otp: otp,

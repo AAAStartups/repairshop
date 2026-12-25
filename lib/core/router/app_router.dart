@@ -119,8 +119,6 @@ final appRouter = GoRouter(
         state,
         WarrantyCertificateScreen(
           orderId: state.pathParameters['orderId'] ?? 'QF-00000',
-          deviceName: state.uri.queryParameters['device'],
-          amount: double.tryParse(state.uri.queryParameters['amount'] ?? ''),
         ),
       ),
     ),

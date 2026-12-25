@@ -168,7 +168,7 @@ class _QFPhoneAuthCardState extends ConsumerState<QFPhoneAuthCard> {
             decoration: InputDecoration(
               labelText: 'Mobile Number',
               floatingLabelBehavior: FloatingLabelBehavior.always,
-              hintText: '98765 43210',
+              hintText: '98XXXXXX10',
               prefixIcon: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 child: Text(

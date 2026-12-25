@@ -12,6 +12,11 @@ final orderTrackingProvider = FutureProvider.family<Map<String, dynamic>?, Strin
   return repo.fetchOrderTracking(orderId);
 });
 
+final warrantyProvider = FutureProvider.family<Map<String, dynamic>?, String>((ref, orderId) async {
+  final repo = ref.watch(trackingRepositoryProvider);
+  return repo.fetchWarranty(orderId);
+});
+
 final orderQueueProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final repo = ref.watch(trackingRepositoryProvider);
   return repo.fetchOrderQueue();
@@ -49,6 +54,9 @@ class TrackingRepository {
     String orderId, {
     String? sealCode,
     String? checklistSummary,
+    double? paymentAmount,
+    String? paymentMethod,
+    bool? customerConfirmed,
   }) async {
     try {
       final res = await _client.post(
@@ -57,11 +65,35 @@ class TrackingRepository {
           if (sealCode != null && sealCode.trim().isNotEmpty) 'sealCode': sealCode.trim(),
           if (checklistSummary != null && checklistSummary.trim().isNotEmpty)
             'checklistSummary': checklistSummary.trim(),
+          if (paymentAmount != null) 'paymentAmount': paymentAmount,
+          if (paymentMethod != null) 'paymentMethod': paymentMethod,
+          if (customerConfirmed != null) 'customerConfirmed': customerConfirmed,
         },
       );
       return res.statusCode == 200 && res.data['success'] == true;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<bool> claimOrder(String orderId) async {
+    try {
+      final res = await _client.post(ApiEndpoints.claimOrder(orderId));
+      return res.statusCode == 200 && res.data['success'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Server-verified warranty only; null when not yet completed+paid (409).
+  Future<Map<String, dynamic>?> fetchWarranty(String orderId) async {
+    try {
+      final res = await _client.get(ApiEndpoints.warranty(orderId));
+      if (res.statusCode == 200 && res.data['success'] == true) {
+        final w = res.data['warranty'];
+        if (w is Map) return Map<String, dynamic>.from(w);
+      }
+    } catch (_) {}
+    return null;
   }
 }

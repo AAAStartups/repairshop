@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_endpoints.dart';
@@ -11,6 +12,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 class AuthRepository {
+  static const _secureStorage = FlutterSecureStorage();
+  static const _tokenKey = 'fixilex_jwt_token';
+  static const _legacyTokenKey = 'quickfix_jwt_token';
+
   final ApiClient _client;
   String? lastError;
 
@@ -25,7 +30,7 @@ class AuthRepository {
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.connectionError) {
-        return 'Unable to reach KaptonLab server. Check your internet connection.';
+        return 'Unable to reach Fixilex server. Check your internet connection.';
       }
     }
     return fallback;
@@ -72,8 +77,8 @@ class AuthRepository {
 
         if (token != null) {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('quickfix_jwt_token', token);
-          await prefs.setString('quickfix_user_phone', phoneNumber);
+          await _secureStorage.write(key: _tokenKey, value: token);
+          await prefs.remove(_legacyTokenKey);
         }
 
         return UserModel(
@@ -95,38 +100,51 @@ class AuthRepository {
   Future<UserModel?> getSavedUser() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('quickfix_jwt_token');
+      var token = await _secureStorage.read(key: _tokenKey);
+      if (token == null) {
+        // One-time migration from the old plain-text token location.
+        final legacyToken = prefs.getString(_legacyTokenKey);
+        if (legacyToken != null) {
+          await _secureStorage.write(key: _tokenKey, value: legacyToken);
+          await prefs.remove(_legacyTokenKey);
+          token = legacyToken;
+        }
+      }
       final phone = prefs.getString('quickfix_user_phone');
-      if (token == null || phone == null) return null;
+      if (token == null) return null;
 
       try {
         final res = await _client.get(ApiEndpoints.me);
         if (res.statusCode == 200 && res.data['success'] == true) {
+          await prefs.remove('quickfix_user_phone');
           final userData = res.data['user'];
           return UserModel(
             uid: userData['id'] ?? 'user_saved',
-            phone: userData['phoneNumber'] ?? phone,
+            phone: userData['phoneNumber'] ?? phone ?? '',
             name: userData['fullName'],
             email: userData['email'],
             createdAt: DateTime.now(),
           );
         }
-        await prefs.remove('quickfix_jwt_token');
+        await _secureStorage.delete(key: _tokenKey);
+        await prefs.remove(_legacyTokenKey);
         await prefs.remove('quickfix_user_phone');
         return null;
       } on DioException catch (e) {
         final status = e.response?.statusCode;
         if (status == 401 || status == 403 || status == 404) {
-          await prefs.remove('quickfix_jwt_token');
+          await _secureStorage.delete(key: _tokenKey);
+          await prefs.remove(_legacyTokenKey);
           await prefs.remove('quickfix_user_phone');
           return null;
         }
       } catch (_) {}
 
+      if (phone == null) return null;
       return UserModel(
         uid: 'user_saved',
         phone: phone,
-        name: 'KaptonLab Member',
+        name: 'Fixilex Member',
         createdAt: DateTime.now(),
       );
     } catch (_) {
@@ -204,7 +222,17 @@ class AuthRepository {
       await _client.post('/auth/logout');
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('quickfix_jwt_token');
+    await _secureStorage.delete(key: _tokenKey);
+    await prefs.remove(_legacyTokenKey);
     await prefs.remove('quickfix_user_phone');
+    for (final key in prefs.getKeys().toList()) {
+      final k = key.toLowerCase();
+      if (k.contains('phone') || k.contains('name') || k.contains('email') ||
+          k.contains('location') || k.contains('address') || k.contains('street') ||
+          k.contains('postal') || k.contains('city') || k.contains('area') ||
+          k.startsWith('qf_loc_')) {
+        await prefs.remove(key);
+      }
+    }
   }
 }

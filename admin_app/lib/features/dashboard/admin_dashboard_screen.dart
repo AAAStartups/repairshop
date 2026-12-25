@@ -275,6 +275,79 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
+  Future<void> _advanceOrder(Map<String, dynamic> o) async {
+    final stageIdx = (o['currentStageIndex'] as num?)?.toInt() ?? 1;
+    Map<String, dynamic>? payment;
+    if (stageIdx >= 11) {
+      final total = ((o['totalAmount'] as num?) ?? 0).toDouble();
+      final amountCtrl = TextEditingController(text: total > 0 ? total.toInt().toString() : '');
+      var method = 'UPI';
+      var confirmed = false;
+      payment = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setLocal) {
+            final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+            return AlertDialog(
+              title: const Text('Confirm payment'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Payment amount (₹)'),
+                    onChanged: (_) => setLocal(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: method,
+                    decoration: const InputDecoration(labelText: 'Payment method'),
+                    items: const [
+                      DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+                      DropdownMenuItem(value: 'UPI', child: Text('UPI')),
+                      DropdownMenuItem(value: 'CARD', child: Text('Card')),
+                    ],
+                    onChanged: (v) => setLocal(() => method = v ?? 'UPI'),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: confirmed,
+                    onChanged: (v) => setLocal(() => confirmed = v ?? false),
+                    title: const Text('Customer confirmed payment & handover'),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                ElevatedButton(
+                  onPressed: (confirmed && amount > 0)
+                      ? () => Navigator.pop(ctx, {
+                            'paymentAmount': amount,
+                            'paymentMethod': method,
+                            'customerConfirmed': true,
+                          })
+                      : null,
+                  child: const Text('Mark Paid & Complete'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      amountCtrl.dispose();
+      if (payment == null) return;
+    }
+    await _runAdminRequest(
+      () => ref.read(adminApiClientProvider).post(
+            '/orders/${o['bookingNumber']}/advance-stage',
+            data: payment,
+          ),
+      successMessage: 'Advanced #${o['bookingNumber']}',
+      errorPrefix: 'Could not advance stage',
+    );
+  }
+
   // -------------------------------------------------------------------------
   // Technician Modals
   // -------------------------------------------------------------------------
@@ -732,12 +805,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 const SizedBox(height: 4),
                               ],
                               Text(
-                                '${o['customerName']} (${o['customerPhone']}) • ₹${((o['totalAmount'] as num?) ?? 0).toInt()} (${o['paymentStatus']})',
+                                '${o['customerName'] ?? 'Customer'}${o['customerPhone'] != null ? ' (${o['customerPhone']})' : ''} • ₹${((o['totalAmount'] as num?) ?? 0).toInt()} (${o['paymentStatus'] ?? 'PENDING'})',
                                 style: AppTypography.bodyMedium(dark: isDark).copyWith(fontSize: 13),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${o['address']} • ${o['timeSlot']}',
+                                '${o['address'] ?? 'Address not provided'} • ${o['timeSlot'] ?? ''}',
                                 style: AppTypography.caption(dark: isDark),
                               ),
                               if (o['problemNotes'] != null && o['problemNotes'].toString().isNotEmpty) ...[
@@ -777,13 +850,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               OutlinedButton.icon(
                                 onPressed: () async {
                                   HapticFeedback.lightImpact();
-                                  await _runAdminRequest(
-                                    () => ref
-                                        .read(adminApiClientProvider)
-                                        .post('/orders/${o['bookingNumber']}/advance-stage'),
-                                    successMessage: 'Advanced #${o['bookingNumber']}',
-                                    errorPrefix: 'Could not advance stage',
-                                  );
+                                  await _advanceOrder(o);
                                 },
                                 icon: const Icon(Icons.fast_forward_rounded, size: 16),
                                 label: const Text('Advance Stage'),
@@ -1396,8 +1463,9 @@ class _CreateTechDialog extends StatefulWidget {
 class _CreateTechDialogState extends State<_CreateTechDialog> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _vehicleCtrl = TextEditingController(text: 'KaptonLab Express EV');
+  final _vehicleCtrl = TextEditingController(text: 'Fixilex Express EV');
   String _role = 'TECHNICIAN';
+  bool _confirmAdmin = false;
   bool _saving = false;
   String? _error;
 
@@ -1416,6 +1484,10 @@ class _CreateTechDialogState extends State<_CreateTechDialog> {
       setState(() => _error = 'Enter a valid name and 10-digit mobile number.');
       return;
     }
+    if (_role == 'ADMIN' && !_confirmAdmin) {
+      setState(() => _error = 'Tick the confirmation to grant full ADMIN access. This is audit-logged.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -1425,6 +1497,7 @@ class _CreateTechDialogState extends State<_CreateTechDialog> {
       'phoneNumber': phone,
       'vehicleType': _vehicleCtrl.text.trim(),
       'role': _role,
+      if (_role == 'ADMIN') 'confirmAdminCreation': true,
     });
     if (!mounted) return;
     if (err == null) {
@@ -1464,6 +1537,13 @@ class _CreateTechDialogState extends State<_CreateTechDialog> {
               ],
               onChanged: (v) => setState(() => _role = v ?? 'TECHNICIAN'),
             ),
+            if (_role == 'ADMIN')
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _confirmAdmin,
+                onChanged: (v) => setState(() => _confirmAdmin = v ?? false),
+                title: const Text('I confirm granting full ADMIN access (audit-logged)'),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(_error!, style: TextStyle(color: context.qfErrorText, fontSize: 12.5)),

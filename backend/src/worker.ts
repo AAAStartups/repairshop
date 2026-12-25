@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { app } from "./app.js";
 import { runWithWorkerPrisma } from "./db.js";
 import { runWithSentryWaitUntil } from "./monitoring/sentry.js";
+import { assertAuthConfig } from "./middleware/auth.js";
 
 const requestWaitUntilStorage = new AsyncLocalStorage<(p: Promise<unknown>) => void>();
 
@@ -19,7 +20,14 @@ function createExpressRequest(request: Request, parsedBody: unknown): any {
   req.originalUrl = req.url;
   req.headers = headers;
   req.body = parsedBody;
-  req.ip = headers["cf-connecting-ip"] || headers["x-forwarded-for"]?.split(",")[0]?.trim() || "0.0.0.0";
+  // Only trust edge IP headers when TRUST_PROXY_HEADERS=true (set it on the
+  // Worker, which always sits behind Cloudflare; never on a directly
+  // reachable origin). Otherwise every request shares the placeholder IP
+  // and IP rate limits become collective, which fails safe, not open.
+  req.ip =
+    process.env.TRUST_PROXY_HEADERS === "true"
+      ? headers["cf-connecting-ip"] || headers["x-forwarded-for"]?.split(",")[0]?.trim() || "0.0.0.0"
+      : "0.0.0.0";
   req.socket = { remoteAddress: req.ip };
   req.connection = req.socket;
   req.httpVersion = "1.1";
@@ -118,20 +126,36 @@ function invokeExpress(request: Request, parsedBody: unknown): Promise<Response>
         if (!finished) {
           res.statusCode = err ? 500 : 404;
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify({ success: false, message: err?.message || "Not found" }));
+          const verbose =
+            process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+          res.end(
+            JSON.stringify({
+              success: false,
+              message: err ? (verbose ? String(err.message || err) : "Internal server error") : "Not found",
+            })
+          );
         }
       });
     } catch (err: any) {
       if (!finished) {
         res.statusCode = 500;
         res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ success: false, message: err?.message || "Internal server error" }));
+        const verbose =
+          process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+        res.end(
+          JSON.stringify({
+            success: false,
+            message: verbose ? String(err.message || err) : "Internal server error",
+          })
+        );
       }
     }
   });
 }
 
-const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+// Mirrors app.ts: 1 MB everywhere except base64 photo upload (8 MB).
+const MAX_BODY_BYTES = 1 * 1024 * 1024;
+const MAX_UPLOAD_BODY_BYTES = 8 * 1024 * 1024;
 
 export default {
   async fetch(
@@ -139,17 +163,36 @@ export default {
     env: Record<string, any>,
     ctx: { waitUntil: (promise: Promise<unknown>) => void }
   ): Promise<Response> {
+    // Copy every string var, NODE_ENV included: dropping it silently
+    // weakened JWT/CORS/error-masking gates. A deployed Worker with no
+    // NODE_ENV var is treated as production (fail closed); local wrangler
+    // dev must set NODE_ENV=development explicitly to get dev behaviour.
     for (const [k, v] of Object.entries(env)) {
-      if (typeof v === "string" && k !== "NODE_ENV") {
+      if (typeof v === "string") {
         process.env[k] = v;
       }
+    }
+    if (typeof env.NODE_ENV !== "string" || !env.NODE_ENV.trim()) {
+      process.env.NODE_ENV = "production";
+    }
+
+    try {
+      assertAuthConfig();
+    } catch {
+      return new Response(
+        JSON.stringify({ success: false, message: "Server configuration error" }),
+        { status: 503, headers: { "content-type": "application/json" } }
+      );
     }
 
     let parsedBody: unknown = {};
     const method = request.method.toUpperCase();
     if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+      const pathname = new URL(request.url).pathname;
+      const maxBodyBytes =
+        pathname === "/api/storage/upload" ? MAX_UPLOAD_BODY_BYTES : MAX_BODY_BYTES;
       const contentLength = Number(request.headers.get("content-length") || "0");
-      if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      if (Number.isFinite(contentLength) && contentLength > maxBodyBytes) {
         return new Response(JSON.stringify({ success: false, message: "Payload too large" }), {
           status: 413,
           headers: { "content-type": "application/json" },
@@ -159,7 +202,7 @@ export default {
       const ct = (request.headers.get("content-type") || "").toLowerCase();
       try {
         const rawText = await request.text();
-        if (Buffer.byteLength(rawText, "utf8") > MAX_BODY_BYTES) {
+        if (Buffer.byteLength(rawText, "utf8") > maxBodyBytes) {
           return new Response(JSON.stringify({ success: false, message: "Payload too large" }), {
             status: 413,
             headers: { "content-type": "application/json" },
@@ -184,8 +227,8 @@ export default {
 
     const dbUrl = env.HYPERDRIVE?.connectionString || env.DATABASE_URL || process.env.DATABASE_URL;
     if (!dbUrl) {
-      return new Response(JSON.stringify({ success: false, message: "DATABASE_URL secret is not configured" }), {
-        status: 500,
+      return new Response(JSON.stringify({ success: false, message: "Server configuration error" }), {
+        status: 503,
         headers: { "content-type": "application/json" },
       });
     }

@@ -95,7 +95,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Restricted to registered QuickFix ADMIN accounts. Manage orders, technician assignments, and fleet onboarding.',
+                        'Restricted to registered Fixilex ADMIN accounts. Manage orders, technician assignments, and fleet onboarding.',
                         style: AppTypography.bodyMedium(dark: isDark).copyWith(
                           color: context.qfTextSecondary,
                         ),
@@ -108,39 +108,29 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => auth.isLoading
                               ? null
-                              : ref.read(adminAuthProvider.notifier).directLogin(_phoneCtrl.text),
+                              : ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text),
                           style: AppTypography.bodyMedium(dark: isDark),
                           decoration: const InputDecoration(
                             labelText: 'Registered Admin Phone',
-                            hintText: 'e.g. 9535847861',
+                            hintText: 'e.g. 98XXXXXX10',
                             prefixIcon: Icon(Icons.security_rounded),
                           ),
                         ),
                         const SizedBox(height: 14),
                         QFButton(
-                          label: 'Sign In to Console',
+                          label: 'Send OTP to Sign In',
                           variant: QFButtonVariant.accent,
                           isLoading: auth.isLoading,
                           onPressed: auth.isLoading
                               ? null
                               : () {
                                   HapticFeedback.lightImpact();
-                                  ref.read(adminAuthProvider.notifier).directLogin(_phoneCtrl.text);
-                                },
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: auth.isLoading
-                              ? null
-                              : () {
-                                  HapticFeedback.selectionClick();
                                   ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text);
                                 },
-                          child: const Text('Or verify with 6-digit OTP'),
                         ),
                       ] else ...[
                         Text(
-                          'Enter 6-digit OTP sent to ${auth.pendingPhone}',
+                          'Enter the 6-digit OTP sent to your registered number',
                           style: AppTypography.bodyMedium(dark: isDark),
                         ),
                         const SizedBox(height: 12),
@@ -155,7 +145,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                           ),
                           decoration: const InputDecoration(
                             labelText: '6-Digit OTP',
-                            hintText: '123456',
+                            hintText: 'Enter code',
                             counterText: '',
                           ),
                         ),

@@ -9,13 +9,23 @@ import { bookingRouter } from "./routes/booking.routes.js";
 import { orderRouter } from "./routes/order.routes.js";
 import { storageRouter } from "./routes/storage.routes.js";
 import { adminRouter } from "./routes/admin.routes.js";
+import { rateLimit } from "./middleware/rateLimit.js";
 
 export const app: Application = express();
 
 // Security Headers & Request ID
 app.disable("x-powered-by");
+// Never blanket-trust proxy headers: Express req.ip honours X-Forwarded-For
+// only when TRUST_PROXY_HEADERS=true (set exclusively behind Cloudflare or
+// an equivalent trusted edge; see middleware/rateLimit.ts). A function is
+// used so the Worker, which copies env per-request, is evaluated live.
+app.set("trust proxy", () => process.env.TRUST_PROXY_HEADERS === "true");
 app.use((req: Request, res: Response, next: NextFunction) => {
-  const reqId = (req.headers["x-request-id"] as string) || crypto.randomBytes(8).toString("hex");
+  const incoming = req.headers["x-request-id"];
+  const reqId =
+    typeof incoming === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(incoming)
+      ? incoming
+      : crypto.randomBytes(8).toString("hex");
   res.setHeader("X-Request-Id", reqId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -37,20 +47,19 @@ const DEFAULT_ALLOWED_ORIGINS = new Set([
 function isOriginAllowed(origin: string): boolean {
   if (DEFAULT_ALLOWED_ORIGINS.has(origin)) return true;
 
-  const envOrigins = (process.env.ALLOWED_ORIGINS || "")
+  // Exact origins only, from CORS_ORIGINS (ALLOWED_ORIGINS kept as a legacy
+  // alias). No wildcard/preview-subdomain trust: a Pages preview origin must
+  // be listed explicitly if it is ever needed.
+  const envOrigins = `${process.env.CORS_ORIGINS || ""},${process.env.ALLOWED_ORIGINS || ""}`
     .split(",")
     .map((o) => o.trim())
     .filter(Boolean);
   if (envOrigins.includes(origin)) return true;
 
-  // Allow project Cloudflare Pages preview URLs (<hash>.kaptonlab[-pro|-ops].pages.dev)
-  if (/^https:\/\/[a-z0-9-]+\.kaptonlab(-pro|-ops)?\.pages\.dev$/i.test(origin)) {
-    return true;
-  }
-
-  // Allow localhost in non-production environments (or explicit local dev testing)
+  // Localhost only in explicit development/test, never in production or an
+  // unknown environment.
   if (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:")) {
-    return process.env.NODE_ENV !== "production" || process.env.ALLOW_LOCALHOST_CORS === "true";
+    return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
   }
 
   return false;
@@ -70,41 +79,75 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+// Photo upload is base64 JSON (5 MB decoded image => ~6.7 MB encoded), so
+// that one route keeps an 8 MB parser, mounted first; every other route is
+// capped at 1 MB. The Worker entry enforces the same split pre-parse.
+app.use("/api/storage/upload", express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // Root & Health / DB Readiness Check
 app.get("/", (_req: Request, res: Response) => {
   res.json({
     success: true,
-    service: "KaptonLab Core API Engine",
+    service: "Fixilex Core API Engine",
     version: "1.0.0",
     health: "/api/health",
   });
 });
 
+// Health DB probe is cached for 30s and concurrent probes share one query,
+// so unauthenticated health traffic cannot drive a DB query per request.
+let healthCache: { ok: boolean; latencyMs: number; checkedAt: number } | null = null;
+let healthInFlight: Promise<{ ok: boolean; latencyMs: number }> | null = null;
+
+async function probeDb(): Promise<{ ok: boolean; latencyMs: number }> {
+  if (healthCache && Date.now() - healthCache.checkedAt < 30_000) {
+    return healthCache;
+  }
+  if (!healthInFlight) {
+    healthInFlight = (async () => {
+      const startedAt = Date.now();
+      try {
+        await prisma.$queryRawUnsafe("SELECT 1");
+        return { ok: true, latencyMs: Date.now() - startedAt };
+      } catch {
+        return { ok: false, latencyMs: Date.now() - startedAt };
+      }
+    })().then((result) => {
+      healthCache = { ...result, checkedAt: Date.now() };
+      healthInFlight = null;
+      return result;
+    });
+  }
+  return healthInFlight;
+}
+
 app.get("/api/health", async (_req: Request, res: Response) => {
-  const startedAt = Date.now();
-  try {
-    await prisma.$queryRawUnsafe("SELECT 1");
+  const probe = await probeDb();
+  if (probe.ok) {
     return res.json({
       status: "healthy",
       db: "connected",
-      dbLatencyMs: Date.now() - startedAt,
-      service: "KaptonLab Core API Engine",
-      timestamp: new Date().toISOString(),
-      version: "1.0.0",
-    });
-  } catch {
-    return res.status(503).json({
-      status: "degraded",
-      db: "unreachable",
-      service: "KaptonLab Core API Engine",
+      dbLatencyMs: probe.latencyMs,
+      service: "Fixilex Core API Engine",
       timestamp: new Date().toISOString(),
       version: "1.0.0",
     });
   }
+  return res.status(503).json({
+    status: "degraded",
+    db: "unreachable",
+    service: "Fixilex Core API Engine",
+    timestamp: new Date().toISOString(),
+    version: "1.0.0",
+  });
 });
+
+// Generous global limiter for every API route (root/health above are cheap
+// and cached). Stricter per-route auth/OTP/upload limiters still apply on
+// top. Fails open on store error by design; auth limiters fail closed.
+app.use("/api", rateLimit({ prefix: "global_ip", max: 300, windowMs: 60 * 1000 }));
 
 // Routes
 app.use("/api/auth", authRouter);
@@ -116,7 +159,7 @@ app.use("/api/admin", adminRouter);
 
 // 404 Handler
 app.use((_req: Request, res: Response) => {
-  res.status(404).json({ success: false, message: "KaptonLab API route not found" });
+  res.status(404).json({ success: false, message: "Fixilex API route not found" });
 });
 
 // Global Error Handler (handles CORS 403 cleanly, avoids leaking stack traces in prod, reports to Sentry)
@@ -130,12 +173,19 @@ app.use((err: Error & { statusCode?: number; type?: string }, req: Request, res:
   if (err instanceof SyntaxError || err.type === "entity.parse.failed") {
     return res.status(400).json({ success: false, message: "Malformed JSON request body" });
   }
-  const isProd = process.env.NODE_ENV === "production";
   const requestId = res.getHeader("X-Request-Id")?.toString();
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ success: false, requestId, message: "Payload too large" });
+  }
+  // Verbose errors only in explicit development/test. Production and any
+  // unknown environment get a generic message plus the requestId; the real
+  // error goes to Sentry/logs, never to the client.
+  const verbose = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
   reportBackendError(err, { requestId, method: req.method, path: req.originalUrl });
-  return res.status(err.statusCode || 500).json({
+  const status = err.statusCode && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+  return res.status(status).json({
     success: false,
     requestId,
-    message: isProd ? "Internal server error" : err.message,
+    message: verbose ? err.message : status < 500 ? "Request failed" : "Internal server error",
   });
 });

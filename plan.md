@@ -1,7 +1,7 @@
-# QuickFix — Flutter Application Development Plan & Architecture
+# Fixilex — Flutter Application Development Plan & Architecture
 
 ## 1. Project Overview
-QuickFix is a premium mobile electronics and smartphone repair service application engineered in Flutter (Dart).
+Fixilex is a premium mobile electronics and smartphone repair service application engineered in Flutter (Dart).
 Customers can explore repair catalogues, select their exact device model and damages, schedule doorstep pickup/delivery, and track repairs through an end-to-end 12-stage visual timeline.
 
 **Core Business Rule**: Guest-first exploration. Login is strictly deferred until the user confirms their booking. The booking draft is persisted with zero data loss during phone OTP authentication.

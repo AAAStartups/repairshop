@@ -1,0 +1,27 @@
+# Fixilex Admin (in.fixilex.admin) Android release signing - EXAMPLE ONLY.
+# No real secrets in this file. Security audit #23.
+#
+# HOW TO USE
+# 1. Create your upload keystore YOURSELF (keytool / Android Studio). Nobody
+#    else should generate or see it. If this app goes on Play, enrol in Play
+#    App Signing (recommended): Google then holds the app signing key and
+#    this keystore is only your upload key, which Google can reset if lost.
+#    You may use the same upload keystore as the customer app or a separate
+#    one - decide once and record it in your password manager.
+# 2. Store the .jks OUTSIDE this repo and OUTSIDE OneDrive (this project lives
+#    in a OneDrive-synced folder - a keystore here would sync to the cloud
+#    and to every signed-in device). Example location below.
+# 3. Copy this file to key.properties in this same android/ folder and fill in
+#    real values THERE only. Release builds fail closed without it.
+#
+# NEVER commit key.properties or any .jks/.keystore to Git. NEVER sync them to
+# OneDrive/Drive/Dropbox. NEVER share passwords in chat/email/screenshots.
+# Back the keystore up OFFLINE (e.g. encrypted USB kept separately) and store
+# its passwords in a password manager.
+#
+# storeFile: absolute path, FORWARD SLASHES only (backslashes are escape
+# characters in .properties files and will corrupt the path).
+storePassword=REPLACE_WITH_YOUR_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=C:/Users/<you>/keys/fixilex-upload.jks

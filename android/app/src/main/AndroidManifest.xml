@@ -1,11 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Precise location is used for the pickup address (doorstep pickup needs
+         accuracy). It must be declared in the Play Data Safety form as
+         collected/shared precise location - see SECURITY_RELEASE_CHECKLIST.md. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
     <application
-        android:label="kaptonlab"
+        android:label="Fixilex"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

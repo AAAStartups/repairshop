@@ -46,10 +46,49 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
     super.dispose();
   }
 
+  Future<void> _claimJob(String bookingNumber) async {
+    if (_advancingIds.contains(bookingNumber)) return;
+    setState(() => _advancingIds.add(bookingNumber));
+    try {
+      final client = ref.read(techApiClientProvider);
+      final res = await client.post('/orders/$bookingNumber/claim');
+      if (mounted) {
+        if (res.statusCode == 200 && res.data['success'] == true) {
+          ref.invalidate(orderQueueProvider(_filter));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Job #$bookingNumber claimed. Full details unlocked.'),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(res.data?['message']?.toString() ?? 'Could not claim job. It may already be taken.'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+          ref.invalidate(orderQueueProvider(_filter));
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not claim job. Check connection.'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _advancingIds.remove(bookingNumber));
+    }
+  }
+
   Future<void> _advanceStage(
     String bookingNumber, {
     String? sealCode,
     String? checklistSummary,
+    double? paymentAmount,
+    String? paymentMethod,
+    bool? customerConfirmed,
   }) async {
     if (_advancingIds.contains(bookingNumber)) return;
     setState(() => _advancingIds.add(bookingNumber));
@@ -61,6 +100,9 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
           if (sealCode != null && sealCode.trim().isNotEmpty) 'sealCode': sealCode.trim(),
           if (checklistSummary != null && checklistSummary.trim().isNotEmpty)
             'checklistSummary': checklistSummary.trim(),
+          if (paymentAmount != null) 'paymentAmount': paymentAmount,
+          if (paymentMethod != null) 'paymentMethod': paymentMethod,
+          if (customerConfirmed != null) 'customerConfirmed': customerConfirmed,
         },
       );
       if (mounted) {
@@ -87,7 +129,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error advancing stage: $e'), backgroundColor: AppColors.error),
+          const SnackBar(content: Text('Could not advance stage. Check connection.'), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -210,10 +252,15 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                             key: ValueKey('card_$bn'),
                             job: job,
                             isAdvancing: _advancingIds.contains(bn),
-                            onAdvance: ({sealCode, checklistSummary}) => _advanceStage(
+                            onClaim: () => _claimJob(bn),
+                            onAdvance: ({sealCode, checklistSummary, paymentAmount, paymentMethod, customerConfirmed}) =>
+                                _advanceStage(
                               bn,
                               sealCode: sealCode,
                               checklistSummary: checklistSummary,
+                              paymentAmount: paymentAmount,
+                              paymentMethod: paymentMethod,
+                              customerConfirmed: customerConfirmed,
                             ),
                           );
                         }).toList(),
@@ -450,13 +497,21 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
 class _DispatchJobCard extends StatefulWidget {
   final Map<String, dynamic> job;
   final bool isAdvancing;
-  final Future<void> Function({String? sealCode, String? checklistSummary}) onAdvance;
+  final Future<void> Function({
+    String? sealCode,
+    String? checklistSummary,
+    double? paymentAmount,
+    String? paymentMethod,
+    bool? customerConfirmed,
+  }) onAdvance;
+  final Future<void> Function() onClaim;
 
   const _DispatchJobCard({
     super.key,
     required this.job,
     required this.isAdvancing,
     required this.onAdvance,
+    required this.onClaim,
   });
 
   @override
@@ -486,6 +541,66 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
     super.dispose();
   }
 
+  Future<({double amount, String method})?> _confirmFinalPayment(int total) async {
+    final amountCtrl = TextEditingController(text: total > 0 ? '$total' : '');
+    var method = 'UPI';
+    var confirmed = false;
+    final result = await showDialog<({double amount, String method})>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+          final canSubmit = confirmed && amount > 0;
+          return AlertDialog(
+            title: const Text('Confirm payment'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Collect payment from the customer, then confirm.'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Payment amount (₹)'),
+                  onChanged: (_) => setLocal(() {}),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: method,
+                  decoration: const InputDecoration(labelText: 'Payment method'),
+                  items: const [
+                    DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+                    DropdownMenuItem(value: 'UPI', child: Text('UPI')),
+                    DropdownMenuItem(value: 'CARD', child: Text('Card')),
+                  ],
+                  onChanged: (v) => setLocal(() => method = v ?? 'UPI'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: confirmed,
+                  onChanged: (v) => setLocal(() => confirmed = v ?? false),
+                  title: const Text('Customer confirmed payment & handover'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: canSubmit
+                    ? () => Navigator.pop(ctx, (amount: amount, method: method))
+                    : null,
+                child: const Text('Mark Paid & Complete'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    amountCtrl.dispose();
+    return result;
+  }
+
   Future<void> _launchMaps(String address, dynamic lat, dynamic lng) async {
     final query = (lat != null && lng != null) ? '$lat,$lng' : Uri.encodeComponent(address);
     final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
@@ -504,9 +619,17 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
     final isDark = context.qfIsDark;
     final bn = job['bookingNumber']?.toString() ?? 'QF-ORDER';
     final device = job['device']?.toString() ?? 'Smartphone';
-    final customerName = job['customerName']?.toString() ?? 'Customer';
+    final rawName = job['customerName']?.toString();
     final customerPhone = job['customerPhone']?.toString() ?? '';
     final address = job['address']?.toString() ?? '';
+    // Unassigned queue items are masked by the server until claimed.
+    final isUnassigned = job['isUnassigned'] == true ||
+        job['assigned'] == false ||
+        (job.containsKey('technicianId') && job['technicianId'] == null) ||
+        (customerPhone.isEmpty && address.isEmpty && job['problemNotes'] == null);
+    final customerName = (rawName == null || rawName.isEmpty)
+        ? (isUnassigned ? 'Customer details hidden until claimed' : 'Customer')
+        : rawName;
     final slot = job['timeSlot']?.toString() ?? '';
     final stageIdx = (job['currentStageIndex'] as num?)?.toInt() ?? 1;
     final stageTitle = job['currentStageTitle']?.toString() ?? 'Confirmed';
@@ -618,7 +741,7 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
                   style: AppTypography.caption(dark: isDark),
                 ),
                 const SizedBox(height: 2),
-                Text(address, style: AppTypography.caption(dark: isDark)),
+                Text(address.isEmpty ? 'Address hidden until claimed' : address, style: AppTypography.caption(dark: isDark)),
                 if (notes != null && notes.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -642,7 +765,7 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _launchMaps(address, job['latitude'], job['longitude']),
+                  onPressed: (address.isEmpty && job['latitude'] == null) ? null : () => _launchMaps(address, job['latitude'], job['longitude']),
                   icon: const Icon(Icons.navigation_rounded, size: 16),
                   label: const Text('Navigate'),
                 ),
@@ -696,7 +819,7 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
                 ),
               ),
           ],
-          if (needsSeal) ...[
+          if (!isUnassigned && needsSeal) ...[
             const SizedBox(height: 12),
             TextField(
               controller: _sealCtrl,
@@ -706,7 +829,7 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               ),
             ),
           ],
-          if (needsChecklist) ...[
+          if (!isUnassigned && needsChecklist) ...[
             const SizedBox(height: 10),
             ...['Display / Touch Check', 'Battery & Charging Check', 'Biometrics / Audio Check']
                 .asMap()
@@ -730,7 +853,20 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               size: 11,
             ),
           ),
-          if (nextStageTitle != null) ...[
+          if (isUnassigned) ...[
+            const SizedBox(height: 10),
+            QFButton(
+              label: 'Claim job',
+              variant: QFButtonVariant.accent,
+              isLoading: widget.isAdvancing,
+              onPressed: widget.isAdvancing
+                  ? null
+                  : () {
+                      HapticFeedback.mediumImpact();
+                      widget.onClaim();
+                    },
+            ),
+          ] else if (nextStageTitle != null) ...[
             const SizedBox(height: 10),
             QFButton(
               label: 'Advance → $nextStageTitle',
@@ -738,12 +874,26 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               isLoading: widget.isAdvancing,
               onPressed: widget.isAdvancing
                   ? null
-                  : () {
+                  : () async {
                       HapticFeedback.mediumImpact();
                       final count = _checks.where((c) => c).length;
-                      widget.onAdvance(
+                      final isFinalStage = stageIdx >= 11;
+                      double? paymentAmount;
+                      String? paymentMethod;
+                      bool? customerConfirmed;
+                      if (isFinalStage) {
+                        final payment = await _confirmFinalPayment(amount);
+                        if (payment == null) return;
+                        paymentAmount = payment.amount;
+                        paymentMethod = payment.method;
+                        customerConfirmed = true;
+                      }
+                      await widget.onAdvance(
                         sealCode: _sealCtrl.text,
                         checklistSummary: needsChecklist ? '$count/3 QC verified' : null,
+                        paymentAmount: paymentAmount,
+                        paymentMethod: paymentMethod,
+                        customerConfirmed: customerConfirmed,
                       );
                     },
             ),

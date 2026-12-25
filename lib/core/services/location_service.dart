@@ -318,14 +318,14 @@ class QuickFixLocationService {
       // Exact coordinate fallback if reverse geocode unreachable
       return QuickFixLocationResult(
         isSuccess: true,
-        street: '${position.latitude.toStringAsFixed(3)}, ${position.longitude.toStringAsFixed(3)}',
+        street: '${position.latitude.toStringAsFixed(2)}, ${position.longitude.toStringAsFixed(2)}',
         city: 'Current GPS Location',
         latitude: position.latitude,
         longitude: position.longitude,
         isServiceable: true,
       );
     } catch (e) {
-      debugPrint('⚠️ [QuickFix Location Error]: $e');
+      if (kDebugMode) debugPrint('[Fixilex Location] unavailable');
       return const QuickFixLocationResult(
         isSuccess: false,
         errorMessage: 'Could not detect GPS location automatically. Please type your area or pincode below.',
@@ -341,8 +341,9 @@ class QuickFixLocationService {
       final res = await _geoDio.get(
         'https://api.bigdatacloud.net/data/reverse-geocode-client',
         queryParameters: {
-          'latitude': lat,
-          'longitude': lng,
+          // Rounded to ~1km precision: never send precise GPS to third parties.
+          'latitude': double.parse(lat.toStringAsFixed(2)),
+          'longitude': double.parse(lng.toStringAsFixed(2)),
           'localityLanguage': 'en',
         },
       );
@@ -391,7 +392,7 @@ class QuickFixLocationService {
         }
       }
     } catch (e) {
-      debugPrint('⚠️ [QuickFix Reverse Geocode Error]: $e');
+      if (kDebugMode) debugPrint('[Fixilex Location] reverse geocode unavailable');
     }
     return null;
   }

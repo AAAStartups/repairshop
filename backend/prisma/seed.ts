@@ -142,99 +142,69 @@ function buildRepairsForModel(modelId: string, tier: PriceTier = "midrange") {
   ];
 }
 
+/**
+ * Catalog seed. Safe to run against production for brands/models/repairs:
+ * it creates NO user, technician, or admin accounts.
+ *
+ * Optional one-time bootstrap admin (names only; values come from the
+ * operator's environment, never from source):
+ *   BOOTSTRAP_ADMIN_PHONE, BOOTSTRAP_ADMIN_NAME
+ * In production it additionally requires ALLOW_PRODUCTION_BOOTSTRAP_ADMIN=true
+ * for that single run; remove all three variables immediately afterwards.
+ * Re-running never re-promotes an existing account (update: {}).
+ */
+async function maybeBootstrapAdmin() {
+  const phone = process.env.BOOTSTRAP_ADMIN_PHONE?.trim();
+  const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim();
+  if (!phone && !name) return;
+  if (!phone || !name) {
+    throw new Error(
+      "BOOTSTRAP_ADMIN_PHONE and BOOTSTRAP_ADMIN_NAME must be set together"
+    );
+  }
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PRODUCTION_BOOTSTRAP_ADMIN !== "true"
+  ) {
+    throw new Error(
+      "Refusing to bootstrap an admin in production without ALLOW_PRODUCTION_BOOTSTRAP_ADMIN=true"
+    );
+  }
+  const digits = phone.replace(/\D/g, "");
+  const normalizedPhone =
+    digits.length === 10
+      ? `+91${digits}`
+      : digits.length === 11 && digits.startsWith("0")
+        ? `+91${digits.slice(1)}`
+        : `+${digits}`;
+  if (normalizedPhone.replace(/\D/g, "").length < 10) {
+    throw new Error("BOOTSTRAP_ADMIN_PHONE is not a valid phone number");
+  }
+  const existing = await prisma.user.findUnique({
+    where: { phoneNumber: normalizedPhone },
+    select: { id: true, role: true },
+  });
+  if (existing) {
+    // No re-promotion on re-seed: an existing account keeps its role.
+    console.log(
+      `Bootstrap admin phone already registered with role ${existing.role}; leaving it unchanged.`
+    );
+    return;
+  }
+  await prisma.user.create({
+    data: {
+      phoneNumber: normalizedPhone,
+      fullName: name,
+      role: "ADMIN",
+      isVerified: true,
+    },
+  });
+  console.log("Bootstrap admin created from environment variables.");
+}
+
 async function main() {
-  console.log("Seeding QuickFix India smartphone catalog & repairs...");
-
-  // 1. Default Demo Customer & Technician
-  const demoUser = await prisma.user.upsert({
-    where: { phoneNumber: "+919876543210" },
-    update: {},
-    create: {
-      phoneNumber: "+919876543210",
-      fullName: "Arjun Verma",
-      email: "arjun.verma@quickfix.care",
-      role: "CUSTOMER",
-      isVerified: true,
-      addresses: {
-        create: {
-          label: "Home",
-          addressLine1: "#402, Green Glen Layout, Bellandur",
-          addressLine2: "Near Outer Ring Road",
-          city: "Bengaluru",
-          state: "Karnataka",
-          postalCode: "560103",
-          latitude: 12.9279,
-          longitude: 77.6749,
-          isDefault: true,
-        },
-      },
-    },
-  });
-
-  const demoTech = await prisma.technician.upsert({
-    where: { phoneNumber: "+919988776655" },
-    update: {},
-    create: {
-      fullName: "Rajesh Kannan",
-      phoneNumber: "+919988776655",
-      rating: 4.96,
-      totalJobs: 412,
-      vehicleType: "QuickFix Express EV (KA-03-QF-9081)",
-      currentLat: 12.929,
-      currentLng: 77.676,
-      isActive: true,
-    },
-  });
-
-  const demoTechUser = await prisma.user.upsert({
-    where: { phoneNumber: "+919988776655" },
-    update: { role: "TECHNICIAN", isVerified: true },
-    create: {
-      phoneNumber: "+919988776655",
-      fullName: "Rajesh Kannan",
-      email: "rajesh.tech@quickfix.care",
-      role: "TECHNICIAN",
-      isVerified: true,
-    },
-  });
-
-  const demoAdminUser = await prisma.user.upsert({
-    where: { phoneNumber: "+919900112233" },
-    update: { role: "ADMIN", isVerified: true },
-    create: {
-      phoneNumber: "+919900112233",
-      fullName: "QuickFix Ops Admin",
-      email: "admin@quickfix.care",
-      role: "ADMIN",
-      isVerified: true,
-    },
-  });
-
-  await prisma.technician.upsert({
-    where: { phoneNumber: "+919535847861" },
-    update: { isActive: true },
-    create: {
-      fullName: "QuickFix Lead Ops",
-      phoneNumber: "+919535847861",
-      rating: 5.0,
-      totalJobs: 0,
-      vehicleType: "QuickFix Command Unit",
-      isActive: true,
-    },
-  });
-
-  await prisma.user.upsert({
-    where: { phoneNumber: "+919535847861" },
-    update: { role: "ADMIN", isVerified: true },
-    create: {
-      phoneNumber: "+919535847861",
-      fullName: "QuickFix Lead Ops",
-      email: "ops@quickfix.care",
-      role: "ADMIN",
-      isVerified: true,
-    },
-  });
-  console.log(`Seeded User: ${demoUser.fullName}, Tech: ${demoTech.fullName} (${demoTechUser.role}), Admin: ${demoAdminUser.fullName}`);
+  console.log("Seeding Fixilex India smartphone catalog & repairs (catalog only, no users)...");
+  await maybeBootstrapAdmin();
 
   const brandLogosPath = path.resolve(process.cwd(), "prisma/catalog-brands.json");
   const brandLogos: Record<string, string> = fs.existsSync(brandLogosPath)
@@ -283,10 +253,15 @@ async function main() {
     });
     brandIdBySlug.set(b.slug, brand.id);
   }
-  await prisma.brand.updateMany({
-    where: { slug: { notIn: [...brandIdBySlug.keys()] } },
-    data: { isActive: false },
-  });
+  // Deactivating rows missing from the catalog files is opt-in only, so a
+  // production catalog seed cannot silently hide live brands/models.
+  const deactivateMissing = process.env.SEED_DEACTIVATE_MISSING === "true";
+  if (deactivateMissing) {
+    await prisma.brand.updateMany({
+      where: { slug: { notIn: [...brandIdBySlug.keys()] } },
+      data: { isActive: false },
+    });
+  }
   console.log(`Upserted ${brandIdBySlug.size} active India brands.`);
 
   // 3. Upsert Curated Device Models
@@ -336,12 +311,13 @@ async function main() {
   }
   console.log(`Upserted ${upsertedModelMeta.length} device models.`);
 
-  // Deactivate legacy seed slugs not in catalog-india.json so duplicates without images never show up
-  const catalogSlugs = models.map((m) => m.slug);
-  await prisma.deviceModel.updateMany({
-    where: { slug: { notIn: catalogSlugs } },
-    data: { isActive: false },
-  });
+  if (deactivateMissing) {
+    const catalogSlugs = models.map((m) => m.slug);
+    await prisma.deviceModel.updateMany({
+      where: { slug: { notIn: catalogSlugs } },
+      data: { isActive: false },
+    });
+  }
 
   // 4. Bulk-create repair services ONLY for models that do not have repairs yet
   const existingRepairModels = await prisma.repairService.findMany({

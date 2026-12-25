@@ -271,7 +271,7 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                     Text(
                                       _isLocating
                                           ? 'Locking satellite coordinates and postal pincode'
-                                          : 'Detect coordinates for precise technician dispatch',
+                                          : 'Approximate area only: rounded coordinates may be shared with a geocoding provider to identify your locality',
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 12,

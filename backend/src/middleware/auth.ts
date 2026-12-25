@@ -2,13 +2,39 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { prisma } from "../db.js";
 
+/**
+ * Fail closed in every environment: there is no hardcoded fallback secret.
+ * Local development must set JWT_SECRET (>= 32 random characters) in the
+ * backend .env / Worker secrets, exactly like production.
+ */
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET?.trim();
-  if (secret) return secret;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("JWT_SECRET environment variable must be configured in production");
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      "JWT_SECRET must be configured with at least 32 characters (set it in backend .env for local dev, or as a Worker secret in production)"
+    );
   }
-  return "kaptonlab_dev_only_jwt_secret_key";
+  return secret;
+}
+
+/** Startup assertion for server/worker entry points. Throws if misconfigured. */
+export function assertAuthConfig(): void {
+  getJwtSecret();
+}
+
+const ROLE_RANK: Record<string, number> = { CUSTOMER: 0, TECHNICIAN: 1, ADMIN: 2 };
+
+/**
+ * The token's portal claim is a ceiling on the effective role, never a floor:
+ * a TECHNICIAN-portal token caps an ADMIN account at TECHNICIAN, a
+ * CUSTOMER-portal token caps everyone at CUSTOMER, and a missing/unknown
+ * portal caps at CUSTOMER. The DB role can only lower it further.
+ */
+export function effectiveRoleForPortal(dbRole: string, portal?: string): string {
+  const dbRank = ROLE_RANK[dbRole] ?? 0;
+  const portalRank = portal !== undefined && portal in ROLE_RANK ? ROLE_RANK[portal] : 0;
+  const rank = Math.min(dbRank, portalRank);
+  return rank >= 2 ? "ADMIN" : rank === 1 ? "TECHNICIAN" : "CUSTOMER";
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -41,8 +67,9 @@ export async function authenticate(
   let secret: string;
   try {
     secret = getJwtSecret();
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch {
+    // Never leak configuration details to clients.
+    return res.status(503).json({ success: false, message: "Authentication service temporarily unavailable" });
   }
 
   const token = authHeader.split(" ")[1];
@@ -70,8 +97,7 @@ export async function authenticate(
       return res.status(401).json({ success: false, message: "Session has been logged out or revoked" });
     }
 
-    // Customer-portal tokens stay scoped to CUSTOMER even if the user also holds a staff role
-    const effectiveRole = decoded.portal === "CUSTOMER" ? "CUSTOMER" : dbUser.role;
+    const effectiveRole = effectiveRoleForPortal(dbUser.role, decoded.portal);
 
     req.user = {
       userId: decoded.userId,
@@ -122,7 +148,7 @@ export async function optionalAuthenticate(
         req.user = {
           userId: decoded.userId,
           phoneNumber: dbUser.phoneNumber,
-          role: decoded.portal === "CUSTOMER" ? "CUSTOMER" : dbUser.role,
+          role: effectiveRoleForPortal(dbUser.role, decoded.portal),
           tokenVersion: dbUser.tokenVersion,
         };
       }

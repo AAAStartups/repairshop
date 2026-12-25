@@ -23,6 +23,7 @@ model User {
 
   addresses    Address[]
   bookings     Booking[]
+  uploads      Upload[]
 }
 
 model OtpChallenge {
@@ -146,10 +147,17 @@ model Booking {
   // 12: PAYMENT_COMPLETED
 
   totalAmount      Float
-  advancePaid      Float               @default(0.0) // QuickFix Zero Advance Guarantee
+  advancePaid      Float               @default(0.0) // Fixilex Zero Advance Guarantee
   paymentStatus    String              @default("PENDING") // PENDING, PAID, REFUNDED
   paymentMethod    String?             // UPI, CASH, CARD
-  
+  // Security hardening (2026-12-25): idempotency + payment/actor evidence.
+  clientRequestId    String?
+  paymentAmount      Float?
+  paymentConfirmedAt DateTime?
+  completedAt        DateTime?
+  lastActorId        String?
+  lastActorRole      String?
+
   assignedTechId   String?
   assignedTech     Technician?         @relation(fields: [assignedTechId], references: [id])
 
@@ -159,7 +167,10 @@ model Booking {
   repairItems      BookingRepairItem[]
   timelineEvents   OrderTimelineEvent[]
 
+  @@unique([userId, clientRequestId])
   @@index([userId, createdAt])
+  @@index([assignedTechId, status])
+  @@index([status, createdAt])
 }
 
 model BookingRepairItem {
@@ -183,6 +194,10 @@ model OrderTimelineEvent {
   isCompleted Boolean  @default(false)
   isCurrent   Boolean  @default(false)
   timestamp   DateTime @default(now())
+  // Actor + evidence recorded on every staff/admin transition.
+  actorId     String?
+  actorRole   String?
+  metadata    Json?
 
   @@index([bookingId, stageIndex])
 }
@@ -211,4 +226,35 @@ model RateLimitBucket {
   updatedAt DateTime @updatedAt
 
   @@index([resetAt])
+}
+
+model Upload {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String   // cloudinary | supabase
+  publicId    String?  // provider object id / path, for deletion and re-signing
+  fileName    String
+  url         String
+  contentType String
+  sizeBytes   Int
+  visibility  String   @default("private") // private | public
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorRole  String?
+  action     String
+  entity     String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entity, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
 }

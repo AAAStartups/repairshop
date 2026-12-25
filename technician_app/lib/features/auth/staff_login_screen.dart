@@ -98,7 +98,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Only registered QuickFix field technicians and operations admins can access the live dispatch queue.',
+                        'Only registered Fixilex field technicians and operations admins can access the live dispatch queue.',
                         style: AppTypography.bodyMedium(dark: isDark).copyWith(
                           color: context.qfTextSecondary,
                         ),
@@ -111,39 +111,29 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => auth.isLoading
                               ? null
-                              : ref.read(staffAuthProvider.notifier).directLogin(_phoneCtrl.text),
+                              : ref.read(staffAuthProvider.notifier).sendOtp(_phoneCtrl.text),
                           style: AppTypography.bodyMedium(dark: isDark),
                           decoration: const InputDecoration(
                             labelText: 'Registered Technician Phone',
-                            hintText: 'e.g. 9535847861',
+                            hintText: 'e.g. 98XXXXXX10',
                             prefixIcon: Icon(Icons.phone_android_rounded),
                           ),
                         ),
                         const SizedBox(height: 14),
                         QFButton(
-                          label: 'Sign In to Dispatch',
+                          label: 'Send OTP to Sign In',
                           variant: QFButtonVariant.accent,
                           isLoading: auth.isLoading,
                           onPressed: auth.isLoading
                               ? null
                               : () {
                                   HapticFeedback.lightImpact();
-                                  ref.read(staffAuthProvider.notifier).directLogin(_phoneCtrl.text);
-                                },
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: auth.isLoading
-                              ? null
-                              : () {
-                                  HapticFeedback.selectionClick();
                                   ref.read(staffAuthProvider.notifier).sendOtp(_phoneCtrl.text);
                                 },
-                          child: const Text('Or verify with 6-digit OTP'),
                         ),
                       ] else ...[
                         Text(
-                          'Enter 6-digit OTP sent to ${auth.pendingPhone}',
+                          'Enter the 6-digit OTP sent to your registered number',
                           style: AppTypography.bodyMedium(dark: isDark),
                         ),
                         const SizedBox(height: 12),
@@ -158,7 +148,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                           ),
                           decoration: const InputDecoration(
                             labelText: '6-Digit OTP',
-                            hintText: '123456',
+                            hintText: 'Enter code',
                             counterText: '',
                           ),
                         ),

@@ -1,11 +1,56 @@
-import { Router, Request, Response } from "express";
+import crypto from "node:crypto";
+import { Router, Response } from "express";
+import { z } from "zod";
 import { prisma } from "../db.js";
 import { authenticate, AuthenticatedRequest, requireRole } from "../middleware/auth.js";
-import { z } from "zod";
+import { getClientIp, rateLimit } from "../middleware/rateLimit.js";
+import { writeAuditLog } from "../lib/audit.js";
 
 export const orderRouter = Router();
 
-// GET /api/orders/queue - Live technician dispatch queue (TECHNICIAN / ADMIN only)
+function handleRouteError(res: Response, error: unknown, context: string) {
+  if (error instanceof z.ZodError) {
+    return res
+      .status(400)
+      .json({ success: false, message: error.errors[0]?.message || "Invalid request" });
+  }
+  console.error(`[orders] ${context} failed`, error);
+  return res
+    .status(500)
+    .json({ success: false, message: "Something went wrong. Please try again." });
+}
+
+const trackLimiter = rateLimit({
+  prefix: "order_track",
+  max: 60,
+  windowMs: 10 * 60 * 1000,
+  keyFn: (req) => (req as AuthenticatedRequest).user?.userId || getClientIp(req),
+});
+
+/** Resolve the caller's Technician row. TECHNICIAN role without a row fails closed. */
+async function resolveTechnician(req: AuthenticatedRequest) {
+  return prisma.technician.findUnique({
+    where: { phoneNumber: req.user!.phoneNumber },
+  });
+}
+
+function warrantySerial(booking: { id: string; bookingNumber: string }): string {
+  const digest = crypto
+    .createHash("sha256")
+    .update(`fixilex-warranty:${booking.id}:${booking.bookingNumber}`)
+    .digest("hex")
+    .slice(0, 8)
+    .toUpperCase();
+  return `FXW-${booking.bookingNumber}-${digest}`;
+}
+
+function isCompletedAndPaid(booking: { status: string; paymentStatus: string }): boolean {
+  return booking.status === "PAYMENT_COMPLETED" && booking.paymentStatus === "PAID";
+}
+
+// GET /api/orders/queue - Technician dispatch queue (TECHNICIAN / ADMIN only).
+// Unassigned jobs are masked for technicians: no customer name/phone, exact
+// address, coordinates, notes, or images until the job is claimed.
 orderRouter.get(
   "/queue",
   authenticate,
@@ -13,9 +58,14 @@ orderRouter.get(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const filter = typeof req.query.filter === "string" ? req.query.filter.trim() : "active";
-      const myTech = await prisma.technician.findUnique({
-        where: { phoneNumber: req.user!.phoneNumber },
-      });
+      const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 35));
+      const myTech = await resolveTechnician(req);
+      if (req.user!.role === "TECHNICIAN" && !myTech) {
+        return res.status(403).json({
+          success: false,
+          message: "Technician profile not found. Please contact operations.",
+        });
+      }
 
       const statusClause =
         filter === "completed"
@@ -23,115 +73,230 @@ orderRouter.get(
           : { status: { notIn: ["CANCELLED", "PAYMENT_COMPLETED"] } };
 
       const whereClause =
-        req.user!.role === "TECHNICIAN" && myTech
+        req.user!.role === "TECHNICIAN"
           ? {
               ...statusClause,
-              OR: [{ assignedTechId: myTech.id }, { assignedTechId: null }],
+              OR: [{ assignedTechId: myTech!.id }, { assignedTechId: null }],
             }
           : statusClause;
 
-      const [bookings, topTech] = await Promise.all([
-        prisma.booking.findMany({
-          where: whereClause,
-          orderBy: { createdAt: "desc" },
-          take: 35,
-          include: {
-            user: true,
-            deviceModel: { include: { brand: true } },
-            address: true,
-            assignedTech: true,
-            repairItems: { include: { repairService: true } },
-            timelineEvents: { orderBy: { stageIndex: "asc" } },
-          },
-        }),
-        prisma.technician.findFirst({
-          where: { isActive: true },
-          orderBy: { rating: "desc" },
-        }),
-      ]);
+      const bookings = await prisma.booking.findMany({
+        where: whereClause,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        include: {
+          user: true,
+          deviceModel: { include: { brand: true } },
+          address: true,
+          assignedTech: true,
+          repairItems: { include: { repairService: true } },
+          timelineEvents: { orderBy: { stageIndex: "asc" } },
+        },
+      });
 
-      const activeTech = myTech || topTech;
-
-    const jobs = bookings.map((b) => {
-      const currentEvent =
-        b.timelineEvents.find((t) => t.isCurrent) || b.timelineEvents[0];
-      const stageIdx = currentEvent?.stageIndex ?? 1;
-      const nextEvent = b.timelineEvents.find(
-        (t) => t.stageIndex === stageIdx + 1
-      );
-      let deviceImages: string[] = [];
-      try {
-        if (b.deviceImagesJson) {
-          const parsed = JSON.parse(b.deviceImagesJson);
-          if (Array.isArray(parsed)) deviceImages = parsed.map(String);
+      const jobs = bookings.map((b) => {
+        const currentEvent =
+          b.timelineEvents.find((t) => t.isCurrent) || b.timelineEvents[0];
+        const stageIdx = currentEvent?.stageIndex ?? 1;
+        const nextEvent = b.timelineEvents.find(
+          (t) => t.stageIndex === stageIdx + 1
+        );
+        const isUnassigned = !b.assignedTechId;
+        const masked = req.user!.role === "TECHNICIAN" && isUnassigned;
+        let deviceImages: string[] = [];
+        if (!masked) {
+          try {
+            if (b.deviceImagesJson) {
+              const parsed = JSON.parse(b.deviceImagesJson);
+              if (Array.isArray(parsed)) deviceImages = parsed.map(String).slice(0, 5);
+            }
+          } catch {
+            deviceImages = [];
+          }
         }
-      } catch {
-        deviceImages = [];
-      }
-      return {
-        id: b.id,
-        bookingNumber: b.bookingNumber,
-        device: `${b.deviceModel.brand.name} ${b.deviceModel.name}`,
-        customerName: b.user.fullName || "KaptonLab Customer",
-        customerPhone: b.user.phoneNumber,
-        address: `${b.address.addressLine1}, ${b.address.city} - ${b.address.postalCode}`,
-        city: b.address.city,
-        latitude: b.address.latitude,
-        longitude: b.address.longitude,
-        scheduledDate: b.scheduledDate,
-        timeSlot: b.timeSlot,
-        problemNotes: b.problemNotes,
-        deviceImages,
-        services: b.repairItems.map((r) => r.repairService.title),
-        totalAmount: b.totalAmount,
-        status: b.status,
-        currentStageIndex: stageIdx,
-        currentStageCode: currentEvent?.stageCode || "BOOKING_CONFIRMED",
-        currentStageTitle: currentEvent?.title || "Booking Confirmed",
-        nextStageTitle: nextEvent?.title || null,
-        timeline: b.timelineEvents.map((t) => ({
-          stageIndex: t.stageIndex,
-          title: t.title,
-          description: t.description,
-          isCompleted: t.isCompleted,
-          isCurrent: t.isCurrent,
-        })),
-        technician: b.assignedTech
+        return {
+          id: b.id,
+          bookingNumber: b.bookingNumber,
+          device: `${b.deviceModel.brand.name} ${b.deviceModel.name}`,
+          masked,
+          isUnassigned,
+          customerName: masked ? null : b.user.fullName || "Fixilex Customer",
+          customerPhone: masked ? null : b.user.phoneNumber,
+          address: masked
+            ? null
+            : `${b.address.addressLine1}, ${b.address.city} - ${b.address.postalCode}`,
+          city: b.address.city,
+          area: b.address.city,
+          latitude: masked ? null : b.address.latitude,
+          longitude: masked ? null : b.address.longitude,
+          scheduledDate: b.scheduledDate,
+          timeSlot: b.timeSlot,
+          problemNotes: masked ? null : b.problemNotes,
+          deviceImages,
+          services: b.repairItems.map((r) => r.repairService.title),
+          totalAmount: b.totalAmount,
+          status: b.status,
+          currentStageIndex: stageIdx,
+          currentStageCode: currentEvent?.stageCode || "BOOKING_CONFIRMED",
+          currentStageTitle: currentEvent?.title || "Booking Confirmed",
+          nextStageTitle: nextEvent?.title || null,
+          timeline: b.timelineEvents.map((t) => ({
+            stageIndex: t.stageIndex,
+            title: t.title,
+            description: t.description,
+            isCompleted: t.isCompleted,
+            isCurrent: t.isCurrent,
+          })),
+          technician: b.assignedTech
+            ? {
+                id: b.assignedTech.id,
+                name: b.assignedTech.fullName,
+                rating: b.assignedTech.rating,
+                vehicle: b.assignedTech.vehicleType,
+              }
+            : null,
+        };
+      });
+
+      return res.json({
+        success: true,
+        count: jobs.length,
+        technicianSummary: myTech
           ? {
-              id: b.assignedTech.id,
-              name: b.assignedTech.fullName,
-              phone: b.assignedTech.phoneNumber,
-              rating: b.assignedTech.rating,
-              vehicle: b.assignedTech.vehicleType,
+              id: myTech.id,
+              name: myTech.fullName,
+              rating: myTech.rating,
+              totalJobs: myTech.totalJobs,
+              vehicle: myTech.vehicleType || "Fixilex Express Unit",
             }
           : null,
-      };
-    });
-
-    return res.json({
-      success: true,
-      count: jobs.length,
-      technicianSummary: activeTech
-        ? {
-            id: activeTech.id,
-            name: activeTech.fullName,
-            phone: activeTech.phoneNumber,
-            rating: activeTech.rating,
-            totalJobs: activeTech.totalJobs,
-            vehicle: activeTech.vehicleType || "KaptonLab Express Unit",
-          }
-        : null,
-      jobs,
-    });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+        jobs,
+      });
+    } catch (error) {
+      return handleRouteError(res, error, "queue");
+    }
   }
-});
+);
 
-// GET /api/orders/:id/track - Fetch live 12-stage tracking timeline (owner, technician, or admin)
-orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, res: Response) => {
+// POST /api/orders/:id/claim - Atomically claim an unassigned booking.
+// TECHNICIAN (with a Technician row) claims for themselves; ADMIN with a
+// Technician row may claim too, otherwise use PATCH /api/admin/orders/:id/assign-tech.
+// 409 when the booking is already assigned or no longer claimable.
+orderRouter.post(
+  "/:id/claim",
+  authenticate,
+  requireRole("TECHNICIAN", "ADMIN"),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { id } = req.params;
+      const myTech = await resolveTechnician(req);
+      if (req.user!.role === "TECHNICIAN" && !myTech) {
+        return res.status(403).json({
+          success: false,
+          message: "Technician profile not found. Please contact operations.",
+        });
+      }
+      if (!myTech) {
+        return res.status(400).json({
+          success: false,
+          message: "Admin accounts without a technician profile must assign via the admin assign flow.",
+        });
+      }
+      if (!myTech.isActive) {
+        return res.status(403).json({ success: false, message: "Technician profile is inactive." });
+      }
+
+      const booking = await prisma.booking.findFirst({
+        where: { OR: [{ id }, { bookingNumber: id.toUpperCase() }] },
+        select: { id: true, bookingNumber: true, status: true, assignedTechId: true },
+      });
+      if (!booking) {
+        return res.status(404).json({ success: false, message: "Order not found" });
+      }
+
+      const now = new Date();
+      // Atomic claim: only succeeds while still unassigned and active.
+      // First try the BOOKING_CONFIRMED -> TECH_ASSIGNED transition, then
+      // any other active status (status value preserved).
+      let result = await prisma.booking.updateMany({
+        where: { id: booking.id, assignedTechId: null, status: "BOOKING_CONFIRMED" },
+        data: {
+          assignedTechId: myTech.id,
+          status: "TECH_ASSIGNED",
+          lastActorId: req.user!.userId,
+          lastActorRole: req.user!.role,
+        },
+      });
+      const claimedFromConfirmed = result.count > 0;
+      if (result.count === 0) {
+        result = await prisma.booking.updateMany({
+          where: {
+            id: booking.id,
+            assignedTechId: null,
+            status: { notIn: ["CANCELLED", "PAYMENT_COMPLETED", "BOOKING_CONFIRMED"] },
+          },
+          data: {
+            assignedTechId: myTech.id,
+            lastActorId: req.user!.userId,
+            lastActorRole: req.user!.role,
+          },
+        });
+      }
+      if (result.count === 0) {
+        return res.status(409).json({
+          success: false,
+          message: "This job has already been assigned or is no longer available.",
+        });
+      }
+
+      if (claimedFromConfirmed) {
+        await prisma.orderTimelineEvent.updateMany({
+          where: { bookingId: booking.id, stageIndex: 1 },
+          data: { isCompleted: true, isCurrent: false },
+        });
+        await prisma.orderTimelineEvent.updateMany({
+          where: { bookingId: booking.id, stageIndex: 2 },
+          data: {
+            isCurrent: true,
+            timestamp: now,
+            actorId: req.user!.userId,
+            actorRole: req.user!.role,
+            metadata: { action: "claim" } as never,
+          },
+        });
+      }
+
+      await writeAuditLog({
+        actorId: req.user!.userId,
+        actorRole: req.user!.role,
+        action: "order.claim",
+        entity: "Booking",
+        entityId: booking.id,
+        metadata: { technicianId: myTech.id },
+      });
+
+      const updated = await prisma.booking.findUnique({
+        where: { id: booking.id },
+        select: { id: true, bookingNumber: true, status: true, assignedTechId: true },
+      });
+      return res.json({
+        success: true,
+        message: "Job claimed successfully",
+        booking: updated,
+      });
+    } catch (error) {
+      return handleRouteError(res, error, "claim order");
+    }
+  }
+);
+
+// GET /api/orders/:id/track - 12-stage tracking (owner, assigned technician, or admin).
+// Uniform 404 for not-found and not-owner so booking numbers cannot be probed.
+orderRouter.get("/:id/track", authenticate, trackLimiter, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { id } = req.params;
+    const notFound = () =>
+      res.status(404).json({ success: false, message: "Order not found" });
 
     const booking = await prisma.booking.findFirst({
       where: {
@@ -146,20 +311,19 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
       },
     });
 
-    if (!booking) {
-      return res.status(404).json({ success: false, message: "Order not found in database" });
-    }
-    const isStaff = req.user!.role === "ADMIN" || req.user!.role === "TECHNICIAN";
-    if (!isStaff && booking.userId !== req.user!.userId) {
-      return res.status(403).json({ success: false, message: "Access denied for this order" });
-    }
-    if (req.user!.role === "TECHNICIAN" && booking.assignedTechId) {
-      const myTech = await prisma.technician.findUnique({
-        where: { phoneNumber: req.user!.phoneNumber },
-      });
-      if (myTech && booking.assignedTechId !== myTech.id) {
-        return res.status(403).json({ success: false, message: "Order is assigned to another technician" });
+    if (!booking) return notFound();
+
+    if (req.user!.role === "TECHNICIAN") {
+      const myTech = await resolveTechnician(req);
+      if (!myTech) {
+        return res.status(403).json({
+          success: false,
+          message: "Technician profile not found. Please contact operations.",
+        });
       }
+      if (booking.assignedTechId !== myTech.id) return notFound();
+    } else if (req.user!.role !== "ADMIN" && booking.userId !== req.user!.userId) {
+      return notFound();
     }
 
     const currentStage = booking.timelineEvents.find((t) => t.isCurrent) || booking.timelineEvents[0];
@@ -167,6 +331,7 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
       booking.repairItems.length > 0
         ? Math.max(...booking.repairItems.map((r) => r.warrantyDays))
         : 180;
+    const completedAndPaid = isCompletedAndPaid(booking);
 
     return res.json({
       success: true,
@@ -184,11 +349,11 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
         problemNotes: booking.problemNotes,
         services: booking.repairItems.map((r) => r.repairService.title),
         updatedAt: booking.updatedAt,
+        // Technician phone is never returned to customers.
         technician: booking.assignedTech
           ? {
               id: booking.assignedTech.id,
               name: booking.assignedTech.fullName,
-              phone: booking.assignedTech.phoneNumber,
               rating: booking.assignedTech.rating,
               vehicle: booking.assignedTech.vehicleType,
             }
@@ -204,11 +369,18 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
           isCurrent: t.isCurrent,
           timestamp: t.timestamp,
         })),
-        warrantyCertificate: {
-          durationDays: warrantyDays,
-          title: `${warrantyDays}-Day KaptonLab ${warrantyDays >= 180 ? "Diamond" : "Care"} Warranty`,
-          coverage: "All replaced panels, batteries, and charging boards.",
-        },
+        // Warranty exists only after completion + payment; fetch the
+        // server-issued certificate from GET /api/orders/:id/warranty.
+        ...(completedAndPaid
+          ? {
+              warrantyCertificate: {
+                serial: warrantySerial(booking),
+                durationDays: warrantyDays,
+                title: `${warrantyDays}-Day Fixilex ${warrantyDays >= 180 ? "Diamond" : "Care"} Warranty`,
+                coverage: "All replaced panels, batteries, and charging boards.",
+              },
+            }
+          : {}),
       },
       currentStage: {
         stageIndex: currentStage?.stageIndex || 1,
@@ -217,17 +389,77 @@ orderRouter.get("/:id/track", authenticate, async (req: AuthenticatedRequest, re
         description: currentStage?.description || "Slot reserved.",
       },
     });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+  } catch (error) {
+    return handleRouteError(res, error, "track order");
+  }
+});
+
+// GET /api/orders/:id/warranty - Server-issued warranty certificate.
+// Owner or ADMIN only; only after the booking is completed and PAID.
+orderRouter.get("/:id/warranty", authenticate, trackLimiter, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const booking = await prisma.booking.findFirst({
+      where: { OR: [{ id }, { bookingNumber: id.toUpperCase() }] },
+      include: {
+        deviceModel: { include: { brand: true } },
+        repairItems: true,
+      },
+    });
+    if (!booking || (req.user!.role !== "ADMIN" && booking.userId !== req.user!.userId)) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+    if (!isCompletedAndPaid(booking)) {
+      return res.status(409).json({
+        success: false,
+        error: "Warranty is not available for this order yet",
+        message: "Warranty is not available for this order yet",
+      });
+    }
+    const warrantyDays =
+      booking.repairItems.length > 0
+        ? Math.max(...booking.repairItems.map((r) => r.warrantyDays))
+        : 180;
+    const issuedAt = booking.completedAt ?? booking.paymentConfirmedAt ?? booking.updatedAt;
+    const expiresAt = new Date(issuedAt.getTime() + warrantyDays * 24 * 60 * 60 * 1000);
+    return res.json({
+      success: true,
+      warranty: {
+        serial: warrantySerial(booking),
+        bookingNumber: booking.bookingNumber,
+        issuedAt,
+        expiresAt,
+        deviceLabel: `${booking.deviceModel.brand.name} ${booking.deviceModel.name}`,
+        durationDays: warrantyDays,
+      },
+    });
+  } catch (error) {
+    return handleRouteError(res, error, "warranty");
   }
 });
 
 const advanceStageSchema = z.object({
-  sealCode: z.string().trim().max(40).optional(),
-  checklistSummary: z.string().trim().max(200).optional(),
+  sealCode: z.string().trim().min(1).max(40).optional(),
+  sealId: z.string().trim().min(1).max(40).optional(),
+  checklistSummary: z.string().trim().min(1).max(500).optional(),
+  checklist: z
+    .union([z.string().trim().min(1).max(500), z.array(z.string().trim().min(1).max(120)).min(1).max(50)])
+    .optional(),
+  // Required to enter the final PAYMENT_COMPLETED / PAID stage.
+  paymentAmount: z.number().min(0).max(1000000).optional(),
+  paymentMethod: z.enum(["CASH", "UPI", "CARD"]).optional(),
+  customerConfirmed: z.boolean().optional(),
 });
 
-// POST /api/orders/:id/advance-stage (Technician / Admin milestone progression)
+// Stage evidence requirements (next stage -> required field):
+//  PICKUP_INSPECTION: checklist/checklistSummary
+//  DEVICE_SEALED: sealId/sealCode
+//  DELIVERED_AND_VERIFIED: checklist/checklistSummary
+//  PAYMENT_COMPLETED: paymentAmount + paymentMethod + customerConfirmed=true
+const CHECKLIST_REQUIRED_STAGES = new Set(["PICKUP_INSPECTION", "DELIVERED_AND_VERIFIED"]);
+const SEAL_REQUIRED_STAGES = new Set(["DEVICE_SEALED"]);
+
+// POST /api/orders/:id/advance-stage (assigned Technician / Admin only)
 orderRouter.post(
   "/:id/advance-stage",
   authenticate,
@@ -237,110 +469,242 @@ orderRouter.post(
       const { id } = req.params;
       const body = advanceStageSchema.parse(req.body ?? {});
 
-    const booking = await prisma.booking.findFirst({
-      where: {
-        OR: [{ id }, { bookingNumber: id.toUpperCase() }],
-      },
-      include: {
-        timelineEvents: { orderBy: { stageIndex: "asc" } },
-      },
-    });
-
-    if (!booking) {
-      return res.status(404).json({ success: false, message: "Order not found in database" });
-    }
-    if (req.user!.role === "TECHNICIAN" && booking.assignedTechId) {
-      const myTech = await prisma.technician.findUnique({
-        where: { phoneNumber: req.user!.phoneNumber },
+      const booking = await prisma.booking.findFirst({
+        where: {
+          OR: [{ id }, { bookingNumber: id.toUpperCase() }],
+        },
+        include: {
+          timelineEvents: { orderBy: { stageIndex: "asc" } },
+        },
       });
-      if (myTech && booking.assignedTechId !== myTech.id) {
-        return res.status(403).json({ success: false, message: "Order is assigned to another technician" });
+
+      if (!booking) {
+        return res.status(404).json({ success: false, message: "Order not found" });
       }
-    }
-    if (booking.status === "CANCELLED") {
-      return res.status(400).json({ success: false, message: "Cannot advance a cancelled order" });
-    }
 
-    const sealCode = body.sealCode || "";
-    const checklistSummary = body.checklistSummary || "";
+      let myTech: Awaited<ReturnType<typeof resolveTechnician>> = null;
+      if (req.user!.role === "TECHNICIAN") {
+        myTech = await resolveTechnician(req);
+        if (!myTech) {
+          return res.status(403).json({
+            success: false,
+            message: "Technician profile not found. Please contact operations.",
+          });
+        }
+        if (!booking.assignedTechId) {
+          return res.status(409).json({
+            success: false,
+            message: "Claim this job before advancing it.",
+          });
+        }
+        if (booking.assignedTechId !== myTech.id) {
+          return res.status(403).json({
+            success: false,
+            message: "Order is assigned to another technician",
+          });
+        }
+      }
 
-    const currentEvent = booking.timelineEvents.find((e) => e.isCurrent);
-    if (!currentEvent || (currentEvent.stageIndex >= 12 && currentEvent.isCompleted)) {
-      return res.json({ success: true, message: "Order is already at final completed stage", stageIndex: 12 });
-    }
-
-    const nextIndex = currentEvent.stageIndex + 1;
-    const nextEvent = booking.timelineEvents.find((e) => e.stageIndex === nextIndex);
-
-    if (!nextEvent) {
-      await prisma.$transaction([
-        prisma.orderTimelineEvent.update({
-          where: { id: currentEvent.id },
-          data: { isCompleted: true, isCurrent: true },
-        }),
-        prisma.booking.update({
-          where: { id: booking.id },
-          data: { status: "PAYMENT_COMPLETED", paymentStatus: "PAID" },
-        }),
-      ]);
-      return res.json({ success: true, message: "Order is already at final completed stage", stageIndex: 12 });
-    }
-
-    const verificationParts = [
-      sealCode ? `Seal ${sealCode}` : "",
-      checklistSummary || "",
-    ].filter(Boolean);
-    const updatedDesc =
-      verificationParts.length > 0
-        ? `${nextEvent.description} (${verificationParts.join(" • ")})`
-        : nextEvent.description;
-    const isFinalStage = nextIndex >= 12 || nextEvent.stageCode === "PAYMENT_COMPLETED";
-
-    const updatedNextEvent = await prisma.$transaction(async (tx) => {
-      await tx.orderTimelineEvent.updateMany({
-        where: { bookingId: booking.id, isCurrent: true },
-        data: { isCompleted: true, isCurrent: false },
-      });
-
-      const nextRow = await tx.orderTimelineEvent.update({
-        where: { id: nextEvent.id },
-        data: {
-          isCompleted: isFinalStage,
-          isCurrent: true,
-          description: updatedDesc,
-          timestamp: new Date(),
-        },
-      });
-
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: {
-          status: nextEvent.stageCode,
-          ...(isFinalStage ? { paymentStatus: "PAID" } : {}),
-        },
-      });
-
-      if (isFinalStage && booking.assignedTechId) {
-        await tx.technician.update({
-          where: { id: booking.assignedTechId },
-          data: { totalJobs: { increment: 1 } },
+      if (booking.status === "CANCELLED") {
+        return res.status(409).json({ success: false, message: "Cannot advance a cancelled order" });
+      }
+      if (booking.status === "PAYMENT_COMPLETED") {
+        return res.json({
+          success: true,
+          message: "Order is already at final completed stage",
+          stageIndex: 12,
         });
       }
 
-      return nextRow;
-    });
+      const sealCode = body.sealId || body.sealCode || "";
+      const checklistSummary =
+        body.checklistSummary ||
+        (Array.isArray(body.checklist) ? body.checklist.join("; ") : body.checklist || "");
 
-    return res.json({
-      success: true,
-      message: `Advanced to stage ${nextIndex}: ${updatedNextEvent.title}`,
-      newStageIndex: nextIndex,
-      stageTitle: updatedNextEvent.title,
-      advancedStage: updatedNextEvent,
-    });
-  } catch (error: any) {
-    if (error?.name === "ZodError" || Array.isArray(error?.errors)) {
-      return res.status(400).json({ success: false, message: error.errors?.[0]?.message || error.message });
+      const currentEvent = booking.timelineEvents.find((e) => e.isCurrent);
+      if (!currentEvent) {
+        return res.status(409).json({
+          success: false,
+          message: "Order timeline is inconsistent. Please contact operations.",
+        });
+      }
+
+      // Normal path advances to the next stage. If the current stage is
+      // already 12 but incomplete (e.g. set by admin), completing it is
+      // the final transition and still needs payment evidence.
+      const nextEvent =
+        currentEvent.stageIndex >= 12
+          ? currentEvent
+          : booking.timelineEvents.find((e) => e.stageIndex === currentEvent.stageIndex + 1);
+      if (!nextEvent) {
+        return res.status(409).json({
+          success: false,
+          message: "Order timeline is inconsistent. Please contact operations.",
+        });
+      }
+      const nextIndex = nextEvent.stageIndex;
+      const isFinalStage = nextIndex >= 12 || nextEvent.stageCode === "PAYMENT_COMPLETED";
+
+      if (SEAL_REQUIRED_STAGES.has(nextEvent.stageCode) && !sealCode) {
+        return res.status(400).json({
+          success: false,
+          message: "A seal ID is required for this stage.",
+        });
+      }
+      if (CHECKLIST_REQUIRED_STAGES.has(nextEvent.stageCode) && !checklistSummary) {
+        return res.status(400).json({
+          success: false,
+          message: "A checklist summary is required for this stage.",
+        });
+      }
+
+      let paymentAmount: number | null = null;
+      if (isFinalStage) {
+        if (
+          body.paymentAmount === undefined ||
+          !body.paymentMethod ||
+          body.customerConfirmed !== true
+        ) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "Payment amount, payment method, and customer confirmation are required to complete payment.",
+          });
+        }
+        paymentAmount = body.paymentAmount;
+        const amountDue = Math.max(0, booking.totalAmount - booking.advancePaid);
+        // Technicians must collect exactly the amount due; only ADMIN may
+        // record a variance (audited below).
+        if (req.user!.role !== "ADMIN" && Math.abs(paymentAmount - amountDue) > 0.01) {
+          return res.status(400).json({
+            success: false,
+            message: "Payment amount must equal the amount due. Contact operations for any variance.",
+          });
+        }
+        if (paymentAmount > booking.totalAmount + 0.01) {
+          return res.status(400).json({
+            success: false,
+            message: "Payment amount cannot exceed the booking total.",
+          });
+        }
+      }
+
+      const verificationParts = [
+        sealCode ? `Seal ${sealCode}` : "",
+        checklistSummary || "",
+      ].filter(Boolean);
+      const updatedDesc =
+        verificationParts.length > 0
+          ? `${nextEvent.description} (${verificationParts.join(" • ")})`
+          : nextEvent.description;
+      const now = new Date();
+      const actorId = req.user!.userId;
+      const actorRole = req.user!.role;
+
+      const outcome = await prisma.$transaction(async (tx) => {
+        // Conditional transition: status must still be what we read, and
+        // (for technicians) the job must still be assigned to the caller.
+        // This makes concurrent advance/cancel lose with 409 instead of
+        // resurrecting or double-counting.
+        const result = await tx.booking.updateMany({
+          where: {
+            id: booking.id,
+            status: booking.status,
+            ...(req.user!.role === "TECHNICIAN" ? { assignedTechId: myTech!.id } : {}),
+          },
+          data: {
+            status: nextEvent.stageCode,
+            lastActorId: actorId,
+            lastActorRole: actorRole,
+            ...(isFinalStage
+              ? {
+                  paymentStatus: "PAID",
+                  paymentMethod: body.paymentMethod,
+                  paymentAmount,
+                  paymentConfirmedAt: now,
+                  completedAt: now,
+                  advancePaid: Math.min(
+                    booking.totalAmount,
+                    booking.advancePaid + (paymentAmount ?? 0)
+                  ),
+                }
+              : {}),
+          },
+        });
+        if (result.count === 0) return null;
+
+        await tx.orderTimelineEvent.updateMany({
+          where: { bookingId: booking.id, isCurrent: true, id: { not: nextEvent.id } },
+          data: { isCompleted: true, isCurrent: false },
+        });
+
+        const nextRow = await tx.orderTimelineEvent.update({
+          where: { id: nextEvent.id },
+          data: {
+            isCompleted: isFinalStage,
+            isCurrent: true,
+            description: updatedDesc,
+            timestamp: now,
+            actorId,
+            actorRole,
+            metadata: {
+              ...(sealCode ? { sealCode } : {}),
+              ...(checklistSummary ? { checklistSummary } : {}),
+              ...(isFinalStage
+                ? {
+                    paymentAmount,
+                    paymentMethod: body.paymentMethod,
+                    customerConfirmed: true,
+                  }
+                : {}),
+            } as never,
+          },
+        });
+
+        // totalJobs increments exactly once: only on the first transition
+        // into PAYMENT_COMPLETED, which the conditional update above
+        // guarantees happens for a single caller.
+        if (isFinalStage && booking.assignedTechId && booking.status !== "PAYMENT_COMPLETED") {
+          await tx.technician.update({
+            where: { id: booking.assignedTechId },
+            data: { totalJobs: { increment: 1 } },
+          });
+        }
+
+        return nextRow;
+      });
+
+      if (!outcome) {
+        return res.status(409).json({
+          success: false,
+          message: "Order changed just now. Please refresh and try again.",
+        });
+      }
+
+      await writeAuditLog({
+        actorId,
+        actorRole,
+        action: isFinalStage ? "order.advance.paid" : "order.advance",
+        entity: "Booking",
+        entityId: booking.id,
+        metadata: {
+          fromStatus: booking.status,
+          toStatus: nextEvent.stageCode,
+          ...(isFinalStage
+            ? { paymentAmount, paymentMethod: body.paymentMethod }
+            : {}),
+        },
+      });
+
+      return res.json({
+        success: true,
+        message: `Advanced to stage ${nextIndex}: ${outcome.title}`,
+        newStageIndex: nextIndex,
+        stageTitle: outcome.title,
+        advancedStage: outcome,
+      });
+    } catch (error) {
+      return handleRouteError(res, error, "advance stage");
     }
-    return res.status(500).json({ success: false, message: error.message });
   }
-});
+);

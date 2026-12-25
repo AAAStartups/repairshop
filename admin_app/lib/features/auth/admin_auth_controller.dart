@@ -21,7 +21,7 @@ class AdminUser {
     return AdminUser(
       id: (json['id'] ?? '').toString(),
       phoneNumber: (json['phoneNumber'] ?? '').toString(),
-      fullName: (json['fullName'] ?? 'KaptonLab Admin').toString(),
+      fullName: (json['fullName'] ?? 'Fixilex Admin').toString(),
       role: (json['role'] ?? 'CUSTOMER').toString(),
     );
   }
@@ -87,7 +87,17 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
   Future<void> restoreSession() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString(AdminApiConfig.tokenKey);
+      var token = await AdminApiConfig.secureStorage.read(key: AdminApiConfig.tokenKey);
+      if (token == null) {
+        // One-time migration from the old plain-text token location.
+        final legacyToken = prefs.getString(AdminApiConfig.legacyTokenKey);
+        if (legacyToken != null) {
+          await AdminApiConfig.secureStorage.write(key: AdminApiConfig.tokenKey, value: legacyToken);
+          await prefs.remove(AdminApiConfig.legacyTokenKey);
+          token = legacyToken;
+        }
+      }
+      if (token != null) await prefs.remove(AdminApiConfig.legacyTokenKey);
       if (token == null || token.isEmpty) {
         state = state.copyWith(isInitializing: false, clearUser: true);
         return;
@@ -101,68 +111,14 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
           return;
         }
       }
-      await prefs.remove(AdminApiConfig.tokenKey);
+      await AdminApiConfig.secureStorage.delete(key: AdminApiConfig.tokenKey);
+      await prefs.remove(AdminApiConfig.legacyTokenKey);
       state = state.copyWith(isInitializing: false, clearUser: true);
     } catch (_) {
+      await AdminApiConfig.secureStorage.delete(key: AdminApiConfig.tokenKey);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(AdminApiConfig.tokenKey);
+      await prefs.remove(AdminApiConfig.legacyTokenKey);
       state = state.copyWith(isInitializing: false, clearUser: true);
-    }
-  }
-
-  Future<bool> directLogin(String phone) async {
-    final trimmed = phone.trim();
-    if (trimmed.replaceAll(RegExp(r'\D'), '').length < 10) {
-      state = state.copyWith(error: 'Please enter a valid 10-digit registered admin phone.');
-      return false;
-    }
-    state = state.copyWith(isLoading: true, clearError: true);
-    try {
-      final res = await _client.post('/auth/staff/direct-login', data: {
-        'phoneNumber': trimmed,
-        'portal': 'ADMIN',
-      });
-      if (res.statusCode == 200 && res.data is Map && res.data['success'] == true) {
-        final token = res.data['token']?.toString();
-        final userMap = res.data['user'];
-        if (token == null || userMap is! Map<String, dynamic>) {
-          state = state.copyWith(isLoading: false, error: 'Invalid server response.');
-          return false;
-        }
-        final user = AdminUser.fromJson(userMap);
-        if (user.role != 'ADMIN') {
-          state = state.copyWith(isLoading: false, error: 'Admin role required.');
-          return false;
-        }
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(AdminApiConfig.tokenKey, token);
-        state = state.copyWith(
-          isLoading: false,
-          otpSent: false,
-          user: user,
-          clearError: true,
-        );
-        return true;
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: res.data is Map ? (res.data['message']?.toString() ?? 'Unauthorized admin phone') : 'Unauthorized admin phone',
-      );
-      return false;
-    } on DioException catch (e) {
-      final status = e.response?.statusCode;
-      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
-      if (status == 403 && msg != null && msg.toLowerCase().contains('otp')) {
-        return sendOtp(trimmed);
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: msg ?? 'Unable to sign in',
-      );
-      return false;
-    } catch (_) {
-      state = state.copyWith(isLoading: false, error: 'Unable to complete sign in.');
-      return false;
     }
   }
 
@@ -188,15 +144,16 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
       }
       state = state.copyWith(
         isLoading: false,
-        error: res.data is Map ? (res.data['message']?.toString() ?? 'Unauthorized admin phone') : 'Unauthorized admin phone',
+        error: 'If this number is registered for staff access, an OTP has been sent.',
       );
       return false;
     } on DioException catch (e) {
-      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
-      state = state.copyWith(
-        isLoading: false,
-        error: msg ?? 'Unable to verify admin phone',
-      );
+      if (e.response?.statusCode == 403) {
+        // Uniform response: do not reveal whether the number is registered.
+        state = state.copyWith(isLoading: false, otpSent: true, pendingPhone: trimmed, error: 'If this number is registered for staff access, an OTP has been sent.');
+        return true;
+      }
+      state = state.copyWith(isLoading: false, error: 'Unable to send OTP. Please try again.');
       return false;
     } catch (_) {
       state = state.copyWith(isLoading: false, error: 'Unable to send OTP.');
@@ -230,8 +187,9 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
           state = state.copyWith(isLoading: false, error: 'Admin role required.');
           return false;
         }
+        await AdminApiConfig.secureStorage.write(key: AdminApiConfig.tokenKey, value: token);
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(AdminApiConfig.tokenKey, token);
+        await prefs.remove(AdminApiConfig.legacyTokenKey);
         state = state.copyWith(
           isLoading: false,
           otpSent: false,
@@ -242,15 +200,11 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
       }
       state = state.copyWith(
         isLoading: false,
-        error: res.data is Map ? (res.data['message']?.toString() ?? 'Invalid OTP') : 'Invalid OTP',
+        error: 'Invalid or expired OTP. Please try again.',
       );
       return false;
-    } on DioException catch (e) {
-      final msg = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
-      state = state.copyWith(
-        isLoading: false,
-        error: msg ?? 'Verification failed',
-      );
+    } on DioException catch (_) {
+      state = state.copyWith(isLoading: false, error: 'Invalid or expired OTP. Please try again.');
       return false;
     } catch (_) {
       state = state.copyWith(isLoading: false, error: 'Verification failed.');
@@ -270,8 +224,18 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
     try {
       await _client.post('/auth/logout');
     } catch (_) {}
+    await AdminApiConfig.secureStorage.delete(key: AdminApiConfig.tokenKey);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(AdminApiConfig.tokenKey);
+    await prefs.remove(AdminApiConfig.legacyTokenKey);
+    for (final key in prefs.getKeys().toList()) {
+      final k = key.toLowerCase();
+      if (k.contains('phone') || k.contains('name') || k.contains('email') ||
+          k.contains('location') || k.contains('address') || k.contains('street') ||
+          k.contains('postal') || k.contains('city') || k.contains('area') ||
+          k.startsWith('qf_loc_')) {
+        await prefs.remove(key);
+      }
+    }
     state = const AdminAuthState(isInitializing: false);
   }
 }
