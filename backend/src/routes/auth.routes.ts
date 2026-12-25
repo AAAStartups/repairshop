@@ -91,9 +91,11 @@ function sendAuthError(res: Response, error: any): Response {
       message: "OTP service temporarily unavailable. Please try again shortly.",
     });
   }
-  const zodMessage = error?.errors?.[0]?.message;
-  if (typeof zodMessage === "string") {
-    return res.status(400).json({ success: false, message: zodMessage });
+  if (error instanceof z.ZodError) {
+    const zodMessage = error.issues[0]?.message;
+    if (typeof zodMessage === "string") {
+      return res.status(400).json({ success: false, message: zodMessage });
+    }
   }
   return res.status(500).json({
     success: false,
@@ -746,7 +748,7 @@ authRouter.post("/staff/send-otp", sendOtpIpLimiter, async (req: Request, res: R
     return uniformResponse();
   } catch (error: any) {
     // Validation errors reveal only the submitted format, not registration.
-    if (error?.errors?.[0]?.message) return sendAuthError(res, error);
+    if (error instanceof z.ZodError) return sendAuthError(res, error);
     console.error("Staff OTP request failed (details withheld from client)");
     return uniformResponse();
   }

@@ -67,7 +67,7 @@ async function sendToSentry(
       method: "POST",
       headers: {
         "Content-Type": "application/x-sentry-envelope",
-        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${parts.publicKey}, sentry_client=kaptonlab-backend/1.0.0`,
+        "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${parts.publicKey}, sentry_client=fixilex-backend/1.0.0`,
       },
       body: `${header}\n${itemHeader}\n${event}`,
     });
@@ -86,7 +86,7 @@ export function reportBackendError(
 ): void {
   const payload = {
     level: "error",
-    service: "kaptonlab-backend",
+    service: "fixilex-backend",
     timestamp: new Date().toISOString(),
     requestId: context.requestId,
     method: context.method,

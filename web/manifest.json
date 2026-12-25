@@ -1,11 +1,11 @@
 {
-    "name": "kaptonlab",
-    "short_name": "kaptonlab",
+    "name": "Fixilex",
+    "short_name": "Fixilex",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#09090B",
     "theme_color": "#09090B",
-    "description": "kaptonlab — Precision Doorstep Phone Repair & OEM Parts Care",
+    "description": "Fixilex — Precision Device Repair & OEM Parts Care",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

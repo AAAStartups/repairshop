@@ -134,7 +134,7 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'OEM CERTIFIED • 180-DAY QUICKFIX WARRANTY',
+                        'OEM CERTIFIED • 180-DAY FIXILEX WARRANTY',
                         style: TextStyle(
                           fontFamily: 'SpaceMono',
                           fontSize: 11,

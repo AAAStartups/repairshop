@@ -16,7 +16,7 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: QuickFixAdminApp()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('kaptonlab', findRichText: true), findsWidgets);
+    expect(find.textContaining('Fixilex', findRichText: true), findsWidgets);
     expect(find.text('Admin Sign In'), findsOneWidget);
     expect(find.text('Live Operations Command.'), findsOneWidget);
   });
@@ -71,7 +71,7 @@ void main() {
                   'fullName': 'Arjun K.',
                   'phoneNumber': '9535847861',
                   'rating': 4.9,
-                  'vehicleType': 'KaptonLab EV-01',
+                  'vehicleType': 'Fixilex EV-01',
                   'assignedCount': 3,
                   'isActive': true,
                 },

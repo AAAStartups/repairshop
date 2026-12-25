@@ -1,4 +1,4 @@
-name: KaptonLab iOS Release Build
+name: Fixilex iOS Release Build
 
 on:
   workflow_dispatch:
@@ -23,13 +23,13 @@ jobs:
       matrix:
         app:
           - key: customer
-            name: kaptonlab
+            name: fixilex
             dir: .
           - key: technician
-            name: kaptonlab.pro
+            name: fixilex-pro
             dir: technician_app
           - key: admin
-            name: kaptonlab.ops
+            name: fixilex-ops
             dir: admin_app
     steps:
       - uses: actions/checkout@v4

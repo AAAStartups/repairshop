@@ -73,7 +73,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
     final queueData = queueAsync.valueOrNull ?? const {};
     final techSummary = queueData['technicianSummary'] as Map<String, dynamic>?;
     final techName = (techSummary?['name'] ?? 'Field Specialist').toString();
-    final techVehicle = (techSummary?['vehicle'] ?? 'QuickFix Express Unit').toString();
+    final techVehicle = (techSummary?['vehicle'] ?? 'Fixilex Express Unit').toString();
     final jobs = (queueData['jobs'] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>();
 
     Map<String, dynamic>? activeJob;

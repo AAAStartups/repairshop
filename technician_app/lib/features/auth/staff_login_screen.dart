@@ -215,7 +215,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                               tone: QFBentoTone.obsidian,
                               borderRadius: 22,
                               padding: const EdgeInsets.all(24),
-                              tag: 'KAPTONLAB FIELD PRO',
+                              tag: 'FIXILEX FIELD PRO',
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [

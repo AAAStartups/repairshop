@@ -36,6 +36,10 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Explicit CORS origin allowlist (resolved dynamically per request so Worker env secrets work)
 const DEFAULT_ALLOWED_ORIGINS = new Set([
+  "https://fixilex.in",
+  "https://www.fixilex.in",
+  "https://fixilex.com",
+  "https://www.fixilex.com",
   "https://kaptonlab.pages.dev",
   "https://kaptonlab-pro.pages.dev",
   "https://kaptonlab-ops.pages.dev",

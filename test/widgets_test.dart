@@ -201,6 +201,7 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.pump();
 
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
@@ -213,7 +214,7 @@ void main() {
 
     testWidgets('LoginScreen meets WCAG tap target and contrast guidelines in Light & Dark mode', (tester) async {
       await pumpAndVerifyScreenA11y(tester, const LoginScreen());
-      expect(find.text('Welcome to kaptonlab'), findsOneWidget);
+      expect(find.text('Welcome to Fixilex'), findsOneWidget);
       expect(find.text('Get Verification Code'), findsOneWidget);
     });
 
@@ -448,11 +449,24 @@ void main() {
     testWidgets('WarrantyCertificateScreen passes WCAG guidelines in Light & Dark mode', (tester) async {
       await pumpAndVerifyScreenA11y(
         tester,
-        const WarrantyCertificateScreen(orderId: 'QF-89421', deviceName: 'iPhone 16 Pro', amount: 4999),
+        const WarrantyCertificateScreen(orderId: 'QF-89421'),
+        overrides: [
+          warrantyProvider('QF-89421').overrideWith(
+            (ref) async => {
+              'serial': 'FXW-QF-89421-ABCD1234',
+              'bookingNumber': 'QF-89421',
+              'deviceName': 'iPhone 16 Pro',
+              'issuedAt': '2026-12-20T10:00:00Z',
+              'expiresAt': '2027-06-18T10:00:00Z',
+            },
+          ),
+        ],
       );
-      expect(find.text('kaptonlab. Hardware Pass'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Copy Pass ID'), 200);
-      expect(find.text('Copy Pass ID'), findsOneWidget);
+      expect(find.text('Fixilex Warranty Certificate'), findsOneWidget);
+      expect(find.text('Server verified'), findsOneWidget);
+      expect(find.text('FXW-QF-89421-ABCD1234'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Copy Serial'), 200);
+      expect(find.text('Copy Serial'), findsOneWidget);
     });
 
     testWidgets('RepairTrackingScreen 4-phase lifecycle passes WCAG guidelines', (tester) async {

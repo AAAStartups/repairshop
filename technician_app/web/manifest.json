@@ -1,11 +1,11 @@
 {
-    "name": "kaptonlab.pro",
-    "short_name": "kaptonlab.pro",
+    "name": "Fixilex Pro",
+    "short_name": "Fixilex Pro",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#09090B",
     "theme_color": "#09090B",
-    "description": "kaptonlab.pro — Field Technician Dispatch Portal",
+    "description": "Fixilex Pro — Field Technician Dispatch Portal",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

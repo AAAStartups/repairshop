@@ -1,11 +1,11 @@
 {
-    "name": "kaptonlab.ops",
-    "short_name": "kaptonlab.ops",
+    "name": "Fixilex Ops",
+    "short_name": "Fixilex Ops",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#09090B",
     "theme_color": "#09090B",
-    "description": "kaptonlab.ops — Operations Control Center",
+    "description": "Fixilex Ops — Operations Control Center",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

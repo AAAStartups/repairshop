@@ -16,7 +16,7 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: QuickFixTechApp()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('kaptonlab', findRichText: true), findsWidgets);
+    expect(find.textContaining('Fixilex', findRichText: true), findsWidgets);
     expect(find.text('Authorized Staff Sign In'), findsOneWidget);
     expect(find.text('Precision Doorstep Dispatch.'), findsOneWidget);
   });

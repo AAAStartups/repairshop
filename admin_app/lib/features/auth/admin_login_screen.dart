@@ -212,7 +212,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                               tone: QFBentoTone.obsidian,
                               borderRadius: 22,
                               padding: const EdgeInsets.all(24),
-                              tag: 'KAPTONLAB OPS STUDIO',
+                              tag: 'FIXILEX OPS STUDIO',
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [

@@ -41,7 +41,7 @@ function handleRouteError(res: Response, error: unknown, context: string) {
   if (error instanceof z.ZodError) {
     return res
       .status(400)
-      .json({ success: false, message: error.errors[0]?.message || "Invalid request" });
+      .json({ success: false, message: error.issues[0]?.message || "Invalid request" });
   }
   console.error(`[storage] ${context} failed`, error);
   return res

@@ -5,6 +5,7 @@ import '../../features/booking/data/booking_repository.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/kapton_logo.dart';
 import '../widgets/qf_pressable.dart';
 
 class MainShell extends ConsumerWidget {
@@ -56,52 +57,13 @@ class MainShell extends ConsumerWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkCard : AppColors.primary,
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: isDark ? AppColors.darkBorder : AppColors.primary,
-                            ),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'KL',
-                              style: TextStyle(
-                                fontFamily: 'SpaceGrotesk',
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.white,
-                                letterSpacing: -0.6,
-                              ),
-                            ),
-                          ),
-                        ),
+                        const KaptonLogoMark(size: 40),
                         if (width >= 1120) ...[
                           const SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              RichText(
-                                text: TextSpan(
-                                  style: TextStyle(
-                                    fontFamily: 'SpaceGrotesk',
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.6,
-                                    color: context.qfTextPrimary,
-                                  ),
-                                  children: const [
-                                    TextSpan(text: 'kaptonlab'),
-                                    TextSpan(
-                                      text: '.',
-                                      style: TextStyle(color: AppColors.accent),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              KaptonWordmark(fontSize: 20, dark: isDark),
                               Text(
                                 'HARDWARE STUDIO',
                                 style: AppTypography.mono(

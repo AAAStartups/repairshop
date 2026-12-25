@@ -22,7 +22,7 @@ function handleAdminError(res: Response, error: any) {
   if (error instanceof z.ZodError) {
     return res
       .status(400)
-      .json({ success: false, message: error.errors[0]?.message || "Invalid request" });
+      .json({ success: false, message: error.issues[0]?.message || "Invalid request" });
   }
   if (error?.code === "P2025") {
     return res.status(404).json({ success: false, message: "Requested record was not found" });

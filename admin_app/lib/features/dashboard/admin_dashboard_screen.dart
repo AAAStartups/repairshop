@@ -131,7 +131,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.connectionError) {
-        return 'Unable to reach KaptonLab server. Check your connection.';
+        return 'Unable to reach Fixilex server. Check your connection.';
       }
     }
     return fallback;

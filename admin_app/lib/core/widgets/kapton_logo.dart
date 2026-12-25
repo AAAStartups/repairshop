@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 
-/// Vector-sharp KaptonLab brand monogram mark for Admin App (OPS).
+/// Vector-sharp Fixilex brand monogram mark for Admin App (OPS).
+typedef FixilexLogoMark = KaptonLogoMark;
+typedef FixilexWordmark = KaptonWordmark;
+
 class KaptonLogoMark extends StatelessWidget {
   final double size;
   final String? badge;
@@ -94,41 +97,45 @@ class _KaptonMarkPainter extends CustomPainter {
     canvas.scale(markW / 564.0, markH / 600.0);
 
     final pillar = Path()
-      ..moveTo(48, 0)
-      ..lineTo(146, 0)
-      ..quadraticBezierTo(170, 0, 170, 24)
-      ..lineTo(170, 576)
-      ..quadraticBezierTo(170, 600, 146, 600)
-      ..lineTo(24, 600)
-      ..quadraticBezierTo(0, 600, 0, 576)
-      ..lineTo(0, 48)
+      ..moveTo(84, 0)
+      ..lineTo(182, 0)
+      ..quadraticBezierTo(206, 0, 206, 24)
+      ..lineTo(206, 576)
+      ..quadraticBezierTo(206, 600, 182, 600)
+      ..lineTo(60, 600)
+      ..quadraticBezierTo(36, 600, 36, 576)
+      ..lineTo(36, 48)
       ..close();
     canvas.drawPath(pillar, Paint()..color = AppColors.white);
 
-    canvas.drawCircle(const Offset(85, 96), 19, Paint()..color = AppColors.darkBackground);
-    canvas.drawCircle(const Offset(85, 96), 7.5, Paint()..color = AppColors.accent);
+    canvas.drawCircle(const Offset(121, 96), 19, Paint()..color = AppColors.darkBackground);
+    canvas.drawCircle(const Offset(121, 96), 7.5, Paint()..color = AppColors.accent);
 
     final upper = Path()
-      ..moveTo(218, 292)
-      ..lineTo(468, 18)
-      ..quadraticBezierTo(486, 0, 512, 0)
-      ..lineTo(556, 0)
-      ..quadraticBezierTo(574, 0, 562, 20)
-      ..lineTo(348, 268)
-      ..quadraticBezierTo(334, 284, 312, 292)
+      ..moveTo(244, 0)
+      ..lineTo(520, 0)
+      ..quadraticBezierTo(544, 0, 532, 22)
+      ..lineTo(474, 122)
+      ..quadraticBezierTo(464, 140, 442, 140)
+      ..lineTo(244, 140)
+      ..quadraticBezierTo(224, 140, 224, 120)
+      ..lineTo(224, 20)
+      ..quadraticBezierTo(224, 0, 244, 0)
       ..close();
     canvas.drawPath(upper, Paint()..color = const Color(0xFFFF5E1A));
 
-    final lower = Path()
-      ..moveTo(218, 308)
-      ..lineTo(312, 308)
-      ..quadraticBezierTo(334, 316, 348, 332)
-      ..lineTo(564, 578)
-      ..quadraticBezierTo(576, 600, 556, 600)
-      ..lineTo(502, 600)
-      ..quadraticBezierTo(478, 600, 460, 580)
+    final middle = Path()
+      ..moveTo(244, 230)
+      ..lineTo(444, 230)
+      ..quadraticBezierTo(466, 230, 456, 250)
+      ..lineTo(402, 346)
+      ..quadraticBezierTo(392, 366, 370, 366)
+      ..lineTo(244, 366)
+      ..quadraticBezierTo(224, 366, 224, 346)
+      ..lineTo(224, 250)
+      ..quadraticBezierTo(224, 230, 244, 230)
       ..close();
-    canvas.drawPath(lower, Paint()..color = AppColors.accent);
+    canvas.drawPath(middle, Paint()..color = AppColors.accent);
 
     canvas.restore();
   }

@@ -38,7 +38,7 @@ class LoginScreen extends StatelessWidget {
                   ],
                 ),
                 child: QFPhoneAuthCard(
-                  title: 'Welcome to kaptonlab',
+                  title: 'Welcome to Fixilex',
                   subtitle: 'Verify your mobile number to view orders and manage repairs',
                   verifyButtonLabel: 'Sign In & Continue',
                   onSuccess: () {

@@ -1,4 +1,4 @@
-name: KaptonLab Cloudflare CD
+name: Fixilex Cloudflare CD
 
 on:
   push:

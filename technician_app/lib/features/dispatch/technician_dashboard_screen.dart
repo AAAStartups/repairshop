@@ -330,7 +330,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'KaptonLab Express Unit'}',
+                  '★ ${tech?['rating'] ?? '5.0'} • ${tech?['vehicle'] ?? 'Fixilex Express Unit'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.mono(

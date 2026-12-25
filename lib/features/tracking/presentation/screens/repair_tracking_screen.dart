@@ -151,7 +151,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      const SnackBar(
         content: Text(
           'Technician phone is not available for this order.',
         ),
