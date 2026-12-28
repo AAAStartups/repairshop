@@ -16,7 +16,8 @@ export type TwilioConfig =
   | {
       mode: "messages";
       accountSid: string;
-      authToken: string;
+      authUser: string;
+      authSecret: string;
       fromNumber?: string;
       messagingServiceSid?: string;
       channel: "sms" | "whatsapp";
@@ -24,7 +25,8 @@ export type TwilioConfig =
   | {
       mode: "verify";
       accountSid: string;
-      authToken: string;
+      authUser: string;
+      authSecret: string;
       verifyServiceSid: string;
       verifyChannel: "sms" | "whatsapp" | "call";
       channel: "sms" | "whatsapp";
@@ -72,7 +74,12 @@ export function getTwilioConfig(): TwilioConfig | null {
   if (process.env.DISABLE_TWILIO_OTP === "true") return null;
   const accountSid = (process.env.TWILIO_ACCOUNT_SID || "").trim();
   const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim();
-  if (!accountSid || !authToken) return null;
+  const apiKey = (process.env.TWILIO_API_KEY || "").trim();
+  const apiSecret = (process.env.TWILIO_API_SECRET || "").trim();
+
+  const authUser = apiKey && apiSecret ? apiKey : accountSid;
+  const authSecret = apiKey && apiSecret ? apiSecret : authToken;
+  if (!accountSid || !authUser || !authSecret) return null;
 
   const fromNumber = (
     process.env.TWILIO_FROM_NUMBER ||
@@ -98,7 +105,8 @@ export function getTwilioConfig(): TwilioConfig | null {
     return {
       mode: "verify",
       accountSid,
-      authToken,
+      authUser,
+      authSecret,
       verifyServiceSid,
       verifyChannel,
       channel: verifyChannel === "whatsapp" ? "whatsapp" : "sms",
@@ -110,7 +118,8 @@ export function getTwilioConfig(): TwilioConfig | null {
   return {
     mode: "messages",
     accountSid,
-    authToken,
+    authUser,
+    authSecret,
     fromNumber: fromNumber || undefined,
     messagingServiceSid: messagingServiceSid || undefined,
     channel: fromNumber.toLowerCase().startsWith("whatsapp:") ? "whatsapp" : "sms",
@@ -154,8 +163,8 @@ export function isTwilioVerifyCodeHash(codeHash: string): boolean {
   return codeHash.startsWith(TWILIO_VERIFY_HASH_PREFIX);
 }
 
-function twilioBasicAuthHeader(accountSid: string, authToken: string): string {
-  const encoded = Buffer.from(`${accountSid}:${authToken}`, "utf8").toString("base64");
+function twilioBasicAuthHeader(authUser: string, authSecret: string): string {
+  const encoded = Buffer.from(`${authUser}:${authSecret}`, "utf8").toString("base64");
   return `Basic ${encoded}`;
 }
 
@@ -254,7 +263,7 @@ async function sendTwilioOtp(
   phoneNumber: string,
   code: string
 ): Promise<{ channel: "sms" | "whatsapp"; overrideCodeHash?: string }> {
-  const authHeader = twilioBasicAuthHeader(cfg.accountSid, cfg.authToken);
+  const authHeader = twilioBasicAuthHeader(cfg.authUser, cfg.authSecret);
 
   if (cfg.mode === "verify") {
     const endpoint = `https://verify.twilio.com/v2/Services/${encodeURIComponent(
@@ -415,7 +424,7 @@ export async function verifyTwilioVerifyChallenge(
     resp = await fetchWithTimeout(endpoint, {
       method: "POST",
       headers: {
-        Authorization: twilioBasicAuthHeader(cfg.accountSid, cfg.authToken),
+        Authorization: twilioBasicAuthHeader(cfg.authUser, cfg.authSecret),
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: params.toString(),

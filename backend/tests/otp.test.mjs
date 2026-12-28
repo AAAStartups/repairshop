@@ -20,6 +20,8 @@ const ENV_KEYS = [
   "DISABLE_TWILIO_OTP",
   "TWILIO_ACCOUNT_SID",
   "TWILIO_AUTH_TOKEN",
+  "TWILIO_API_KEY",
+  "TWILIO_API_SECRET",
   "TWILIO_FROM_NUMBER",
   "TWILIO_PHONE_NUMBER",
   "TWILIO_MESSAGING_SERVICE_SID",
@@ -157,6 +159,50 @@ test("dispatchOtp sends SMS via Twilio Messages API using Basic auth and urlenco
   }
 });
 
+test("dispatchOtp supports TWILIO_API_KEY + TWILIO_API_SECRET authentication", async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = "";
+  let capturedInit = null;
+
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedInit = init;
+    return new Response(JSON.stringify({ sid: "SM_apikey_123" }), {
+      status: 201,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  try {
+    await withCleanEnv(
+      {
+        NODE_ENV: "production",
+        OTP_PROVIDER: "twilio",
+        TWILIO_ACCOUNT_SID: "ACtest001",
+        TWILIO_API_KEY: "SK_key_001",
+        TWILIO_API_SECRET: "api_secret_001",
+        TWILIO_FROM_NUMBER: "+15005550006",
+      },
+      async () => {
+        const result = await dispatchOtp("+919876543210", "987654");
+        assert.equal(result.channel, "sms");
+        assert.equal(result.provider, "twilio");
+      }
+    );
+
+    assert.equal(
+      capturedUrl,
+      "https://api.twilio.com/2010-04-01/Accounts/ACtest001/Messages.json"
+    );
+    assert.equal(
+      capturedInit.headers.Authorization,
+      `Basic ${Buffer.from("SK_key_001:api_secret_001").toString("base64")}`
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("dispatchOtp auto mode falls back from failing WhatsApp to Twilio without falling back to dev", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -198,7 +244,6 @@ test("dispatchOtp auto mode falls back from failing WhatsApp to Twilio without f
     assert.match(calls[0], /graph\.facebook\.com/);
     assert.match(calls[1], /api\.twilio\.com/);
 
-    // Explicit failure never silently degrades to dev OTP
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ code: 21608, message: "Unverified +919876543210" }), {
         status: 400,
