@@ -48,7 +48,7 @@ Release builds **fail closed** without signing config: copy `android/key.propert
 Set real values in the host's secret store / local `.env` — never in this repo. Full checklist: `DEPLOYMENT.md`.
 
 - Core: `NODE_ENV`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET` (≥32 random chars; API refuses to start without it)
-- OTP (one provider required in production): WhatsApp (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, template vars) **or** MSG91 (`MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`)
+- OTP (one provider required in production): Twilio (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, plus `TWILIO_FROM_NUMBER` / `TWILIO_MESSAGING_SERVICE_SID` or `TWILIO_VERIFY_SERVICE_SID`), WhatsApp (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, template vars), **or** MSG91 (`MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`); optional `OTP_PROVIDER=twilio|whatsapp|msg91|auto`
 - Storage: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and/or `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 - Security/ops: `CORS_ORIGINS` (exact origins), `TRUST_PROXY_HEADERS` (only behind Cloudflare/trusted proxy), `SERVICE_AREA_CITIES`, `STORAGE_ALLOWED_HOSTS`
 - Dev-only: `ALLOW_DEV_OTP` (honoured only when `NODE_ENV` is explicitly `development`/`test`; never set in production)

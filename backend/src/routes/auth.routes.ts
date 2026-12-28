@@ -5,6 +5,14 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { authenticate, AuthenticatedRequest, getJwtSecret } from "../middleware/auth.js";
 import { rateLimit } from "../middleware/rateLimit.js";
+import {
+  allowDevOtp,
+  dispatchOtp,
+  hasExternalOtpProvider,
+  isTwilioVerifyCodeHash,
+  OtpProviderUnavailableError,
+  verifyTwilioVerifyChallenge,
+} from "../lib/otp.js";
 
 export const authRouter = Router();
 
@@ -72,8 +80,6 @@ function hashOtp(code: string, phoneNumber: string, portal: string): string {
 
 const GENERIC_OTP_MESSAGE = "Invalid or expired OTP. Please request a new OTP.";
 
-class OtpProviderUnavailableError extends Error {}
-
 function requestIdOf(res: Response): string | undefined {
   return res.getHeader("X-Request-Id")?.toString();
 }
@@ -102,176 +108,6 @@ function sendAuthError(res: Response, error: any): Response {
     requestId: requestIdOf(res),
     message: "Internal server error",
   });
-}
-
-type OtpChannel = "whatsapp" | "sms" | "dev";
-
-function getWhatsAppConfig(): {
-  accessToken: string;
-  phoneNumberId: string;
-  graphVersion: string;
-  templateName: string;
-  templateLang: string;
-  templateHasButton: boolean;
-} | null {
-  if (process.env.DISABLE_WHATSAPP_OTP === "true") return null;
-  const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();
-  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
-  if (!accessToken || !phoneNumberId) return null;
-  return {
-    accessToken,
-    phoneNumberId,
-    graphVersion: (process.env.WHATSAPP_GRAPH_VERSION || "v22.0").trim(),
-    templateName: (process.env.WHATSAPP_AUTH_TEMPLATE_NAME || "").trim(),
-    templateLang: (process.env.WHATSAPP_AUTH_TEMPLATE_LANG || "en_US").trim(),
-    templateHasButton: process.env.WHATSAPP_TEMPLATE_HAS_BUTTON !== "false",
-  };
-}
-
-function hasExternalOtpProvider(): boolean {
-  // Only providers dispatchOtp actually sends through count. Twilio was
-  // previously counted here but never dispatched, which masked a missing
-  // provider; it is deliberately not counted until dispatch is implemented.
-  return Boolean(
-    getWhatsAppConfig() || (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID)
-  );
-}
-
-async function sendWhatsAppOtp(
-  cfg: NonNullable<ReturnType<typeof getWhatsAppConfig>>,
-  phoneNumber: string,
-  code: string
-): Promise<void> {
-  const recipient = phoneNumber.replace(/\D/g, "");
-  const endpoint = `https://graph.facebook.com/${cfg.graphVersion}/${cfg.phoneNumberId}/messages`;
-
-  const payload = cfg.templateName
-    ? {
-        messaging_product: "whatsapp",
-        to: recipient,
-        type: "template",
-        template: {
-          name: cfg.templateName,
-          language: { code: cfg.templateLang },
-          components: [
-            {
-              type: "body",
-              parameters: [{ type: "text", text: code }],
-            },
-            ...(cfg.templateHasButton
-              ? [
-                  {
-                    type: "button",
-                    sub_type: "url",
-                    index: "0",
-                    parameters: [{ type: "text", text: code }],
-                  },
-                ]
-              : []),
-          ],
-        },
-      }
-    : {
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: recipient,
-        type: "text",
-        text: {
-          preview_url: false,
-          body: `Your Fixilex verification OTP is *${code}*. Valid for 5 minutes. Do not share this code with anyone.`,
-        },
-      };
-
-  const resp = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${cfg.accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!resp.ok) {
-    let metaMessage = `HTTP ${resp.status}`;
-    let metaCode: number | undefined;
-    try {
-      const errJson = (await resp.json()) as {
-        error?: { message?: string; code?: number; error_data?: { details?: string } };
-      };
-      metaCode = errJson?.error?.code;
-      metaMessage =
-        errJson?.error?.error_data?.details ||
-        errJson?.error?.message ||
-        metaMessage;
-    } catch {}
-
-    if (metaCode === 131030) {
-      throw new Error(
-        "WhatsApp Sandbox (#131030): recipient is not in the allowed test recipients in Meta API Setup."
-      );
-    }
-    if (metaCode === 131047) {
-      throw new Error(
-        "WhatsApp Sandbox (#131047): recipient must message the test number first, or set WHATSAPP_AUTH_TEMPLATE_NAME."
-      );
-    }
-    if (resp.status === 401 || metaCode === 190) {
-      throw new Error(
-        "WhatsApp token expired or invalid. Generate a fresh WHATSAPP_ACCESS_TOKEN in Meta API Setup and update Worker secret."
-      );
-    }
-    throw new Error(`WhatsApp OTP failed: ${metaMessage}`);
-  }
-}
-
-async function dispatchOtp(phoneNumber: string, code: string): Promise<OtpChannel> {
-  const waCfg = getWhatsAppConfig();
-  if (waCfg) {
-    await sendWhatsAppOtp(waCfg, phoneNumber, code);
-    return "whatsapp";
-  }
-
-  if (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
-    const resp = await fetch("https://control.msg91.com/api/v5/otp", {
-      method: "POST",
-      headers: {
-        authkey: process.env.MSG91_AUTH_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        template_id: process.env.MSG91_TEMPLATE_ID,
-        mobile: phoneNumber.replace(/\D/g, ""),
-        otp: code,
-      }),
-    });
-    if (!resp.ok) {
-      throw new Error(`SMS provider failed (${resp.status})`);
-    }
-    return "sms";
-  }
-
-  if (allowDevOtp()) {
-    console.log("[DEV OTP] Issued dev OTP challenge (development/test only)");
-    return "dev";
-  }
-
-  // Fail closed: no real provider and dev OTP not explicitly allowed.
-  throw new OtpProviderUnavailableError("No OTP provider configured");
-}
-
-/**
- * Dev OTP exists only under ALL of: NODE_ENV explicitly development/test,
- * ALLOW_DEV_OTP=true explicit opt-in, and DISABLE_DEV_OTP not set. In
- * production or any unknown environment it is never accepted, and there is
- * no fallback flag that can re-enable it there.
- */
-function allowDevOtp(): boolean {
-  const env = process.env.NODE_ENV;
-  return (
-    (env === "development" || env === "test") &&
-    process.env.ALLOW_DEV_OTP === "true" &&
-    process.env.DISABLE_DEV_OTP !== "true"
-  );
 }
 
 async function issueOtpChallenge(rawPhoneNumber: string, portal: "CUSTOMER" | "TECHNICIAN" | "ADMIN") {
@@ -325,8 +161,14 @@ async function issueOtpChallenge(rawPhoneNumber: string, portal: "CUSTOMER" | "T
   }
 
   try {
-    const channel = await dispatchOtp(phoneNumber, code);
-    return { rateLimited: false as const, channel };
+    const dispatch = await dispatchOtp(phoneNumber, code);
+    if (dispatch.overrideCodeHash) {
+      await prisma.otpChallenge.update({
+        where: { id: challenge.id },
+        data: { codeHash: dispatch.overrideCodeHash },
+      });
+    }
+    return { rateLimited: false as const, channel: dispatch.channel };
   } catch {
     await prisma.otpChallenge.delete({ where: { id: challenge.id } }).catch(() => {});
     // Provider error text can embed phone numbers; never propagate it.
@@ -369,14 +211,20 @@ async function verifyOtpChallenge(
     return { ok: false, message: GENERIC_OTP_MESSAGE };
   }
 
-  const expectedBuf = Buffer.from(hashOtp(otp, challenge.phoneNumber, portal), "hex");
-  const actualBuf = Buffer.from(challenge.codeHash, "hex");
-  const matchesHash =
-    expectedBuf.length === actualBuf.length &&
-    crypto.timingSafeEqual(expectedBuf, actualBuf);
-  const matchesDev = allowDevOtp() && !hasExternalOtpProvider() && otp === "123456";
+  let verified = false;
+  if (isTwilioVerifyCodeHash(challenge.codeHash)) {
+    verified = await verifyTwilioVerifyChallenge(challenge.codeHash, otp);
+  } else {
+    const expectedBuf = Buffer.from(hashOtp(otp, challenge.phoneNumber, portal), "hex");
+    const actualBuf = Buffer.from(challenge.codeHash, "hex");
+    const matchesHash =
+      expectedBuf.length === actualBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, actualBuf);
+    const matchesDev = allowDevOtp() && !hasExternalOtpProvider() && otp === "123456";
+    verified = matchesHash || matchesDev;
+  }
 
-  if (!matchesHash && !matchesDev) {
+  if (!verified) {
     return { ok: false, message: GENERIC_OTP_MESSAGE };
   }
 
@@ -449,7 +297,11 @@ authRouter.post("/send-otp", sendOtpIpLimiter, async (req: Request, res: Respons
       success: true,
       channel: result.channel,
       message:
-        result.channel === "whatsapp" ? "OTP sent via WhatsApp" : "OTP sent successfully",
+        result.channel === "whatsapp"
+          ? "OTP sent via WhatsApp"
+          : result.channel === "sms"
+          ? "OTP sent via SMS"
+          : "OTP sent successfully",
       expiresInSeconds: 300,
     });
   } catch (error: any) {

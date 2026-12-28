@@ -11,7 +11,7 @@ Do not open a public issue with exploit details. Contact the repository owner pr
 
 - **OTP-only login** for customers, technicians and admins. There is no password login and no staff direct-login (the old endpoint was deleted 25 Dec 2026; no flag revives it).
 - OTPs are HMAC-hashed at rest, short-lived, single-use, attempt-limited with atomic attempt claiming, and issuance is rate-limited. Staff OTP responses are uniform whether or not the number is eligible (no enumeration oracle; response timing on real dispatch is a known residual).
-- Production OTP requires a real provider (WhatsApp or MSG91). Issuance **fails closed** without one. A dev OTP is honoured only when `NODE_ENV` is explicitly `development`/`test` **and** `ALLOW_DEV_OTP=true`; never set that in production.
+- Production OTP requires a real provider (Twilio, WhatsApp, or MSG91). Issuance **fails closed** without one. A dev OTP is honoured only when `NODE_ENV` is explicitly `development`/`test` **and** `ALLOW_DEV_OTP=true`; never set that in production.
 - OTP is restricted to Indian mobile numbers (product decision to confirm).
 - Seed creates **no users** (catalog only). First admin is created via one-time bootstrap env vars, removed immediately after use; seed never re-promotes an existing account.
 

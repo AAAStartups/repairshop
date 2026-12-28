@@ -17,7 +17,7 @@ Required:
 - `NODE_ENV=production`
 - `DATABASE_URL`, `DIRECT_URL` (Prisma)
 - `JWT_SECRET` (long random value, at least 32 characters; rotating it logs everyone out)
-- OTP provider variables for WhatsApp **or** MSG91 (Twilio alone no longer counts as a configured provider and issuance will fail closed)
+- OTP provider variables for Twilio (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` / `TWILIO_MESSAGING_SERVICE_SID` / `TWILIO_VERIFY_SERVICE_SID`), WhatsApp (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`), **or** MSG91 (`MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`); set `OTP_PROVIDER=twilio` to force Twilio when WhatsApp secrets are also present
 - Storage: `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_API_KEY` + `CLOUDINARY_API_SECRET` (or `CLOUDINARY_URL`), and/or `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`
 - `CORS_ORIGINS` (exact production web origins, comma-separated)
 
