@@ -1,3 +1,4 @@
+import { notifyOrder } from "./operations.js";
 import { Router, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
@@ -71,7 +72,7 @@ adminRouter.get("/overview", async (_req: AuthenticatedRequest, res: Response) =
       prisma.booking.count({ where: { status: "CANCELLED" } }),
       prisma.booking.aggregate({
         _sum: { totalAmount: true },
-        where: { status: { not: "CANCELLED" } },
+        where: { status: "PAYMENT_COMPLETED", paymentStatus: "PAID" },
       }),
       prisma.technician.count({ where: { isActive: true } }),
       prisma.technician.count(),
@@ -250,6 +251,7 @@ adminRouter.patch("/orders/:id/assign-tech", async (req: AuthenticatedRequest, r
       });
     }
 
+    await notifyOrder(booking.id,"both");
     await writeAuditLog({
       actorId: req.user!.userId,
       actorRole: req.user!.role,
@@ -428,6 +430,7 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
       });
     }
 
+    await notifyOrder(booking.id,"both");
     await writeAuditLog({
       actorId: req.user!.userId,
       actorRole: req.user!.role,

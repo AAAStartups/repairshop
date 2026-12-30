@@ -1,3 +1,6 @@
+import 'package:fixilex_live/live.dart';
+import '../../../../core/network/api_client.dart';
+import '../../data/live_order.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +27,12 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseCtrl;
   Timer? _autoSyncTimer;
+  late final _live=LiveOrder(_reload);
+  void _reload(){
+    if(!mounted)return;
+    ref.invalidate(orderTrackingProvider(widget.orderId));
+    setState(()=>_lastSynced=DateTime.now());
+  }
   DateTime _lastSynced = DateTime.now();
   bool _reduceMotion = false;
   final Map<int, bool> _phaseExpandedOverride = {};
@@ -113,6 +122,8 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
       final current = ref.read(orderTrackingProvider(widget.orderId)).valueOrNull;
       final stage = (current?['currentStageIndex'] as int?) ?? 1;
       final status = (current?['status'] ?? '').toString().toUpperCase();
+      final moving = stage==3 || stage==10;
+      if(_live.connected && !moving && DateTime.now().difference(_lastSynced).inSeconds<60)return;
       if (stage < 12 &&
           status != 'CANCELLED' &&
           status != 'PAYMENT_COMPLETED') {
@@ -136,6 +147,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
   @override
   void dispose() {
     _autoSyncTimer?.cancel();
+    _live.dispose();
     _pulseCtrl.dispose();
     super.dispose();
   }
@@ -208,6 +220,9 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
   Widget build(BuildContext context) {
     final orderAsync = ref.watch(orderTrackingProvider(widget.orderId));
     final order = orderAsync.valueOrNull;
+    if(order!=null) _live.watch(order['live'] as Map?);
+    final point=order?['position'] as Map?;
+
 
     if (orderAsync.isLoading && order == null) {
       return Scaffold(
@@ -273,7 +288,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     final tech = order['technician'];
     final techName = (tech?['name'] ?? order['technicianName'] ?? 'Assigned Specialist').toString();
     final techVehicle = (tech?['vehicle'] ?? 'Fixilex Express Unit').toString();
-    final techRating = (tech?['rating'] as num?)?.toDouble() ?? 4.9;
+    final techRating = (tech?['rating'] as num?)?.toDouble();
 
     final rawTimeline = (order['timeline'] as List<dynamic>?) ?? const [];
     final List<Map<String, dynamic>> resolvedStages = List.generate(_defaultStages.length, (i) {
@@ -526,6 +541,18 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
 
               const SizedBox(height: 14),
 
+              if(!isCancelled && !isCompleted)
+                RepairAlerts(ref.read(apiClientProvider)),
+              if(point!=null)
+                OutlinedButton.icon(icon:const Icon(Icons.location_on_outlined),
+                  label:const Text('View latest technician location'),
+                  onPressed:()async{
+                    final updated=DateTime.tryParse(point['updated'].toString());
+                    if(updated==null || DateTime.now().difference(updated).inSeconds>=90){_reload();return;}
+                    await launchUrl(Uri.https('www.google.com','/maps/search/',{
+                      'api':'1','query':"${point['latitude']},${point['longitude']}"
+                    }),mode:LaunchMode.externalApplication);
+                  }),
               // Technician Card
               Container(
                 padding: const EdgeInsets.all(14),
@@ -586,7 +613,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '$techVehicle • Rating $techRating / 5.0',
+                            techRating==null?techVehicle:'$techVehicle • Rating $techRating / 5.0',
                             style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: context.qfTextSecondary),
                           ),
                         ],

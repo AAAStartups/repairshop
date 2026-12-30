@@ -1,3 +1,4 @@
+import { notifyOrder } from "./operations.js";
 import crypto from "node:crypto";
 import { Router, Response } from "express";
 import { z } from "zod";
@@ -453,6 +454,7 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
       metadata: { assigned: Boolean(createdBooking.assignedTechId), totalAmount },
     });
 
+    await notifyOrder(createdBooking.id,"staff");
     return res.status(201).json({
       success: true,
       message: "Booking created successfully",
@@ -635,6 +637,7 @@ bookingRouter.patch("/:id/cancel", authenticate, async (req: AuthenticatedReques
       metadata: { fromStatus: booking.status },
     });
 
+    await notifyOrder(booking.id,"staff");
     return res.json({
       success: true,
       message: "Booking cancelled cleanly.",

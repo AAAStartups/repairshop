@@ -1,3 +1,4 @@
+import { notifyOrder, liveDetails } from "./operations.js";
 import crypto from "node:crypto";
 import { Router, Response } from "express";
 import { z } from "zod";
@@ -267,6 +268,7 @@ orderRouter.post(
         });
       }
 
+      await notifyOrder(booking.id,"customer");
       await writeAuditLog({
         actorId: req.user!.userId,
         actorRole: req.user!.role,
@@ -339,6 +341,8 @@ orderRouter.get("/:id/track", authenticate, trackLimiter, async (req: Authentica
         totalAmount: booking.totalAmount,
         advancePaid: booking.advancePaid,
         amountDue: amountOutstanding(booking),
+        ...(booking.userId === req.user!.userId
+          ? await liveDetails(booking.id,booking.status).catch(()=>({})) : {}),
         paymentStatus: booking.paymentStatus,
         ...(booking.status === "DELIVERED_AND_VERIFIED" && booking.userId === req.user!.userId
           ? { paymentAcknowledged: Boolean(await prisma.auditLog.findFirst({
@@ -422,9 +426,12 @@ orderRouter.get("/:id/warranty", authenticate, trackLimiter, async (req: Authent
     const issuedAt = booking.completedAt ?? booking.paymentConfirmedAt ?? booking.updatedAt;
     const items = booking.repairItems.map(item => ({
       title: item.repairService.title,
+      price: item.priceAtBooking,
       durationDays: item.warrantyDays,
       expiresAt: new Date(issuedAt.getTime() + item.warrantyDays * 86400000),
     }));
+    const [review] = await prisma.$queryRaw<{stars:number;feedback:string}[]>`
+      SELECT stars,feedback FROM fixilex_ops.reviews WHERE booking=${booking.id}`;
     const uniform = items.length > 0 && items.every(i => i.durationDays === items[0].durationDays);
     return res.json({
       success: true,
@@ -432,6 +439,10 @@ orderRouter.get("/:id/warranty", authenticate, trackLimiter, async (req: Authent
         serial: warrantySerial(booking),
         bookingNumber: booking.bookingNumber,
         issuedAt,
+        invoiceNumber: "FX-" + booking.bookingNumber,
+        total: booking.totalAmount,
+        method: booking.paymentMethod,
+        review: review ?? null,
         items,
         ...(uniform ? { expiresAt: items[0].expiresAt, durationDays: items[0].durationDays } : {}),
         deviceLabel: `${booking.deviceModel.brand.name} ${booking.deviceModel.name}`,
@@ -465,8 +476,14 @@ orderRouter.post("/:id/confirm-payment", authenticate, requireRole("CUSTOMER"), 
           amount !== amountOutstanding(booking)) {
         return res.status(409).json({ success: false, message: "Refresh the order and check the amount due." });
       }
+      const existing = await prisma.auditLog.findFirst({
+        where: { ...confirmationKey(booking), metadata: { path: ["amount"], equals: amount } },
+        select: { id: true },
+      });
+      if (existing) return res.json({ success: true });
       // Persist the owner's acknowledgement before returning success. Never rely on a staff flag.
       await prisma.auditLog.create({ data: { ...confirmationKey(booking), metadata: { amount } } });
+      await notifyOrder(booking.id,"staff");
       return res.json({ success: true });
     } catch (error) {
       return handleRouteError(res, error, "confirm payment");
@@ -715,6 +732,7 @@ orderRouter.post(
         });
       }
 
+      await notifyOrder(booking.id,"customer");
       await writeAuditLog({
         actorId,
         actorRole,

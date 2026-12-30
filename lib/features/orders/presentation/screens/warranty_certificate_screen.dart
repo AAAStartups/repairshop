@@ -1,3 +1,4 @@
+import 'repair_documents.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,6 +142,10 @@ class WarrantyCertificateScreen extends ConsumerWidget {
               );
             },
           ),
+        ],
+        if(w['invoiceNumber']!=null && items.isNotEmpty)...[
+          const SizedBox(height:18),
+          RepairDocuments(w,orderId),
         ],
       ],
     );

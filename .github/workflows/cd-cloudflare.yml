@@ -48,15 +48,18 @@ jobs:
               - 'backend/tsconfig.json'
               - 'backend/wrangler.toml'
             customer:
+              - 'shared/live/**'
               - 'lib/**'
               - 'web/**'
               - 'assets/**'
               - 'pubspec.*'
             technician:
+              - 'shared/live/**'
               - 'technician_app/lib/**'
               - 'technician_app/web/**'
               - 'technician_app/pubspec.*'
             admin:
+              - 'shared/live/**'
               - 'admin_app/lib/**'
               - 'admin_app/web/**'
               - 'admin_app/pubspec.*'

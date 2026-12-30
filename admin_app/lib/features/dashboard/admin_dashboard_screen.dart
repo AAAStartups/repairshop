@@ -1,3 +1,5 @@
+import 'package:fixilex_live/live.dart';
+import 'operations_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -644,6 +646,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          Wrap(spacing:12,runSpacing:8,children:[
+            FilledButton.icon(
+              onPressed:()=>Navigator.push(context,MaterialPageRoute(
+                builder:(_)=>OperationsScreen(ref.read(adminApiClientProvider)))),
+              icon:const Icon(Icons.inventory_2_outlined),label:const Text('Revenue, parts & earnings')),
+            RepairAlerts(ref.read(adminApiClientProvider)),
+          ]),
+          const SizedBox(height:12),
           overviewAsync.when(
             loading: () => const QFShimmerList(count: 1, itemHeight: 112),
             error: (e, _) => QFErrorView(
@@ -937,12 +947,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       tone: QFBentoTone.accent,
       borderRadius: 20,
       padding: const EdgeInsets.all(18),
-      tag: 'TOTAL REVENUE',
+      tag: 'PAID REVENUE',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '₹${(ov['totalRevenue'] as num).toInt()}',
+            '₹${(ov['totalRevenue'] as num).toStringAsFixed(2)}',
             style: TextStyle(
               fontFamily: 'SpaceGrotesk',
               fontSize: 30,
@@ -953,7 +963,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ),
           const SizedBox(height: 2),
           Text(
-            'Completed & booked volume',
+            'Completed, paid repairs',
             style: AppTypography.caption(dark: isDark),
           ),
         ],

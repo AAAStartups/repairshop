@@ -7,6 +7,8 @@ environment:
   sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
+  fixilex_live:
+    path: shared/live
   flutter:
     sdk: flutter
 
@@ -39,6 +41,9 @@ dependencies:
 
   # Icons
   cupertino_icons: ^1.0.8
+  pdf: ^3.14.0
+  printing: ^5.16.0
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   flutter_test:

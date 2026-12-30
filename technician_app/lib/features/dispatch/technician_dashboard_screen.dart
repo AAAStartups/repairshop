@@ -1,3 +1,4 @@
+import 'package:fixilex_live/live.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,6 +138,26 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
     }
   }
 
+  void _showEarnings(BuildContext context) {
+    final earnings=ref.read(techApiClientProvider).get('/ops/earnings');
+    String amount(num? paise)=>'₹${((paise??0)/100).toStringAsFixed(2)}';
+    showModalBottomSheet<void>(context:context,showDragHandle:true,builder:(_)=>SafeArea(
+      child:FutureBuilder(future:earnings,builder:(context,snap){
+        if(snap.hasError)return const Center(child:Text('Unable to load earnings. Please retry.'));
+        if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+        final rows=snap.data!.data['data'] as List;
+        if(rows.isEmpty)return const Center(child:Text('No earnings recorded yet.'));
+        return ListView(padding:const EdgeInsets.all(20),children:[
+          Text("This month · ${amount(rows.first['month'])}",style:Theme.of(context).textTheme.titleLarge),
+          Text("All time · ${amount(rows.first['total'])}"),
+          const Text('Recorded credits for paid jobs, before payouts. Latest 100 shown.'),
+          for(final row in rows)ListTile(title:Text(row['bookingNumber']),
+            subtitle:Text(DateTime.parse(row['created']).toLocal().toString().split(' ').first),
+            trailing:Text(amount(row['paise']))),
+        ]);
+      })));
+  }
+
   @override
   Widget build(BuildContext context) {
     final queueAsync = ref.watch(orderQueueProvider(_filter));
@@ -228,6 +249,12 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                   children: [
                     _buildHeaderBentoCluster(context, auth, tech, allJobs.length, isDark),
                     const SizedBox(height: 14),
+                    Wrap(spacing:10,children:[
+                      OutlinedButton.icon(icon:const Icon(Icons.account_balance_wallet_outlined),
+                        label:const Text('My earnings'),onPressed:()=>_showEarnings(context)),
+                      RepairAlerts(ref.read(techApiClientProvider)),
+                    ]),
+                    const SizedBox(height:12),
                     _buildQueueToolbarBento(context, isDark),
                     const SizedBox(height: 16),
                     if (jobs.isEmpty)
@@ -811,6 +838,8 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
                 ),
               ),
           ],
+          if (!isUnassigned && (stageIdx==3 || stageIdx==10))
+            Consumer(builder:(context,ref,_)=>ShareTrip(ref.read(techApiClientProvider),bn,key:ValueKey('$bn-$stageIdx'))),
           if (!isUnassigned && needsSeal) ...[
             const SizedBox(height: 12),
             TextField(

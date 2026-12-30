@@ -96,7 +96,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('LIVE OPERATIONS'), findsOneWidget);
-    expect(find.text('TOTAL REVENUE'), findsOneWidget);
+    expect(find.text('PAID REVENUE'), findsOneWidget);
+    expect(find.text('Revenue, parts & earnings'), findsOneWidget);
     expect(find.text('TOTAL ORDERS'), findsOneWidget);
     expect(find.text('Samsung Galaxy S24 Ultra'), findsOneWidget);
 

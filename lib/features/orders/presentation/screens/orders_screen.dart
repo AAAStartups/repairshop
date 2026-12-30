@@ -394,7 +394,7 @@ class OrdersScreen extends ConsumerWidget {
                     orders: completed,
                     isLiveTab: false,
                     emptyTitle: 'No completed orders yet',
-                    emptySubtitle: 'Completed repairs and warranty certificates appear here.',
+                    emptySubtitle: 'Open a completed repair for invoices, warranties and reviews.',
                     onRefresh: () async => ref.refresh(userBookingsProvider.future),
                   ),
                   _OrdersListView(

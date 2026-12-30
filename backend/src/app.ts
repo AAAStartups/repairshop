@@ -8,6 +8,7 @@ import { catalogRouter } from "./routes/catalog.routes.js";
 import { bookingRouter } from "./routes/booking.routes.js";
 import { orderRouter } from "./routes/order.routes.js";
 import { storageRouter } from "./routes/storage.routes.js";
+import { operations } from "./routes/operations.js";
 import { adminRouter } from "./routes/admin.routes.js";
 import { rateLimit } from "./middleware/rateLimit.js";
 
@@ -160,6 +161,7 @@ app.use("/api/bookings", bookingRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/storage", storageRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/ops", operations);
 
 // 404 Handler
 app.use((_req: Request, res: Response) => {

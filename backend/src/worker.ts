@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { app } from "./app.js";
-import { runWithWorkerPrisma } from "./db.js";
+import { prisma, runWithWorkerPrisma } from "./db.js";
 import { runWithSentryWaitUntil } from "./monitoring/sentry.js";
 import { assertAuthConfig } from "./middleware/auth.js";
 
@@ -158,6 +158,17 @@ const MAX_BODY_BYTES = 1 * 1024 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 8 * 1024 * 1024;
 
 export default {
+  // Location reads already enforce a 90-second TTL. Remove abandoned rows
+  // even when a browser closes without sending its stop request.
+  async scheduled(_event: unknown, env: Record<string, any>) {
+    const url = env.HYPERDRIVE?.connectionString || env.DATABASE_URL;
+    if (!url) throw new Error("Database unavailable for cleanup");
+    await runWithWorkerPrisma(url, async () => {
+      await prisma.$executeRaw`DELETE FROM fixilex_ops.positions WHERE updated < now() - interval '90 seconds'`;
+      await prisma.$executeRaw`DELETE FROM fixilex_ops.subscriptions s USING "User" u
+        WHERE u.id=s.account AND (s.version<>u."tokenVersion" OR NOT u."isVerified")`;
+    });
+  },
   async fetch(
     request: Request,
     env: Record<string, any>,
