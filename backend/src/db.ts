@@ -25,7 +25,7 @@ function getDefaultPrisma(): PrismaClient {
 export async function runWithWorkerPrisma<T>(
   connectionString: string,
   fn: () => Promise<T>,
-  _waitUntil?: (p: Promise<unknown>) => void
+  waitUntil?: (p: Promise<unknown>) => void
 ): Promise<T> {
   const pool = new pg.Pool({
     connectionString,
@@ -39,8 +39,11 @@ export async function runWithWorkerPrisma<T>(
   try {
     return await workerPrismaStorage.run(client, fn);
   } finally {
-    await client.$disconnect().catch(() => {});
-    await pool.end().catch(() => {});
+    // The response is ready. Keep cleanup alive without blocking the browser
+    // on a second network round trip for the connection shutdown.
+    const cleanup = client.$disconnect().catch(() => {}).then(() => pool.end()).catch(() => {});
+    if (waitUntil) waitUntil(cleanup);
+    else await cleanup;
   }
 }
 
