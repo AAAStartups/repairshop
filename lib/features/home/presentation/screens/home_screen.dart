@@ -1,3 +1,4 @@
+import 'package:fixilex_live/repair_banner.dart';
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
@@ -42,7 +43,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   bool _canNavigate() {
     final now = DateTime.now();
-    if (_lastNavTap != null && now.difference(_lastNavTap!).inMilliseconds < 380) {
+    if (_lastNavTap != null &&
+        now.difference(_lastNavTap!).inMilliseconds < 380) {
       return false;
     }
     _lastNavTap = now;
@@ -83,42 +85,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     {
       'title': 'Cracked Screen',
       'subtitle': 'Display, glass & touch',
-      'fallbackPrice': 'From ₹1,499',
+      'fallbackPrice': 'View prices',
       'category': 'SCREEN',
       'icon': Icons.smartphone_outlined,
     },
     {
       'title': 'Battery Issue',
       'subtitle': 'Fast drain or low backup',
-      'fallbackPrice': 'From ₹799',
+      'fallbackPrice': 'View prices',
       'category': 'BATTERY',
       'icon': Icons.battery_charging_full_rounded,
     },
     {
       'title': 'Charging Port',
       'subtitle': 'Loose cable or slow charge',
-      'fallbackPrice': 'From ₹699',
+      'fallbackPrice': 'View prices',
       'category': 'CHARGING',
       'icon': Icons.usb_rounded,
     },
     {
       'title': 'Water Damage',
       'subtitle': 'Liquid spill & dry clean',
-      'fallbackPrice': 'From ₹799',
+      'fallbackPrice': 'View prices',
       'category': 'WATER',
       'icon': Icons.water_drop_outlined,
     },
     {
       'title': 'Back Glass',
       'subtitle': 'Broken rear panel & frame',
-      'fallbackPrice': 'From ₹899',
+      'fallbackPrice': 'View prices',
       'category': 'BACK',
       'icon': Icons.flip_to_back_rounded,
     },
     {
       'title': 'Camera & Sound',
       'subtitle': 'Lens, speaker & mic fix',
-      'fallbackPrice': 'From ₹599',
+      'fallbackPrice': 'View prices',
       'category': 'CAMERA',
       'icon': Icons.camera_alt_outlined,
     },
@@ -200,12 +202,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return ordered.take(8).toList();
   }
 
-  String _priceForIssue(String category, String fallback, List<RepairServiceModel> popular) {
+  String _priceForIssue(
+      String category, String fallback, List<RepairServiceModel> popular) {
     if (popular.isEmpty) return fallback;
     final catUpper = category.toUpperCase();
     for (final s in popular) {
       final sc = (s.category ?? '').toUpperCase();
-      if (sc.contains(catUpper) && s.estimatedPrice != null && s.estimatedPrice! > 0) {
+      if (sc.contains(catUpper) &&
+          s.estimatedPrice != null &&
+          s.estimatedPrice! > 0) {
         return 'From ₹${s.estimatedPrice!.toInt()}';
       }
     }
@@ -233,10 +238,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.watch(userBookingsProvider)
         : const AsyncValue<List<dynamic>>.data([]);
 
-    final visibleBrands = _pickVisibleTopBrands(brandsAsync.valueOrNull ?? const []);
-    final popularServices = popularRepairsAsync.valueOrNull ?? const <RepairServiceModel>[];
+    final visibleBrands =
+        _pickVisibleTopBrands(brandsAsync.valueOrNull ?? const []);
+    final popularServices =
+        popularRepairsAsync.valueOrNull ?? const <RepairServiceModel>[];
     final flagships = flagshipsAsync.valueOrNull ?? const <DeviceModel>[];
-    final activeBooking = (bookingsAsync.valueOrNull ?? const []).cast<dynamic>().where((b) {
+    final activeBooking =
+        (bookingsAsync.valueOrNull ?? const []).cast<dynamic>().where((b) {
       final st = (b['status'] ?? '').toString().toUpperCase();
       return st != 'DELIVERED' &&
           st != 'DELIVERED_AND_VERIFIED' &&
@@ -274,50 +282,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       _buildActiveOrderBanner(context, activeBooking, isDark),
                       const SizedBox(height: 14),
                     ],
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const KaptonLogoMark(size: 36),
-                            const SizedBox(width: 9),
-                            KaptonWordmark(fontSize: 22, dark: isDark),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: context.qfSurface,
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: context.qfBorder),
-                          ),
-                          child: Text(
-                            '₹0 Advance • Warranty by repair',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: context.qfSuccessText,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Phone broken?\nFixed at your door in 30 mins.',
-                        style: AppTypography.display(dark: isDark).copyWith(
-                          fontSize: isWide ? 34 : 26,
-                          height: 1.12,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                    RepairBanner(
+                        title: 'Which phone needs repair?',
+                        subtitle: 'Free pickup and return. Pay after repair.',
+                        brand: KaptonWordmark(fontSize: 21, dark: true)),
+                    const SizedBox(height: 12),
                     _buildInlineSearchInput(context, isDark),
                     if (_rawQuery.isNotEmpty) ...[
                       const SizedBox(height: 10),
@@ -354,17 +323,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'OEM HARDWARE DIRECTORY',
-                                    style: AppTypography.mono(
-                                      dark: isDark,
-                                      color: context.qfAccentText,
-                                      size: 10,
-                                      letterSpacing: 0.9,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '1. Pick Your Brand',
+                                    'Popular brands',
                                     style: AppTypography.title(dark: isDark),
                                   ),
                                 ],
@@ -373,17 +332,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           QFPressable(
                             onTap: () => _startCategoryFlow(null),
-                            semanticLabel: 'See all 21 supported brands',
+                            semanticLabel: 'See all supported brands',
                             excludeChildSemantics: true,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
                               decoration: BoxDecoration(
                                 color: context.qfAccentSurface,
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: context.qfAccentBorder),
+                                border:
+                                    Border.all(color: context.qfAccentBorder),
                               ),
                               child: Text(
-                                'All 21 →',
+                                'All brands →',
                                 style: TextStyle(
                                   fontFamily: 'SpaceGrotesk',
                                   fontSize: 13,
@@ -416,17 +377,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'PRECISION REPAIR MODULES',
-                              style: AppTypography.mono(
-                                dark: isDark,
-                                color: context.qfAccentText,
-                                size: 10,
-                                letterSpacing: 0.9,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '2. What Needs Fixing?',
+                              'Or choose a problem',
                               style: AppTypography.title(dark: isDark),
                             ),
                           ],
@@ -434,7 +385,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Tap an issue for instant doorstep pricing',
+                        'Choose your model next to see prices',
                         style: AppTypography.caption(dark: isDark),
                       ),
                       const SizedBox(height: 12),
@@ -443,10 +394,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       QFBentoTile(
                         tone: QFBentoTone.accent,
                         borderRadius: 16,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
                         constraints: const BoxConstraints(minHeight: 58),
                         onTap: () => _startCategoryFlow('DIAGNOSTICS'),
-                        semanticLabel: 'Not sure what is wrong? Book a free doorstep checkup',
+                        semanticLabel:
+                            'Not sure what is wrong? Book a free doorstep checkup',
                         excludeChildSemantics: true,
                         child: Row(
                           children: [
@@ -454,10 +407,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: isDark ? 0.24 : 0.16),
+                                color: AppColors.accent
+                                    .withValues(alpha: isDark ? 0.24 : 0.16),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(Icons.biotech_outlined, size: 19, color: context.qfAccentText),
+                              child: Icon(Icons.biotech_outlined,
+                                  size: 19, color: context.qfAccentText),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -465,7 +420,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'FREE 42-POINT DIAGNOSTIC',
+                                    'Diagnostics',
                                     style: AppTypography.mono(
                                       dark: isDark,
                                       color: context.qfAccentText,
@@ -475,17 +430,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Not sure what’s wrong? Book a free checkup',
+                                    'Not sure? Request a diagnosis',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.bodyMedium(dark: isDark).copyWith(
+                                    style:
+                                        AppTypography.bodyMedium(dark: isDark)
+                                            .copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            Icon(Icons.arrow_forward_rounded, size: 18, color: context.qfAccentText),
+                            Icon(Icons.arrow_forward_rounded,
+                                size: 18, color: context.qfAccentText),
                           ],
                         ),
                       ),
@@ -494,7 +452,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
 
-              // 4. Trending Phones Fixed Today (Hardware Bento Showcase)
+              // 4. Popular phones (Hardware Bento Showcase)
               if (flagships.isNotEmpty)
                 SliverToBoxAdapter(
                   child: QFResponsiveContainer(
@@ -544,7 +502,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: () => _showLocationSheet(context),
               semanticLabel: locState.hasLocation
                   ? 'Current location ${locState.displayLabel}. Tap to update.'
-                  : 'Set your current location',
+                  : 'Set location',
               excludeChildSemantics: true,
               child: Container(
                 height: 48,
@@ -577,7 +535,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        locState.isLoading ? 'Detecting...' : locState.displayLabel,
+                        locState.isLoading
+                            ? 'Detecting...'
+                            : locState.displayLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -612,7 +572,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             style: IconButton.styleFrom(
               backgroundColor: context.qfSurface,
               side: BorderSide(color: context.qfBorder),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
             icon: Icon(
               isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
@@ -623,8 +584,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(width: 8),
         ],
         QFPressable(
-          onTap: () => auth.isAuthenticated ? context.go('/profile') : context.push('/auth/login'),
-          semanticLabel: auth.isAuthenticated ? 'View profile and orders' : 'Sign in',
+          onTap: () => auth.isAuthenticated
+              ? context.go('/profile')
+              : context.push('/auth/login'),
+          semanticLabel:
+              auth.isAuthenticated ? 'View profile and orders' : 'Sign in',
           excludeChildSemantics: true,
           child: Container(
             height: 48,
@@ -635,8 +599,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             child: Center(
               child: Text(
-                auth.isAuthenticated && initials.isNotEmpty ? initials : 'Sign In',
-                style: AppTypography.button(color: context.qfPrimaryCtaFg, size: 12.5),
+                auth.isAuthenticated && initials.isNotEmpty
+                    ? initials
+                    : 'Sign In',
+                style: AppTypography.button(
+                    color: context.qfPrimaryCtaFg, size: 12.5),
               ),
             ),
           ),
@@ -645,9 +612,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildActiveOrderBanner(BuildContext context, dynamic booking, bool isDark) {
-    final orderId = (booking['bookingNumber'] ?? booking['id'] ?? '').toString();
-    final device = '${booking['brand'] ?? ''} ${booking['deviceModel'] ?? 'Device'}'.trim();
+  Widget _buildActiveOrderBanner(
+      BuildContext context, dynamic booking, bool isDark) {
+    final orderId =
+        (booking['bookingNumber'] ?? booking['id'] ?? '').toString();
+    final device =
+        '${booking['brand'] ?? ''} ${booking['deviceModel'] ?? 'Device'}'
+            .trim();
     return QFPressable(
       onTap: () {
         if (orderId.isNotEmpty) {
@@ -668,7 +639,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         child: Row(
           children: [
-            const QFAnimatedPulse(size: 8, glowRadius: 12, color: AppColors.accent),
+            const QFAnimatedPulse(
+                size: 8, glowRadius: 12, color: AppColors.accent),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -696,7 +668,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_rounded, size: 18, color: AppColors.accent),
+            const Icon(Icons.arrow_forward_rounded,
+                size: 18, color: AppColors.accent),
           ],
         ),
       ),
@@ -712,27 +685,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       style: AppTypography.bodyMedium(dark: isDark),
       decoration: InputDecoration(
         hintText: 'Type your phone (e.g. iPhone 15, S24, OnePlus)',
-        prefixIcon: Icon(Icons.search_rounded, color: context.qfTextSecondary, size: 22),
+        prefixIcon: Icon(Icons.search_rounded,
+            color: context.qfTextSecondary, size: 22),
         suffixIcon: _rawQuery.isNotEmpty
             ? IconButton(
                 tooltip: 'Clear search',
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: _clearSearch,
-                icon: Icon(Icons.close_rounded, color: context.qfTextSecondary, size: 20),
+                icon: Icon(Icons.close_rounded,
+                    color: context.qfTextSecondary, size: 20),
               )
             : null,
       ),
     );
   }
 
-  Widget _buildVisibleBrandGrid(BuildContext context, List<BrandModel> brands, bool isDark) {
+  Widget _buildVisibleBrandGrid(
+      BuildContext context, List<BrandModel> brands, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-        final cols = (constraints.maxWidth < 290 || textScale >= 1.55) ? 2 : 3;
-        final isWideCard = constraints.maxWidth >= 680;
+        final cols = textScale >= 1.4 || constraints.maxWidth < 340
+            ? 2
+            : constraints.maxWidth >= 920
+                ? 8
+                : 4;
+
         const spacing = 10.0;
-        final itemWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+        final itemWidth =
+            (constraints.maxWidth - (spacing * (cols - 1))) / cols;
 
         return Wrap(
           spacing: spacing,
@@ -748,147 +729,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: _HoverTileSurface(
                     borderRadius: 16,
                     padding: EdgeInsets.symmetric(
-                      horizontal: isWideCard ? 14 : 8,
-                      vertical: isWideCard ? 12 : 9,
+                      horizontal: 4,
+                      vertical: 10,
                     ),
-                    constraints: BoxConstraints(minHeight: isWideCard ? 86 : 112),
-                    child: isWideCard
-                        ? Row(
-                            children: [
-                              Container(
-                                width: 112,
-                                height: 62,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: context.qfBorder),
-                                ),
-                                child: _buildBrandAssetOrNetwork(brand, cacheWidth: 320),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Text(
-                                  brand.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'SpaceGrotesk',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: context.qfTextPrimary,
-                                  ),
-                                ),
-                              ),
-                              Icon(Icons.chevron_right_rounded, color: context.qfTextSecondary, size: 20),
-                            ],
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: double.infinity,
-                                height: 62,
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(11),
-                                  border: Border.all(color: context.qfBorder),
-                                ),
-                                child: _buildBrandAssetOrNetwork(brand, cacheWidth: 320),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                brand.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontFamily: 'SpaceGrotesk',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.qfTextPrimary,
-                                ),
-                              ),
-                            ],
+                    constraints: BoxConstraints(minHeight: 94),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          height: 62,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: context.qfBorder),
                           ),
-                  ),
-                ),
-              ),
-            ),
-            // 9th Tile: All 21 Brands
-            SizedBox(
-              width: itemWidth,
-              child: QFPressable(
-                onTap: () => _startCategoryFlow(null),
-                semanticLabel: 'Browse all 21 supported brands',
-                excludeChildSemantics: true,
-                child: _HoverTileSurface(
-                  borderRadius: 16,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isWideCard ? 14 : 8,
-                    vertical: isWideCard ? 12 : 9,
-                  ),
-                  constraints: BoxConstraints(minHeight: isWideCard ? 86 : 112),
-                  backgroundColor: context.qfSubtle,
-                  child: isWideCard
-                      ? Row(
-                          children: [
-                            Container(
-                              width: 112,
-                              height: 62,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
-                              ),
-                              child: Icon(Icons.apps_rounded, color: context.qfAccentText, size: 28),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                'All 21 Brands',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'SpaceGrotesk',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.qfAccentText,
-                                ),
-                              ),
-                            ),
-                            Icon(Icons.arrow_forward_rounded, color: context.qfAccentText, size: 20),
-                          ],
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: double.infinity,
-                              height: 62,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
-                              ),
-                              child: Icon(Icons.apps_rounded, color: context.qfAccentText, size: 28),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'All 21',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'SpaceGrotesk',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: context.qfAccentText,
-                              ),
-                            ),
-                          ],
+                          child:
+                              _buildBrandAssetOrNetwork(brand, cacheWidth: 320),
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          brand.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'SpaceGrotesk',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: context.qfTextPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -946,7 +822,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             final category = issue['category'] as String;
             final title = issue['title'] as String;
             final subtitle = issue['subtitle'] as String;
-            final price = _priceForIssue(category, issue['fallbackPrice'] as String, popularServices);
+            final price = _priceForIssue(
+                category, issue['fallbackPrice'] as String, popularServices);
             final icon = issue['icon'] as IconData;
 
             return SizedBox(
@@ -972,18 +849,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: context.qfBorder),
                             ),
-                            child: Icon(icon, size: 18, color: context.qfTextPrimary),
+                            child: Icon(icon,
+                                size: 18, color: context.qfTextPrimary),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Align(
                               alignment: Alignment.centerRight,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: context.qfAccentSurface,
                                   borderRadius: BorderRadius.circular(7),
-                                  border: Border.all(color: context.qfAccentBorder),
+                                  border:
+                                      Border.all(color: context.qfAccentBorder),
                                 ),
                                 child: Text(
                                   price,
@@ -1039,7 +919,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             tone: QFBentoTone.obsidian,
             borderRadius: 16,
             padding: EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-            child: _GuaranteeColumn(title: '30 Mins', subtitle: 'Doorstep arrival', isDark: true, accent: true),
+            child: _GuaranteeColumn(
+                title: 'Scheduled',
+                subtitle: 'Home pickup',
+                isDark: true,
+                accent: true),
           ),
         ),
         const SizedBox(width: 10),
@@ -1048,7 +932,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             tone: QFBentoTone.elevated,
             borderRadius: 16,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-            child: _GuaranteeColumn(title: 'Up to 180d', subtitle: 'Parts warranty', isDark: isDark),
+            child: _GuaranteeColumn(
+                title: 'Up to 180d',
+                subtitle: 'Parts warranty',
+                isDark: isDark),
           ),
         ),
         const SizedBox(width: 10),
@@ -1057,7 +944,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             tone: QFBentoTone.subtle,
             borderRadius: 16,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-            child: _GuaranteeColumn(title: 'Pay Late', subtitle: 'Only after test', isDark: isDark),
+            child: _GuaranteeColumn(
+                title: 'Pay Late', subtitle: 'Only after test', isDark: isDark),
           ),
         ),
       ],
@@ -1094,7 +982,9 @@ class _GuaranteeColumn extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: accent
                   ? AppColors.accent
-                  : (isDark ? AppColors.darkTextPrimary : context.qfTextPrimary),
+                  : (isDark
+                      ? AppColors.darkTextPrimary
+                      : context.qfTextPrimary),
             ),
           ),
           const SizedBox(height: 2),
@@ -1148,7 +1038,8 @@ class _HoverTileSurfaceState extends State<_HoverTileSurface> {
         if (mounted && _hovered) setState(() => _hovered = false);
       },
       child: AnimatedContainer(
-        duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 150),
+        duration:
+            reduceMotion ? Duration.zero : const Duration(milliseconds: 150),
         curve: Curves.easeOutCubic,
         constraints: widget.constraints,
         padding: widget.padding,
@@ -1156,7 +1047,9 @@ class _HoverTileSurfaceState extends State<_HoverTileSurface> {
           color: widget.backgroundColor ?? context.qfCard,
           borderRadius: BorderRadius.circular(widget.borderRadius),
           border: Border.all(
-            color: _hovered ? AppColors.accent.withValues(alpha: 0.78) : context.qfBorder,
+            color: _hovered
+                ? AppColors.accent.withValues(alpha: 0.78)
+                : context.qfBorder,
             width: 1,
           ),
           boxShadow: (_hovered && !isDark)
@@ -1219,7 +1112,8 @@ class _InlineSearchResults extends ConsumerWidget {
           if (matchingBrands.isNotEmpty) ...[
             Text(
               'Brands',
-              style: AppTypography.caption(dark: isDark).copyWith(fontWeight: FontWeight.w700),
+              style: AppTypography.caption(dark: isDark)
+                  .copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -1233,7 +1127,8 @@ class _InlineSearchResults extends ConsumerWidget {
                       excludeChildSemantics: true,
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
                         decoration: BoxDecoration(
                           color: context.qfCard,
                           borderRadius: BorderRadius.circular(12),
@@ -1245,7 +1140,8 @@ class _InlineSearchResults extends ConsumerWidget {
                             Container(
                               width: 44,
                               height: 28,
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 3),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(7),
@@ -1258,7 +1154,8 @@ class _InlineSearchResults extends ConsumerWidget {
                                 errorBuilder: (_, __, ___) => Center(
                                   child: Text(
                                     b.name[0],
-                                    style: AppTypography.caption(color: AppColors.primary),
+                                    style: AppTypography.caption(
+                                        color: AppColors.primary),
                                   ),
                                 ),
                               ),
@@ -1292,7 +1189,7 @@ class _InlineSearchResults extends ConsumerWidget {
             ),
             error: (_, __) => TextButton(
               onPressed: onBrowseAll,
-              child: const Text('Browse all 21 brands →'),
+              child: const Text('Browse all brands →'),
             ),
             data: (models) {
               if (models.isEmpty && matchingBrands.isEmpty) {
@@ -1321,7 +1218,8 @@ class _InlineSearchResults extends ConsumerWidget {
                 children: [
                   Text(
                     'Matching Phones',
-                    style: AppTypography.caption(dark: isDark).copyWith(fontWeight: FontWeight.w700),
+                    style: AppTypography.caption(dark: isDark)
+                        .copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
                   ...models.take(6).map(
@@ -1329,11 +1227,13 @@ class _InlineSearchResults extends ConsumerWidget {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: QFPressable(
                             onTap: () => onPickModel(m),
-                            semanticLabel: 'Repair ${m.brandName ?? ''} ${m.name}',
+                            semanticLabel:
+                                'Repair ${m.brandName ?? ''} ${m.name}',
                             excludeChildSemantics: true,
                             child: Container(
                               constraints: const BoxConstraints(minHeight: 68),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: context.qfCard,
                                 borderRadius: BorderRadius.circular(12),
@@ -1348,14 +1248,17 @@ class _InlineSearchResults extends ConsumerWidget {
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: context.qfBorder),
+                                      border:
+                                          Border.all(color: context.qfBorder),
                                     ),
-                                    child: m.imageUrl != null && m.imageUrl!.startsWith('http')
+                                    child: m.imageUrl != null &&
+                                            m.imageUrl!.startsWith('http')
                                         ? CachedNetworkImage(
                                             imageUrl: m.imageUrl!,
                                             fit: BoxFit.contain,
                                             memCacheWidth: 160,
-                                            errorWidget: (_, __, ___) => const Icon(
+                                            errorWidget: (_, __, ___) =>
+                                                const Icon(
                                               Icons.smartphone_rounded,
                                               color: AppColors.primary,
                                               size: 22,
@@ -1370,7 +1273,8 @@ class _InlineSearchResults extends ConsumerWidget {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           m.name,
@@ -1384,15 +1288,19 @@ class _InlineSearchResults extends ConsumerWidget {
                                           ),
                                         ),
                                         Text(
-                                          m.brandName ?? m.series ?? 'Genuine Parts Ready',
+                                          m.brandName ??
+                                              m.series ??
+                                              'View repairs',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.caption(dark: isDark),
+                                          style: AppTypography.caption(
+                                              dark: isDark),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  if (m.startingPrice != null && m.startingPrice! > 0)
+                                  if (m.startingPrice != null &&
+                                      m.startingPrice! > 0)
                                     Text(
                                       '₹${m.startingPrice!.toInt()}+',
                                       style: AppTypography.mono(
@@ -1402,7 +1310,8 @@ class _InlineSearchResults extends ConsumerWidget {
                                       ),
                                     ),
                                   const SizedBox(width: 4),
-                                  Icon(Icons.chevron_right_rounded, color: context.qfTextSecondary),
+                                  Icon(Icons.chevron_right_rounded,
+                                      color: context.qfTextSecondary),
                                 ],
                               ),
                             ),
@@ -1439,7 +1348,7 @@ class _TrendingPhonesStrip extends StatelessWidget {
           child: Semantics(
             header: true,
             child: Text(
-              'Trending Phones Fixed Today',
+              'Popular phones',
               style: AppTypography.title(dark: isDark).copyWith(fontSize: 16.5),
             ),
           ),
@@ -1465,7 +1374,8 @@ class _TrendingPhonesStrip extends StatelessWidget {
                 child: _HoverTileSurface(
                   borderRadius: 14,
                   padding: const EdgeInsets.all(10),
-                  constraints: const BoxConstraints(minWidth: 212, minHeight: 104),
+                  constraints:
+                      const BoxConstraints(minWidth: 212, minHeight: 104),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1478,23 +1388,24 @@ class _TrendingPhonesStrip extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: context.qfBorder),
                         ),
-                        child: m.imageUrl != null && m.imageUrl!.startsWith('http')
-                            ? CachedNetworkImage(
-                                imageUrl: m.imageUrl!,
-                                fit: BoxFit.contain,
-                                memCacheWidth: 180,
-                                memCacheHeight: 220,
-                                errorWidget: (_, __, ___) => const Icon(
-                                  Icons.smartphone_rounded,
-                                  color: AppColors.primary,
-                                  size: 24,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.smartphone_rounded,
-                                color: AppColors.primary,
-                                size: 24,
-                              ),
+                        child:
+                            m.imageUrl != null && m.imageUrl!.startsWith('http')
+                                ? CachedNetworkImage(
+                                    imageUrl: m.imageUrl!,
+                                    fit: BoxFit.contain,
+                                    memCacheWidth: 180,
+                                    memCacheHeight: 220,
+                                    errorWidget: (_, __, ___) => const Icon(
+                                      Icons.smartphone_rounded,
+                                      color: AppColors.primary,
+                                      size: 24,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.smartphone_rounded,
+                                    color: AppColors.primary,
+                                    size: 24,
+                                  ),
                       ),
                       const SizedBox(width: 10),
                       ConstrainedBox(
@@ -1559,7 +1470,8 @@ class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
 
   Future<void> _detectNow() async {
     HapticFeedback.lightImpact();
-    final ok = await ref.read(userLocationProvider.notifier).detectCurrentLocation();
+    final ok =
+        await ref.read(userLocationProvider.notifier).detectCurrentLocation();
     if (!mounted) return;
     if (ok) {
       final loc = ref.read(userLocationProvider);
@@ -1593,7 +1505,8 @@ class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
     final locState = ref.watch(userLocationProvider);
 
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       padding: EdgeInsets.fromLTRB(
         20,
         14,
@@ -1650,9 +1563,11 @@ class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
                     ),
                     IconButton(
                       tooltip: 'Close',
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.close_rounded, color: context.qfTextSecondary),
+                      icon: Icon(Icons.close_rounded,
+                          color: context.qfTextSecondary),
                     ),
                   ],
                 ),
@@ -1675,7 +1590,8 @@ class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
                       decoration: BoxDecoration(
                         color: context.qfErrorText.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: context.qfErrorText.withValues(alpha: 0.4)),
+                        border: Border.all(
+                            color: context.qfErrorText.withValues(alpha: 0.4)),
                       ),
                       child: Text(
                         locState.errorMessage!,
@@ -1718,7 +1634,8 @@ class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
                     labelText: 'Area, City or Pincode',
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     hintText: 'e.g. Bandra West, Mumbai 400050',
-                    prefixIcon: Icon(Icons.location_on_outlined, color: context.qfTextSecondary),
+                    prefixIcon: Icon(Icons.location_on_outlined,
+                        color: context.qfTextSecondary),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1731,7 +1648,9 @@ class _RealLocationSheetState extends ConsumerState<_RealLocationSheet> {
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: () async {
-                      await ref.read(userLocationProvider.notifier).clearLocation();
+                      await ref
+                          .read(userLocationProvider.notifier)
+                          .clearLocation();
                       if (context.mounted) Navigator.pop(context);
                     },
                     child: const Text('Clear Saved Location'),

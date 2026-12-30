@@ -908,7 +908,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       tone: QFBentoTone.obsidian,
       borderRadius: 20,
       padding: const EdgeInsets.all(18),
-      tag: 'LIVE OPERATIONS',
+      tag: 'Live operations',
       cornerWidget: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
@@ -947,7 +947,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       tone: QFBentoTone.accent,
       borderRadius: 20,
       padding: const EdgeInsets.all(18),
-      tag: 'PAID REVENUE',
+      tag: 'Paid revenue',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -971,7 +971,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
 
     final subTiles = [
-      _KpiTile(label: 'TOTAL ORDERS', value: '${ov['totalOrders']}'),
+      _KpiTile(label: 'Total orders', value: '${ov['totalOrders']}'),
       _KpiTile(label: 'ACTIVE TECHS', value: '${ov['activeTechnicians']}'),
       _KpiTile(label: 'CUSTOMERS', value: '${ov['totalCustomers']}'),
       _KpiTile(label: 'REPAIR SKUS', value: '${ov['totalRepairs'] ?? ov['totalModels']}'),

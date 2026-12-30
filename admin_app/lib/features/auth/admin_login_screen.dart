@@ -1,3 +1,4 @@
+import 'package:fixilex_live/repair_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,7 +66,6 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                   tone: QFBentoTone.elevated,
                   borderRadius: 22,
                   padding: const EdgeInsets.all(24),
-                  tag: 'PRIVILEGED ACCESS',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -78,16 +78,17 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'OPERATIONS CONTROL CENTER',
+                                  'FIXILEX OPS',
                                   style: AppTypography.mono(
                                     dark: isDark,
                                     color: context.qfAccentText,
-                                    size: 10.5,
+                                    size: 12,
                                     letterSpacing: 0.9,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text('Admin Sign In', style: AppTypography.title(dark: isDark)),
+                                Text('Admin Sign In',
+                                    style: AppTypography.title(dark: isDark)),
                               ],
                             ),
                           ),
@@ -95,7 +96,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Restricted to registered Fixilex ADMIN accounts. Manage orders, technician assignments, and fleet onboarding.',
+                        'Use your registered admin number to receive a one-time code.',
                         style: AppTypography.bodyMedium(dark: isDark).copyWith(
                           color: context.qfTextSecondary,
                         ),
@@ -108,7 +109,9 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => auth.isLoading
                               ? null
-                              : ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text),
+                              : ref
+                                  .read(adminAuthProvider.notifier)
+                                  .sendOtp(_phoneCtrl.text),
                           style: AppTypography.bodyMedium(dark: isDark),
                           decoration: const InputDecoration(
                             labelText: 'Registered Admin Phone',
@@ -125,14 +128,20 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                               ? null
                               : () {
                                   HapticFeedback.lightImpact();
-                                  ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text);
+                                  ref
+                                      .read(adminAuthProvider.notifier)
+                                      .sendOtp(_phoneCtrl.text);
                                 },
                         ),
                         TextButton(
-                          onPressed: auth.isLoading ? null : () {
-                            _otpCtrl.clear();
-                            ref.read(adminAuthProvider.notifier).enterExistingCode(_phoneCtrl.text);
-                          },
+                          onPressed: auth.isLoading
+                              ? null
+                              : () {
+                                  _otpCtrl.clear();
+                                  ref
+                                      .read(adminAuthProvider.notifier)
+                                      .enterExistingCode(_phoneCtrl.text);
+                                },
                           child: const Text('I already have an OTP'),
                         ),
                       ] else ...[
@@ -145,7 +154,9 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                           controller: _otpCtrl,
                           keyboardType: TextInputType.number,
                           autofillHints: const [AutofillHints.oneTimeCode],
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
                           maxLength: 6,
                           style: AppTypography.mono(
                             dark: isDark,
@@ -167,15 +178,21 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                               ? null
                               : () {
                                   HapticFeedback.mediumImpact();
-                                  ref.read(adminAuthProvider.notifier).verifyOtp(_otpCtrl.text);
+                                  ref
+                                      .read(adminAuthProvider.notifier)
+                                      .verifyOtp(_otpCtrl.text);
                                 },
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed: auth.isLoading ? null : () {
-                            _otpCtrl.clear();
-                            ref.read(adminAuthProvider.notifier).resetOtpStep();
-                          },
+                          onPressed: auth.isLoading
+                              ? null
+                              : () {
+                                  _otpCtrl.clear();
+                                  ref
+                                      .read(adminAuthProvider.notifier)
+                                      .resetOtpStep();
+                                },
                           child: const Text('Use different phone number'),
                         ),
                       ],
@@ -187,7 +204,9 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                           decoration: BoxDecoration(
                             color: context.qfErrorText.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: context.qfErrorText.withValues(alpha: 0.4)),
+                            border: Border.all(
+                                color:
+                                    context.qfErrorText.withValues(alpha: 0.4)),
                           ),
                           child: Text(
                             auth.error!,
@@ -209,79 +228,16 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                 }
 
                 return QFResponsiveContainer(
-                  maxWidth: 940,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
+                    maxWidth: 960,
+                    child: Row(children: [
                       Expanded(
-                        flex: 5,
-                        child: Column(
-                          children: [
-                            QFBentoTile(
-                              tone: QFBentoTone.obsidian,
-                              borderRadius: 22,
-                              padding: const EdgeInsets.all(24),
-                              tag: 'FIXILEX OPS STUDIO',
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const KaptonLogoMark(size: 52, badge: 'OPS'),
-                                  const SizedBox(height: 18),
-                                  Text(
-                                    'Live Operations Command.',
-                                    style: AppTypography.display(
-                                      dark: true,
-                                      color: AppColors.darkTextPrimary,
-                                    ).copyWith(fontSize: 28, height: 1.12),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  const Text(
-                                    'Monitor live bookings, assign field vans, tune OEM repair SKU pricing, and manage technician access in real time.',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13.5,
-                                      height: 1.5,
-                                      color: AppColors.darkTextSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: QFBentoTile(
-                                    tone: QFBentoTone.subtle,
-                                    borderRadius: 16,
-                                    padding: const EdgeInsets.all(14),
-                                    tag: 'CATALOG MATRIX',
-                                    child: Text('21 Brands', style: AppTypography.title(dark: isDark)),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: QFBentoTile(
-                                    tone: QFBentoTone.accent,
-                                    borderRadius: 16,
-                                    padding: const EdgeInsets.all(14),
-                                    tag: 'SYNC ENGINE',
-                                    child: Text(
-                                      'Live Pricing',
-                                      style: AppTypography.title(dark: isDark, color: context.qfAccentText),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(flex: 6, child: loginCard),
-                    ],
-                  ),
-                );
+                          child: RepairBanner(
+                              title: 'Operations',
+                              subtitle:
+                                  'Manage bookings, assign technicians and review payments.')),
+                      const SizedBox(width: 24),
+                      Expanded(child: loginCard)
+                    ]));
               },
             ),
           ),

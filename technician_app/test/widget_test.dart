@@ -6,7 +6,9 @@ import 'package:quickfix_technician/features/dispatch/technician_dashboard_scree
 import 'package:quickfix_technician/main.dart';
 
 void main() {
-  testWidgets('QuickFixTechApp renders StaffLoginScreen on mobile and desktop Bento', (WidgetTester tester) async {
+  testWidgets(
+      'QuickFixTechApp renders StaffLoginScreen on mobile and desktop Bento',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -17,11 +19,13 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: QuickFixTechApp()));
     await tester.pumpAndSettle();
     expect(find.textContaining('Fixilex', findRichText: true), findsWidgets);
-    expect(find.text('Authorized Staff Sign In'), findsOneWidget);
-    expect(find.text('Precision Doorstep Dispatch.'), findsOneWidget);
+    expect(find.text('Technician sign in'), findsOneWidget);
+    expect(find.text('Field service'), findsOneWidget);
   });
 
-  testWidgets('TechnicianDashboardScreen renders Bento telemetry header and 2-col dispatch cards', (WidgetTester tester) async {
+  testWidgets(
+      'TechnicianDashboardScreen renders Bento telemetry header and 2-col dispatch cards',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -33,7 +37,11 @@ void main() {
       ProviderScope(
         overrides: [
           orderQueueProvider('active').overrideWith((ref) async => {
-                'technicianSummary': {'name': 'Arjun K.', 'rating': '4.9', 'vehicle': 'Express EV-04'},
+                'technicianSummary': {
+                  'name': 'Arjun K.',
+                  'rating': '4.9',
+                  'vehicle': 'Express EV-04'
+                },
                 'jobs': [
                   {
                     'bookingNumber': 'QF-1001',
@@ -61,8 +69,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('FIELD OPERATOR'), findsOneWidget);
-    expect(find.text('ACTIVE QUEUE'), findsOneWidget);
+    expect(find.text('Technician'), findsOneWidget);
+    expect(find.text('Active jobs'), findsOneWidget);
     expect(find.text('DISPATCH #QF-1001'), findsOneWidget);
     expect(find.text('iPhone 16 Pro'), findsOneWidget);
   });

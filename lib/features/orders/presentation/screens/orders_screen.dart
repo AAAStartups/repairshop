@@ -41,12 +41,14 @@ class OrdersScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showCancelDialog(BuildContext context, WidgetRef ref, String orderId) async {
+  Future<void> _showCancelDialog(
+      BuildContext context, WidgetRef ref, String orderId) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cancel Repair Booking?'),
-        content: Text('Are you sure you want to cancel order #$orderId? Doorstep technician dispatch will be released.'),
+        content: Text(
+            'Are you sure you want to cancel order #$orderId? Doorstep technician dispatch will be released.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -54,26 +56,30 @@ class OrdersScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Cancel Order', style: TextStyle(color: ctx.qfErrorText)),
+            child:
+                Text('Cancel Order', style: TextStyle(color: ctx.qfErrorText)),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    final res = await ref.read(bookingRepositoryProvider).cancelBooking(orderId);
+    final res =
+        await ref.read(bookingRepositoryProvider).cancelBooking(orderId);
     if (!context.mounted) return;
     if (res.success) {
       ref.invalidate(userBookingsProvider);
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(res.message ?? (res.success ? 'Booking cancelled.' : 'Unable to cancel booking.')),
+        content: Text(res.message ??
+            (res.success ? 'Booking cancelled.' : 'Unable to cancel booking.')),
         backgroundColor: res.success ? AppColors.primary : context.qfErrorText,
       ),
     );
   }
 
-  Future<void> _showRescheduleSheet(BuildContext context, WidgetRef ref, String orderId) async {
+  Future<void> _showRescheduleSheet(
+      BuildContext context, WidgetRef ref, String orderId) async {
     int selectedDayOffset = 1;
     const slots = [
       '9:00 AM – 12:00 PM',
@@ -95,7 +101,8 @@ class OrdersScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             decoration: BoxDecoration(
               color: ctx.qfSurface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: SafeArea(
               top: false,
@@ -120,14 +127,17 @@ class OrdersScreen extends ConsumerWidget {
                         ),
                         IconButton(
                           tooltip: 'Close',
-                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          constraints:
+                              const BoxConstraints(minWidth: 48, minHeight: 48),
                           onPressed: () => Navigator.pop(ctx),
-                          icon: Icon(Icons.close_rounded, color: ctx.qfTextSecondary),
+                          icon: Icon(Icons.close_rounded,
+                              color: ctx.qfTextSecondary),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text('Pick Date', style: AppTypography.caption(dark: isDark)),
+                    Text('Pick Date',
+                        style: AppTypography.caption(dark: isDark)),
                     const SizedBox(height: 8),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -145,14 +155,16 @@ class OrdersScreen extends ConsumerWidget {
                             child: ChoiceChip(
                               label: Text(label),
                               selected: active,
-                              onSelected: (_) => setSheetState(() => selectedDayOffset = i),
+                              onSelected: (_) =>
+                                  setSheetState(() => selectedDayOffset = i),
                             ),
                           );
                         }),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text('Pick Time Window', style: AppTypography.caption(dark: isDark)),
+                    Text('Pick Time Window',
+                        style: AppTypography.caption(dark: isDark)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -162,7 +174,8 @@ class OrdersScreen extends ConsumerWidget {
                         return ChoiceChip(
                           label: Text(s),
                           selected: active,
-                          onSelected: (_) => setSheetState(() => selectedSlot = s),
+                          onSelected: (_) =>
+                              setSheetState(() => selectedSlot = s),
                         );
                       }).toList(),
                     ),
@@ -176,8 +189,11 @@ class OrdersScreen extends ConsumerWidget {
                           ? null
                           : () async {
                               setSheetState(() => saving = true);
-                              final newDate = DateTime.now().add(Duration(days: selectedDayOffset));
-                              final res = await ref.read(bookingRepositoryProvider).rescheduleBooking(
+                              final newDate = DateTime.now()
+                                  .add(Duration(days: selectedDayOffset));
+                              final res = await ref
+                                  .read(bookingRepositoryProvider)
+                                  .rescheduleBooking(
                                     orderId,
                                     scheduledDate: newDate,
                                     timeSlot: selectedSlot,
@@ -192,9 +208,13 @@ class OrdersScreen extends ConsumerWidget {
                                 SnackBar(
                                   content: Text(
                                     res.message ??
-                                        (res.success ? 'Pickup rescheduled cleanly.' : 'Reschedule failed.'),
+                                        (res.success
+                                            ? 'Pickup rescheduled cleanly.'
+                                            : 'Reschedule failed.'),
                                   ),
-                                  backgroundColor: res.success ? AppColors.primary : context.qfErrorText,
+                                  backgroundColor: res.success
+                                      ? AppColors.primary
+                                      : context.qfErrorText,
                                 ),
                               );
                             },
@@ -247,7 +267,8 @@ class OrdersScreen extends ConsumerWidget {
                 QFEmptyView(
                   icon: Icons.receipt_long_rounded,
                   title: 'Sign in to track your repairs',
-                  message: 'View live diagnostic milestones, doorstep technician ETA, and digital warranty certificates.',
+                  message:
+                      'View live diagnostic milestones, doorstep technician ETA, and digital warranty certificates.',
                   buttonLabel: 'Sign In to View Orders',
                   onAction: () => context.push('/auth/login'),
                 ),
@@ -351,15 +372,19 @@ class OrdersScreen extends ConsumerWidget {
               actions: [
                 IconButton(
                   tooltip: 'Track order by ID',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                   onPressed: () => _showQuickTrackSheet(context),
-                  icon: Icon(Icons.search_rounded, color: context.qfTextPrimary),
+                  icon:
+                      Icon(Icons.search_rounded, color: context.qfTextPrimary),
                 ),
                 IconButton(
                   tooltip: 'Refresh orders',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
                   onPressed: () => ref.invalidate(userBookingsProvider),
-                  icon: Icon(Icons.refresh_rounded, color: context.qfTextPrimary),
+                  icon:
+                      Icon(Icons.refresh_rounded, color: context.qfTextPrimary),
                 ),
               ],
               bottom: TabBar(
@@ -367,8 +392,14 @@ class OrdersScreen extends ConsumerWidget {
                 unselectedLabelColor: context.qfTextSecondary,
                 indicatorColor: AppColors.accent,
                 indicatorWeight: 3.5,
-                labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w800),
-                unselectedLabelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w500),
+                labelStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800),
+                unselectedLabelStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500),
                 tabs: [
                   Tab(text: 'Active (${active.length})'),
                   Tab(text: 'Completed (${completed.length})'),
@@ -384,26 +415,34 @@ class OrdersScreen extends ConsumerWidget {
                     orders: active,
                     isLiveTab: true,
                     emptyTitle: 'No active repairs',
-                    emptySubtitle: 'Book a doorstep technician to get started in 30 seconds.',
+                    emptySubtitle:
+                        'Book a doorstep technician to get started in 30 seconds.',
                     showBookCta: true,
-                    onRefresh: () async => ref.refresh(userBookingsProvider.future),
-                    onReschedule: (orderId) => _showRescheduleSheet(context, ref, orderId),
-                    onCancel: (orderId) => _showCancelDialog(context, ref, orderId),
+                    onRefresh: () async =>
+                        ref.refresh(userBookingsProvider.future),
+                    onReschedule: (orderId) =>
+                        _showRescheduleSheet(context, ref, orderId),
+                    onCancel: (orderId) =>
+                        _showCancelDialog(context, ref, orderId),
                   ),
                   _OrdersListView(
                     orders: completed,
                     isLiveTab: false,
                     emptyTitle: 'No completed orders yet',
-                    emptySubtitle: 'Open a completed repair for invoices, warranties and reviews.',
-                    onRefresh: () async => ref.refresh(userBookingsProvider.future),
+                    emptySubtitle:
+                        'Open a completed repair for invoices, warranties and reviews.',
+                    onRefresh: () async =>
+                        ref.refresh(userBookingsProvider.future),
                   ),
                   _OrdersListView(
                     orders: cancelled,
                     isLiveTab: false,
                     isCancelledTab: true,
                     emptyTitle: 'No cancelled orders',
-                    emptySubtitle: 'Any cancelled repair requests will show here.',
-                    onRefresh: () async => ref.refresh(userBookingsProvider.future),
+                    emptySubtitle:
+                        'Any cancelled repair requests will show here.',
+                    onRefresh: () async =>
+                        ref.refresh(userBookingsProvider.future),
                   ),
                 ],
               ),
@@ -460,11 +499,12 @@ class _QuickOrderLookupCardState extends State<_QuickOrderLookupCard> {
         children: [
           Row(
             children: [
-              Icon(Icons.qr_code_scanner_rounded, size: 18, color: context.qfAccentText),
+              Icon(Icons.qr_code_scanner_rounded,
+                  size: 18, color: context.qfAccentText),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Track Any Booking ID',
+                  'Find a booking',
                   style: TextStyle(
                     fontFamily: 'SpaceGrotesk',
                     fontSize: 15,
@@ -477,7 +517,7 @@ class _QuickOrderLookupCardState extends State<_QuickOrderLookupCard> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Check live repair telemetry without signing in',
+            'Sign in to see updates for your booking',
             style: AppTypography.caption(dark: isDark),
           ),
           const SizedBox(height: 12),
@@ -554,15 +594,23 @@ class _OrdersListView extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final b = orders[index];
-          final orderId = (b['bookingNumber'] ?? b['id'] ?? 'QF-ORDER').toString();
+          final orderId =
+              (b['bookingNumber'] ?? b['id'] ?? 'QF-ORDER').toString();
           final brand = (b['brand'] ?? '').toString();
           final model = (b['deviceModel'] ?? 'Device').toString();
           final device = '$brand $model'.trim();
-          final servicesList = (b['services'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
-          final serviceText = servicesList.isNotEmpty ? servicesList.join(' + ') : 'Doorstep Diagnostic & Repair';
-          final stageText = (b['currentStage'] ?? b['status'] ?? 'In Progress').toString();
+          final servicesList = (b['services'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              [];
+          final serviceText = servicesList.isNotEmpty
+              ? servicesList.join(' + ')
+              : 'Doorstep Diagnostic & Repair';
+          final stageText =
+              (b['currentStage'] ?? b['status'] ?? 'In Progress').toString();
           final amount = (b['totalAmount'] as num?)?.toInt() ?? 0;
-          final priceText = amount > 0 ? '₹$amount (Pay post-repair)' : 'Price on Inspection';
+          final priceText =
+              amount > 0 ? '₹$amount (Pay post-repair)' : 'Price on Inspection';
 
           String dateLabel = (b['timeSlot'] ?? '').toString();
           final rawDate = b['scheduledDate']?.toString();
@@ -584,7 +632,8 @@ class _OrdersListView extends StatelessWidget {
             date: dateLabel,
             eta: b['timeSlot']?.toString(),
             price: priceText,
-            onReschedule: onReschedule != null ? () => onReschedule!(orderId) : null,
+            onReschedule:
+                onReschedule != null ? () => onReschedule!(orderId) : null,
             onCancel: onCancel != null ? () => onCancel!(orderId) : null,
             onTap: () {
               if (isLiveTab || isCancelledTab) {
@@ -633,7 +682,8 @@ class _OrderCard extends StatelessWidget {
 
     return QFPressable(
       onTap: onTap,
-      semanticLabel: '$device order #$orderId, $service, $status, $price. Action: $actionText',
+      semanticLabel:
+          '$device order #$orderId, $service, $status, $price. Action: $actionText',
       excludeChildSemantics: true,
       pressedScale: 0.985,
       focusBorderRadius: 20,
@@ -661,7 +711,8 @@ class _OrderCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: context.qfSubtle,
                           borderRadius: BorderRadius.circular(8),
@@ -691,15 +742,15 @@ class _OrderCard extends StatelessWidget {
                   ),
                   QFBadge(
                     label: status,
-                    variant: isLive ? QFBadgeVariant.success : QFBadgeVariant.primary,
+                    variant: isLive
+                        ? QFBadgeVariant.success
+                        : QFBadgeVariant.primary,
                     isPulsing: isLive,
                   ),
                 ],
               ),
             ),
-
             Divider(height: 1, color: context.qfDivider),
-
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -710,7 +761,8 @@ class _OrderCard extends StatelessWidget {
                       color: context.qfSubtle,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(Icons.devices_other_rounded, color: context.qfBrandHighlight, size: 24),
+                    child: Icon(Icons.devices_other_rounded,
+                        color: context.qfBrandHighlight, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -751,7 +803,6 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
             ),
-
             if (isLive && (onReschedule != null || onCancel != null))
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -765,10 +816,12 @@ class _OrderCard extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(48, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                         icon: const Icon(Icons.schedule_rounded, size: 16),
-                        label: const Text('Reschedule', style: TextStyle(fontSize: 12.5)),
+                        label: const Text('Reschedule',
+                            style: TextStyle(fontSize: 12.5)),
                       ),
                     if (onCancel != null)
                       TextButton.icon(
@@ -779,24 +832,28 @@ class _OrderCard extends StatelessWidget {
                           foregroundColor: context.qfErrorText,
                         ),
                         icon: const Icon(Icons.close_rounded, size: 16),
-                        label: const Text('Cancel', style: TextStyle(fontSize: 12.5)),
+                        label: const Text('Cancel',
+                            style: TextStyle(fontSize: 12.5)),
                       ),
                   ],
                 ),
               ),
-
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: context.qfSubtle,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(19)),
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(19)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
-                      eta ?? (isLive ? 'Live telemetry active' : 'Warranty & Invoice Ready'),
+                      eta ??
+                          (isLive
+                              ? 'Tracking active'
+                              : 'Warranty & Invoice Ready'),
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
@@ -807,11 +864,13 @@ class _OrderCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: isLive ? AppColors.accent : context.qfCard,
                       borderRadius: BorderRadius.circular(10),
-                      border: isLive ? null : Border.all(color: context.qfBorder),
+                      border:
+                          isLive ? null : Border.all(color: context.qfBorder),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -822,14 +881,18 @@ class _OrderCard extends StatelessWidget {
                             fontFamily: 'Inter',
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: isLive ? AppColors.primary : context.qfTextPrimary,
+                            color: isLive
+                                ? AppColors.primary
+                                : context.qfTextPrimary,
                           ),
                         ),
                         const SizedBox(width: 4),
                         Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 12,
-                          color: isLive ? AppColors.primary : context.qfTextPrimary,
+                          color: isLive
+                              ? AppColors.primary
+                              : context.qfTextPrimary,
                         ),
                       ],
                     ),

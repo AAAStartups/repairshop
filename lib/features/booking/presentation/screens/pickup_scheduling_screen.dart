@@ -14,11 +14,44 @@ class PickupSchedulingScreen extends ConsumerStatefulWidget {
   const PickupSchedulingScreen({super.key});
 
   @override
-  ConsumerState<PickupSchedulingScreen> createState() => _PickupSchedulingScreenState();
+  ConsumerState<PickupSchedulingScreen> createState() =>
+      _PickupSchedulingScreenState();
 }
 
-class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen> {
-  DateTime _selectedDate = DateTime.now();
+class _PickupSchedulingScreenState
+    extends ConsumerState<PickupSchedulingScreen> {
+  static DateTime get _now =>
+      DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+  static DateTime get _today {
+    final now = _now;
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  DateTime _selectedDate = _today;
+  bool _available(String id) {
+    final now = _now;
+    return DateTime.utc(
+            _selectedDate.year,
+            _selectedDate.month,
+            _selectedDate.day,
+            const {
+              'morning': 9,
+              'afternoon': 12,
+              'evening': 15,
+              'night': 19
+            }[id]!)
+        .isAfter(now);
+  }
+
+  void _refresh() {
+    final days = _next7Days;
+    if (!days.any((date) => DateUtils.isSameDay(date, _selectedDate)))
+      _selectedDate = days.first;
+    if (!_available(_selectedSlot))
+      _selectedSlot = _timeSlots.firstWhere(
+          (slot) => _available(slot['id'] as String))['id'] as String;
+  }
+
   String _selectedSlot = 'morning';
 
   static const List<Map<String, dynamic>> _timeSlots = [
@@ -27,14 +60,14 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
       'label': 'Morning Window',
       'time': '9:00 AM – 12:00 PM',
       'icon': Icons.wb_twilight_rounded,
-      'badge': 'Most Popular',
+      'badge': null,
     },
     {
       'id': 'afternoon',
       'label': 'Afternoon Window',
       'time': '12:00 PM – 3:00 PM',
       'icon': Icons.wb_sunny_rounded,
-      'badge': 'Fastest',
+      'badge': null,
     },
     {
       'id': 'evening',
@@ -52,7 +85,10 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
     },
   ];
 
-  List<DateTime> get _next7Days => List.generate(7, (i) => DateTime.now().add(Duration(days: i)));
+  List<DateTime> get _next7Days => List.generate(
+      7,
+      (i) => DateTime(_today.year, _today.month,
+          _today.day + i + (_now.hour >= 19 ? 1 : 0)));
 
   @override
   void initState() {
@@ -61,18 +97,23 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
     if (draft.pickupDate != null) _selectedDate = draft.pickupDate!;
     if (draft.pickupTimeSlot != null) {
       final match = _timeSlots.where(
-        (s) => s['label'] == draft.pickupTimeSlot || s['id'] == draft.pickupTimeSlot || s['time'] == draft.pickupTimeSlot,
+        (s) =>
+            s['label'] == draft.pickupTimeSlot ||
+            s['id'] == draft.pickupTimeSlot ||
+            s['time'] == draft.pickupTimeSlot,
       );
       if (match.isNotEmpty) {
         _selectedSlot = match.first['id'] as String;
       }
     }
+    _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final dateRailHeight = (88.0 * textScale.clamp(1.0, 1.45)).clamp(88.0, 128.0);
+    final dateRailHeight =
+        (88.0 * textScale.clamp(1.0, 1.45)).clamp(88.0, 128.0);
 
     return Scaffold(
       backgroundColor: context.qfBg,
@@ -90,7 +131,6 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
               title: 'Schedule Pickup',
               subtitle: 'Choose Arrival Window',
             ),
-
             Expanded(
               child: QFResponsiveContainer(
                 maxWidth: 760,
@@ -115,7 +155,8 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                 color: Colors.white.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(Icons.two_wheeler_rounded, color: AppColors.accent, size: 24),
+                              child: const Icon(Icons.two_wheeler_rounded,
+                                  color: AppColors.accent, size: 24),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -146,7 +187,8 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: AppColors.accent,
                               borderRadius: BorderRadius.circular(8),
@@ -205,15 +247,19 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                         itemBuilder: (context, index) {
                           final date = _next7Days[index];
                           final isSelected =
-                              DateFormat('yyyyMMdd').format(date) == DateFormat('yyyyMMdd').format(_selectedDate);
-                          final isToday = index == 0;
+                              DateFormat('yyyyMMdd').format(date) ==
+                                  DateFormat('yyyyMMdd').format(_selectedDate);
+                          final isToday = DateUtils.isSameDay(date, _today);
                           final spokenDate =
                               '${isToday ? 'Today, ' : ''}${DateFormat('EEEE, d MMMM').format(date)}';
 
                           return Semantics(
                             inMutuallyExclusiveGroup: true,
                             child: QFPressable(
-                              onTap: () => setState(() => _selectedDate = date),
+                              onTap: () => setState(() {
+                                _selectedDate = date;
+                                _refresh();
+                              }),
                               selected: isSelected,
                               semanticLabel: spokenDate,
                               excludeChildSemantics: true,
@@ -222,12 +268,18 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 constraints: const BoxConstraints(minWidth: 68),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isSelected ? AppColors.primary : context.qfCard,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : context.qfCard,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: isSelected ? AppColors.accent : context.qfAccessibleBorder.withValues(alpha: 0.55),
+                                    color: isSelected
+                                        ? AppColors.accent
+                                        : context.qfAccessibleBorder
+                                            .withValues(alpha: 0.55),
                                     width: isSelected ? 2 : 1,
                                   ),
                                 ),
@@ -235,12 +287,18 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      isToday ? 'TODAY' : DateFormat('EEE').format(date).toUpperCase(),
+                                      isToday
+                                          ? 'TODAY'
+                                          : DateFormat('EEE')
+                                              .format(date)
+                                              .toUpperCase(),
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 10,
                                         fontWeight: FontWeight.w800,
-                                        color: isSelected ? AppColors.accent : context.qfTextSecondary,
+                                        color: isSelected
+                                            ? AppColors.accent
+                                            : context.qfTextSecondary,
                                         letterSpacing: 0.4,
                                       ),
                                     ),
@@ -251,7 +309,9 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                         fontFamily: 'Inter',
                                         fontSize: 20,
                                         fontWeight: FontWeight.w900,
-                                        color: isSelected ? Colors.white : context.qfTextPrimary,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : context.qfTextPrimary,
                                       ),
                                     ),
                                     Text(
@@ -260,7 +320,9 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                         fontFamily: 'Inter',
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w600,
-                                        color: isSelected ? Colors.white70 : context.qfTextSecondary,
+                                        color: isSelected
+                                            ? Colors.white70
+                                            : context.qfTextSecondary,
                                       ),
                                     ),
                                   ],
@@ -277,7 +339,7 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                     Semantics(
                       header: true,
                       child: Text(
-                        'Available Time Windows',
+                        'Pickup windows (IST)',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 15,
@@ -288,7 +350,9 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                     ),
                     const SizedBox(height: 10),
 
-                    ..._timeSlots.map((slot) {
+                    ..._timeSlots
+                        .where((s) => _available(s["id"] as String))
+                        .map((slot) {
                       final isSelected = _selectedSlot == slot['id'];
                       final badge = slot['badge'] as String?;
                       final semanticLabel =
@@ -299,7 +363,8 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                         child: Semantics(
                           inMutuallyExclusiveGroup: true,
                           child: QFPressable(
-                            onTap: () => setState(() => _selectedSlot = slot['id'] as String),
+                            onTap: () => setState(
+                                () => _selectedSlot = slot['id'] as String),
                             selected: isSelected,
                             semanticLabel: semanticLabel,
                             excludeChildSemantics: true,
@@ -312,7 +377,10 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                 color: context.qfCard,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: isSelected ? context.qfBrandHighlight : context.qfAccessibleBorder.withValues(alpha: 0.55),
+                                  color: isSelected
+                                      ? context.qfBrandHighlight
+                                      : context.qfAccessibleBorder
+                                          .withValues(alpha: 0.55),
                                   width: isSelected ? 2 : 1,
                                 ),
                               ),
@@ -322,21 +390,26 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                     width: 46,
                                     height: 46,
                                     decoration: BoxDecoration(
-                                      color: isSelected ? AppColors.primary : context.qfSubtle,
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : context.qfSubtle,
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Center(
                                       child: Icon(
                                         slot['icon'] as IconData,
                                         size: 22,
-                                        color: isSelected ? AppColors.accent : context.qfBrandHighlight,
+                                        color: isSelected
+                                            ? AppColors.accent
+                                            : context.qfBrandHighlight,
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 14),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
@@ -354,10 +427,15 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                             if (badge != null) ...[
                                               const SizedBox(width: 8),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2),
                                                 decoration: BoxDecoration(
-                                                  color: AppColors.accent.withValues(alpha: 0.2),
-                                                  borderRadius: BorderRadius.circular(6),
+                                                  color: AppColors.accent
+                                                      .withValues(alpha: 0.2),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
                                                 ),
                                                 child: Text(
                                                   badge,
@@ -392,14 +470,19 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                                     height: 24,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: isSelected ? AppColors.primary : Colors.transparent,
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : Colors.transparent,
                                       border: Border.all(
-                                        color: isSelected ? AppColors.primary : context.qfAccessibleBorder,
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : context.qfAccessibleBorder,
                                         width: 2,
                                       ),
                                     ),
                                     child: isSelected
-                                        ? const Icon(Icons.check_rounded, color: AppColors.accent, size: 14)
+                                        ? const Icon(Icons.check_rounded,
+                                            color: AppColors.accent, size: 14)
                                         : null,
                                   ),
                                 ],
@@ -414,7 +497,6 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                 ),
               ),
             ),
-
             QFFlowBottomBar(
               maxWidth: 760,
               child: QFButton(
@@ -422,8 +504,15 @@ class _PickupSchedulingScreenState extends ConsumerState<PickupSchedulingScreen>
                 variant: QFButtonVariant.accent,
                 suffixIcon: Icons.arrow_forward_rounded,
                 onPressed: () {
-                  final slotLabel =
-                      _timeSlots.firstWhere((s) => s['id'] == _selectedSlot)['time'] as String;
+                  if (!_available(_selectedSlot)) {
+                    setState(_refresh);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text(
+                            'That window has passed. Review the new pickup time.')));
+                    return;
+                  }
+                  final slotLabel = _timeSlots.firstWhere(
+                      (s) => s['id'] == _selectedSlot)['time'] as String;
                   ref.read(bookingFlowProvider.notifier).updateSchedule(
                         date: _selectedDate,
                         slot: slotLabel,

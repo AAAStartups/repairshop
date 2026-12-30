@@ -18,7 +18,8 @@ class BookingSummaryScreen extends ConsumerStatefulWidget {
   const BookingSummaryScreen({super.key});
 
   @override
-  ConsumerState<BookingSummaryScreen> createState() => _BookingSummaryScreenState();
+  ConsumerState<BookingSummaryScreen> createState() =>
+      _BookingSummaryScreenState();
 }
 
 class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
@@ -28,7 +29,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
     if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
 
-    final result = await ref.read(bookingRepositoryProvider).submitBooking(draft);
+    final result =
+        await ref.read(bookingRepositoryProvider).submitBooking(draft);
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
@@ -39,7 +41,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result.message ?? 'Could not confirm booking. Please try again.'),
+          content: Text(
+              result.message ?? 'Could not confirm booking. Please try again.'),
           backgroundColor: context.qfErrorText,
         ),
       );
@@ -52,7 +55,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         decoration: BoxDecoration(
           color: ctx.qfSurface,
@@ -116,11 +120,11 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
               title: 'Final Review',
               subtitle: 'Confirm Booking',
             ),
-
             Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: context.qfIsDark ? AppColors.darkCard : AppColors.primary,
+                color:
+                    context.qfIsDark ? AppColors.darkCard : AppColors.primary,
                 border: Border(bottom: BorderSide(color: context.qfBorder)),
               ),
               child: const QFResponsiveContainer(
@@ -129,7 +133,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                 child: Row(
                   children: [
                     ExcludeSemantics(
-                      child: Icon(Icons.verified_user_rounded, color: AppColors.accent, size: 16),
+                      child: Icon(Icons.verified_user_rounded,
+                          color: AppColors.accent, size: 16),
                     ),
                     SizedBox(width: 8),
                     Expanded(
@@ -148,7 +153,6 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                 ),
               ),
             ),
-
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -175,7 +179,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: context.qfBorder),
                                 ),
-                                child: Icon(Icons.smartphone_rounded, color: context.qfTextPrimary, size: 20),
+                                child: Icon(Icons.smartphone_rounded,
+                                    color: context.qfTextPrimary, size: 20),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -184,7 +189,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${draft.brandName ?? 'Device'} ${draft.modelName ?? ''}'.trim(),
+                                    '${draft.brandName ?? 'Device'} ${draft.modelName ?? ''}'
+                                        .trim(),
                                     style: TextStyle(
                                       fontFamily: 'SpaceGrotesk',
                                       fontSize: 16.5,
@@ -202,11 +208,13 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: context.qfSubtle,
                                       borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: context.qfBorder),
+                                      border:
+                                          Border.all(color: context.qfBorder),
                                     ),
                                     child: Text(
                                       draft.partTier == 'COMPATIBLE'
@@ -255,7 +263,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                               padding: const EdgeInsets.only(bottom: 6),
                               child: Row(
                                 children: [
-                                  Icon(Icons.check_circle_rounded, color: context.qfSuccessText, size: 16),
+                                  Icon(Icons.check_circle_rounded,
+                                      color: context.qfSuccessText, size: 16),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -272,7 +281,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                               ),
                             ),
                           ),
-                        if (draft.problemDescription != null && draft.problemDescription!.isNotEmpty) ...[
+                        if (draft.problemDescription != null &&
+                            draft.problemDescription!.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Container(
                             width: double.infinity,
@@ -317,7 +327,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: context.qfBorder),
                                 ),
-                                child: Icon(Icons.schedule_rounded, color: context.qfAccentText, size: 20),
+                                child: Icon(Icons.schedule_rounded,
+                                    color: context.qfAccentText, size: 20),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -327,7 +338,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                 children: [
                                   Text(
                                     draft.pickupDate != null
-                                        ? DateFormat('EEE, dd MMM yyyy').format(draft.pickupDate!)
+                                        ? DateFormat('EEE, dd MMM yyyy')
+                                            .format(draft.pickupDate!)
                                         : 'Tomorrow',
                                     style: TextStyle(
                                       fontFamily: 'SpaceGrotesk',
@@ -337,7 +349,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                     ),
                                   ),
                                   Text(
-                                    draft.pickupTimeSlot ?? '9:00 AM – 12:00 PM',
+                                    draft.pickupTimeSlot ??
+                                        '9:00 AM – 12:00 PM',
                                     style: AppTypography.mono(
                                       dark: isDark,
                                       color: context.qfAccentText,
@@ -356,11 +369,14 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.location_on_rounded, color: context.qfTextSecondary, size: 18),
+                            Icon(Icons.location_on_rounded,
+                                color: context.qfTextSecondary, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                draft.fullAddress.isEmpty ? 'Address not specified' : draft.fullAddress,
+                                draft.fullAddress.isEmpty
+                                    ? 'Address not specified'
+                                    : draft.fullAddress,
                                 style: TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 13,
@@ -412,13 +428,14 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                         const SizedBox(height: 14),
                         _BillRow(
                           label: 'Estimated Hardware & Service',
-                          value: draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'On Inspection',
+                          value: draft.estimatedCost > 0
+                              ? '₹${draft.estimatedCost.toInt()}'
+                              : 'On Inspection',
                         ),
                         const SizedBox(height: 8),
                         _BillRow(
                           label: 'Doorstep Pickup & Return',
                           value: 'FREE',
-                          struckValue: '₹149',
                           valueColor: context.qfSuccessText,
                         ),
                         const SizedBox(height: 8),
@@ -460,8 +477,11 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              draft.estimatedCost > 0 ? '₹${draft.estimatedCost.toInt()}' : 'On Inspection',
-                              style: AppTypography.price(dark: isDark, size: 20),
+                              draft.estimatedCost > 0
+                                  ? '₹${draft.estimatedCost.toInt()}'
+                                  : 'On Inspection',
+                              style:
+                                  AppTypography.price(dark: isDark, size: 20),
                             ),
                           ],
                         ),
@@ -472,13 +492,16 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                   final assuranceCard = Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: isDark ? 0.14 : 0.10),
+                      color: AppColors.accent
+                          .withValues(alpha: isDark ? 0.14 : 0.10),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                      border: Border.all(
+                          color: AppColors.accent.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.shield_outlined, color: context.qfAccentText, size: 20),
+                        Icon(Icons.shield_outlined,
+                            color: context.qfAccentText, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -497,7 +520,9 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                   );
 
                   final confirmBtn = QFButton(
-                    label: 'Confirm Booking',
+                    label: auth.isAuthenticated
+                        ? 'Confirm Booking'
+                        : 'Verify phone to book',
                     variant: QFButtonVariant.accent,
                     suffixIcon: Icons.arrow_forward_rounded,
                     isLoading: _isSubmitting,
@@ -594,7 +619,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                     draft.estimatedCost > 0
                                         ? '₹${draft.estimatedCost.toInt()}'
                                         : 'Free Diagnosis',
-                                    style: AppTypography.price(dark: isDark, size: 18),
+                                    style: AppTypography.price(
+                                        dark: isDark, size: 18),
                                   ),
                                 ],
                               ),
@@ -619,13 +645,12 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
 class _BillRow extends StatelessWidget {
   final String label;
   final String value;
-  final String? struckValue;
+
   final Color? valueColor;
 
   const _BillRow({
     required this.label,
     required this.value,
-    this.struckValue,
     this.valueColor,
   });
 
@@ -649,22 +674,6 @@ class _BillRow extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (struckValue != null) ...[
-              Semantics(
-                label: 'Original price $struckValue',
-                excludeSemantics: true,
-                child: Text(
-                  struckValue!,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: context.qfTextSecondary,
-                    decoration: TextDecoration.lineThrough,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
             Text(
               value,
               style: TextStyle(

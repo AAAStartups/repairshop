@@ -32,7 +32,9 @@ import 'package:quickfix/features/tracking/presentation/screens/repair_tracking_
 
 void main() {
   group('QFButton Tests', () {
-    testWidgets('renders primary button with label and responds to tap and Enter key', (tester) async {
+    testWidgets(
+        'renders primary button with label and responds to tap and Enter key',
+        (tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
       int count = 0;
 
@@ -70,7 +72,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('renders shimmer variant and glass variant without error', (tester) async {
+    testWidgets('renders shimmer variant and glass variant without error',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
@@ -123,7 +126,9 @@ void main() {
   });
 
   group('Accessibility & Theme Parity Tests', () {
-    testWidgets('Shared widgets meet WCAG guidelines in both Light and Dark mode', (tester) async {
+    testWidgets(
+        'Shared widgets meet WCAG guidelines in both Light and Dark mode',
+        (tester) async {
       for (final theme in [AppTheme.light, AppTheme.dark]) {
         final SemanticsHandle handle = tester.ensureSemantics();
         await tester.pumpWidget(
@@ -149,14 +154,17 @@ void main() {
                     const Wrap(
                       spacing: 8,
                       children: [
-                        QFBadge(label: 'Success', variant: QFBadgeVariant.success),
-                        QFBadge(label: 'Warning', variant: QFBadgeVariant.warning),
+                        QFBadge(
+                            label: 'Success', variant: QFBadgeVariant.success),
+                        QFBadge(
+                            label: 'Warning', variant: QFBadgeVariant.warning),
                         QFBadge(label: 'Error', variant: QFBadgeVariant.error),
                         QFBadge(label: 'Info', variant: QFBadgeVariant.info),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const QFTextField(label: 'Phone Number', hint: '9876543210'),
+                    const QFTextField(
+                        label: 'Phone Number', hint: '9876543210'),
                     const SizedBox(height: 12),
                     QFErrorView(onRetry: () {}),
                   ],
@@ -212,20 +220,26 @@ void main() {
       }
     }
 
-    testWidgets('LoginScreen meets WCAG tap target and contrast guidelines in Light & Dark mode', (tester) async {
+    testWidgets(
+        'LoginScreen meets WCAG tap target and contrast guidelines in Light & Dark mode',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const LoginScreen());
       expect(find.text('Welcome to Fixilex'), findsOneWidget);
       expect(find.text('Get Verification Code'), findsOneWidget);
     });
 
-    testWidgets('OrdersScreen (guest state) meets WCAG tap target and contrast guidelines', (tester) async {
+    testWidgets(
+        'OrdersScreen (guest state) meets WCAG tap target and contrast guidelines',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const OrdersScreen());
-      expect(find.text('Track Any Booking ID'), findsOneWidget);
+      expect(find.text('Find a booking'), findsOneWidget);
       expect(find.text('Sign in to track your repairs'), findsOneWidget);
       expect(find.text('Sign In to View Orders'), findsOneWidget);
     });
 
-    testWidgets('PickupAddressScreen meets WCAG guidelines and validates required inputs', (tester) async {
+    testWidgets(
+        'PickupAddressScreen meets WCAG guidelines and validates required inputs',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const PickupAddressScreen());
 
       final continueButton = find.text('Continue to Slot Selection');
@@ -239,7 +253,9 @@ void main() {
       );
     });
 
-    testWidgets('ProblemDescriptionScreen meets WCAG guidelines and applies quick tip', (tester) async {
+    testWidgets(
+        'ProblemDescriptionScreen meets WCAG guidelines and applies quick tip',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const ProblemDescriptionScreen());
 
       final tip = find.text('Screen cracked after drop');
@@ -250,12 +266,19 @@ void main() {
       expect(find.textContaining('Screen cracked after drop'), findsWidgets);
     });
 
-    testWidgets('BrandSelectionScreen renders India brands including POCO/iQOO/Redmi and passes WCAG guidelines', (tester) async {
+    testWidgets(
+        'BrandSelectionScreen renders India brands including POCO/iQOO/Redmi and passes WCAG guidelines',
+        (tester) async {
       const mockBrands = [
         BrandModel(id: 'apple', name: 'Apple', isPopular: true),
-        BrandModel(id: 'poco', name: 'POCO', subtitle: 'F, X, M & C Series', isPopular: true),
+        BrandModel(
+            id: 'poco',
+            name: 'POCO',
+            subtitle: 'F, X, M & C Series',
+            isPopular: true),
         BrandModel(id: 'iqoo', name: 'iQOO', subtitle: 'Flagship, Neo & Z'),
-        BrandModel(id: 'redmi', name: 'Redmi', subtitle: 'Note, Number & A Series'),
+        BrandModel(
+            id: 'redmi', name: 'Redmi', subtitle: 'Note, Number & A Series'),
       ];
 
       await pumpAndVerifyScreenA11y(
@@ -271,7 +294,9 @@ void main() {
       expect(find.text('Redmi'), findsOneWidget);
     });
 
-    testWidgets('ModelSelectionScreen renders grouped series models and passes WCAG guidelines', (tester) async {
+    testWidgets(
+        'ModelSelectionScreen renders grouped series models and passes WCAG guidelines',
+        (tester) async {
       const mockModels = [
         DeviceModel(
           id: 'm1',
@@ -293,7 +318,8 @@ void main() {
         tester,
         const ModelSelectionScreen(),
         overrides: [
-          deviceModelsListProvider('apple').overrideWith((ref) async => mockModels),
+          deviceModelsListProvider('apple')
+              .overrideWith((ref) async => mockModels),
         ],
       );
 
@@ -301,7 +327,9 @@ void main() {
       expect(find.text('iPhone 16'), findsOneWidget);
     });
 
-    testWidgets('HomeScreen Bento 2.0 passes WCAG tap target and contrast guidelines in Light & Dark', (tester) async {
+    testWidgets(
+        'HomeScreen Bento 2.0 passes WCAG tap target and contrast guidelines in Light & Dark',
+        (tester) async {
       const mockBrands = [
         BrandModel(id: 'apple', name: 'Apple', isPopular: true),
         BrandModel(id: 'samsung', name: 'Samsung', isPopular: true),
@@ -338,14 +366,15 @@ void main() {
           brandsListProvider.overrideWith((ref) async => mockBrands),
           popularRepairsProvider.overrideWith((ref) async => mockRepairs),
           flagshipModelsProvider.overrideWith((ref) async => mockFlagships),
-          modelSearchProvider('apple').overrideWith((ref) async => mockFlagships),
+          modelSearchProvider('apple')
+              .overrideWith((ref) async => mockFlagships),
         ],
       );
 
       expect(find.text('Current Location'), findsOneWidget);
-      expect(find.text('1. Pick Your Brand'), findsOneWidget);
-      expect(find.text('All 21'), findsOneWidget);
-      expect(find.text('2. What Needs Fixing?'), findsOneWidget);
+      expect(find.text('Popular brands'), findsOneWidget);
+      expect(find.text('All brands →'), findsOneWidget);
+      expect(find.text('Or choose a problem'), findsOneWidget);
       expect(find.text('Cracked Screen'), findsOneWidget);
 
       await tester.tap(find.text('Current Location'));
@@ -357,11 +386,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('Trending Phones Fixed Today'),
+        find.text('Popular phones'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Trending Phones Fixed Today'), findsOneWidget);
+      expect(find.text('Popular phones'), findsOneWidget);
       expect(find.text('iPhone 16 Pro'), findsOneWidget);
 
       await tester.scrollUntilVisible(
@@ -376,7 +405,9 @@ void main() {
       expect(find.text('Matching Phones'), findsOneWidget);
     });
 
-    testWidgets('RepairSelectionScreen configurator passes WCAG guidelines in Light & Dark mode', (tester) async {
+    testWidgets(
+        'RepairSelectionScreen configurator passes WCAG guidelines in Light & Dark mode',
+        (tester) async {
       const mockRepairs = [
         RepairServiceModel(
           id: 'r1',
@@ -394,7 +425,8 @@ void main() {
         tester,
         const RepairSelectionScreen(),
         overrides: [
-          repairServicesListProvider('').overrideWith((ref) async => mockRepairs),
+          repairServicesListProvider('')
+              .overrideWith((ref) async => mockRepairs),
         ],
       );
 
@@ -409,7 +441,9 @@ void main() {
       expect(find.text('₹3899'), findsOneWidget);
     });
 
-    testWidgets('BookingSummaryScreen passes WCAG guidelines in mobile and 2-col desktop split', (tester) async {
+    testWidgets(
+        'BookingSummaryScreen passes WCAG guidelines in mobile and 2-col desktop split',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const BookingSummaryScreen());
       expect(find.text('Confirm Booking'), findsWidgets);
 
@@ -429,7 +463,8 @@ void main() {
       expect(find.text('Confirm Booking'), findsWidgets);
     });
 
-    testWidgets('ProblemDescriptionScreen tags interactive hardware zone', (tester) async {
+    testWidgets('ProblemDescriptionScreen tags interactive hardware zone',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const ProblemDescriptionScreen());
 
       final zoneChip = find.text('Front Display');
@@ -441,12 +476,15 @@ void main() {
       expect(find.textContaining('Front Display'), findsWidgets);
     });
 
-    testWidgets('SupportScreen passes WCAG guidelines in Light & Dark mode', (tester) async {
+    testWidgets('SupportScreen passes WCAG guidelines in Light & Dark mode',
+        (tester) async {
       await pumpAndVerifyScreenA11y(tester, const SupportScreen());
       expect(find.text('Direct Concierge Support'), findsOneWidget);
     });
 
-    testWidgets('WarrantyCertificateScreen passes WCAG guidelines in Light & Dark mode', (tester) async {
+    testWidgets(
+        'WarrantyCertificateScreen passes WCAG guidelines in Light & Dark mode',
+        (tester) async {
       await pumpAndVerifyScreenA11y(
         tester,
         const WarrantyCertificateScreen(orderId: 'QF-89421'),
@@ -458,8 +496,16 @@ void main() {
               'deviceName': 'iPhone 16 Pro',
               'issuedAt': '2026-12-20T10:00:00Z',
               'items': [
-                {'title': 'Water damage', 'durationDays': 60, 'expiresAt': '2027-02-18T10:00:00Z'},
-                {'title': 'Screen', 'durationDays': 180, 'expiresAt': '2027-06-18T10:00:00Z'},
+                {
+                  'title': 'Water damage',
+                  'durationDays': 60,
+                  'expiresAt': '2027-02-18T10:00:00Z'
+                },
+                {
+                  'title': 'Screen',
+                  'durationDays': 180,
+                  'expiresAt': '2027-06-18T10:00:00Z'
+                },
               ],
             },
           ),
@@ -474,16 +520,17 @@ void main() {
       expect(find.text('Copy Serial'), findsOneWidget);
     });
 
-    testWidgets('Delivered order requests explicit customer acknowledgement', (tester) async {
+    testWidgets('Delivered order requests explicit customer acknowledgement',
+        (tester) async {
       await pumpAndVerifyScreenA11y(
         tester,
         const RepairTrackingScreen(orderId: 'QF-89421'),
         overrides: [
           orderTrackingProvider('QF-89421').overrideWith((ref) async => {
-            'status': 'DELIVERED_AND_VERIFIED',
-            'currentStageIndex': 11,
-            'amountDue': 123.45,
-          }),
+                'status': 'DELIVERED_AND_VERIFIED',
+                'currentStageIndex': 11,
+                'amountDue': 123.45,
+              }),
         ],
       );
       final confirm = find.text('Confirm payment and return');
@@ -498,7 +545,8 @@ void main() {
       expect(confirm, findsOneWidget);
     });
 
-    testWidgets('RepairTrackingScreen 4-phase lifecycle passes WCAG guidelines', (tester) async {
+    testWidgets('RepairTrackingScreen 4-phase lifecycle passes WCAG guidelines',
+        (tester) async {
       await pumpAndVerifyScreenA11y(
         tester,
         const RepairTrackingScreen(orderId: 'QF-89421'),
@@ -519,7 +567,9 @@ void main() {
       expect(find.text('Dispatch & Pickup'), findsOneWidget);
     });
 
-    testWidgets('SplashScreen renders precision hardware emblem and cancels timers on dispose', (tester) async {
+    testWidgets(
+        'SplashScreen renders precision hardware emblem and cancels timers on dispose',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -539,7 +589,9 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
     });
 
-    testWidgets('HomeScreen Desktop Bento Grid & QFBentoTile meet WCAG guidelines in Light & Dark', (tester) async {
+    testWidgets(
+        'HomeScreen Desktop Bento Grid & QFBentoTile meet WCAG guidelines in Light & Dark',
+        (tester) async {
       const mockBrands = [
         BrandModel(id: 'apple', name: 'Apple', isPopular: true),
         BrandModel(id: 'samsung', name: 'Samsung', isPopular: true),
@@ -581,11 +633,12 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('OEM HARDWARE DIRECTORY'), findsOneWidget);
-        expect(find.text('1. Pick Your Brand'), findsOneWidget);
-        expect(find.text('PRECISION REPAIR MODULES'), findsOneWidget);
-        expect(find.text('2. What Needs Fixing?'), findsOneWidget);
-        expect(find.text('FREE 42-POINT DIAGNOSTIC'), findsOneWidget);
+        expect(find.text('Which phone needs repair?'), findsOneWidget);
+        expect(find.text('Popular brands'), findsOneWidget);
+        expect(find.text('Free pickup and return. Pay after repair.'),
+            findsOneWidget);
+        expect(find.text('Or choose a problem'), findsOneWidget);
+        expect(find.text('Diagnostics'), findsOneWidget);
 
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

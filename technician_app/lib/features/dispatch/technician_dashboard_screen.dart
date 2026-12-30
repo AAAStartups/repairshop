@@ -312,7 +312,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       tone: QFBentoTone.obsidian,
       borderRadius: 20,
       padding: const EdgeInsets.all(18),
-      tag: 'FIELD OPERATOR',
+      tag: 'Technician',
       cornerWidget: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
@@ -376,7 +376,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       tone: QFBentoTone.accent,
       borderRadius: 18,
       padding: const EdgeInsets.all(16),
-      tag: _filter == 'active' ? 'ACTIVE QUEUE' : 'COMPLETED',
+      tag: _filter == 'active' ? 'Active jobs' : 'COMPLETED',
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
@@ -408,7 +408,7 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
       tone: QFBentoTone.subtle,
       borderRadius: 18,
       padding: const EdgeInsets.all(16),
-      tag: 'PROTOCOL',
+      tag: 'Job steps',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

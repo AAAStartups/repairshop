@@ -1,3 +1,4 @@
+import 'package:fixilex_live/repair_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,7 +66,6 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                   tone: QFBentoTone.elevated,
                   borderRadius: 22,
                   padding: const EdgeInsets.all(24),
-                  tag: 'SECURE OPERATOR ACCESS',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -78,17 +78,17 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'TECHNICIAN FIELD PORTAL',
+                                  'FIXILEX PRO',
                                   style: AppTypography.mono(
                                     dark: isDark,
                                     color: context.qfAccentText,
-                                    size: 10.5,
+                                    size: 12,
                                     letterSpacing: 0.9,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Authorized Staff Sign In',
+                                  'Technician sign in',
                                   style: AppTypography.title(dark: isDark),
                                 ),
                               ],
@@ -98,7 +98,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Only registered Fixilex field technicians and operations admins can access the live dispatch queue.',
+                        'Use your registered technician number to receive a one-time code.',
                         style: AppTypography.bodyMedium(dark: isDark).copyWith(
                           color: context.qfTextSecondary,
                         ),
@@ -111,7 +111,9 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => auth.isLoading
                               ? null
-                              : ref.read(staffAuthProvider.notifier).sendOtp(_phoneCtrl.text),
+                              : ref
+                                  .read(staffAuthProvider.notifier)
+                                  .sendOtp(_phoneCtrl.text),
                           style: AppTypography.bodyMedium(dark: isDark),
                           decoration: const InputDecoration(
                             labelText: 'Registered Technician Phone',
@@ -128,7 +130,9 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                               ? null
                               : () {
                                   HapticFeedback.lightImpact();
-                                  ref.read(staffAuthProvider.notifier).sendOtp(_phoneCtrl.text);
+                                  ref
+                                      .read(staffAuthProvider.notifier)
+                                      .sendOtp(_phoneCtrl.text);
                                 },
                         ),
                       ] else ...[
@@ -161,7 +165,9 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                               ? null
                               : () {
                                   HapticFeedback.mediumImpact();
-                                  ref.read(staffAuthProvider.notifier).verifyOtp(_otpCtrl.text);
+                                  ref
+                                      .read(staffAuthProvider.notifier)
+                                      .verifyOtp(_otpCtrl.text);
                                 },
                         ),
                         const SizedBox(height: 8),
@@ -181,7 +187,9 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                           decoration: BoxDecoration(
                             color: context.qfErrorText.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: context.qfErrorText.withValues(alpha: 0.4)),
+                            border: Border.all(
+                                color:
+                                    context.qfErrorText.withValues(alpha: 0.4)),
                           ),
                           child: Text(
                             auth.error!,
@@ -203,79 +211,16 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                 }
 
                 return QFResponsiveContainer(
-                  maxWidth: 940,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
+                    maxWidth: 960,
+                    child: Row(children: [
                       Expanded(
-                        flex: 5,
-                        child: Column(
-                          children: [
-                            QFBentoTile(
-                              tone: QFBentoTone.obsidian,
-                              borderRadius: 22,
-                              padding: const EdgeInsets.all(24),
-                              tag: 'FIXILEX FIELD PRO',
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const KaptonLogoMark(size: 52, badge: 'PRO'),
-                                  const SizedBox(height: 18),
-                                  Text(
-                                    'Precision Doorstep Dispatch.',
-                                    style: AppTypography.display(
-                                      dark: true,
-                                      color: AppColors.darkTextPrimary,
-                                    ).copyWith(fontSize: 28, height: 1.12),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  const Text(
-                                    'Track active field pickups, scan tamper-proof pouch seals, verify 42-point QC logs, and sync live repair milestones.',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13.5,
-                                      height: 1.5,
-                                      color: AppColors.darkTextSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: QFBentoTile(
-                                    tone: QFBentoTone.subtle,
-                                    borderRadius: 16,
-                                    padding: const EdgeInsets.all(14),
-                                    tag: 'SLA TARGET',
-                                    child: Text('30m Arrival', style: AppTypography.title(dark: isDark)),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: QFBentoTile(
-                                    tone: QFBentoTone.accent,
-                                    borderRadius: 16,
-                                    padding: const EdgeInsets.all(14),
-                                    tag: 'CHAIN OF CUSTODY',
-                                    child: Text(
-                                      '12 Stages',
-                                      style: AppTypography.title(dark: isDark, color: context.qfAccentText),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(flex: 6, child: loginCard),
-                    ],
-                  ),
-                );
+                          child: RepairBanner(
+                              title: 'Field service',
+                              subtitle:
+                                  'See your next pickup, update repairs and complete handovers.')),
+                      const SizedBox(width: 24),
+                      Expanded(child: loginCard)
+                    ]));
               },
             ),
           ),

@@ -21,7 +21,8 @@ class ModelSelectionScreen extends ConsumerStatefulWidget {
   const ModelSelectionScreen({super.key});
 
   @override
-  ConsumerState<ModelSelectionScreen> createState() => _ModelSelectionScreenState();
+  ConsumerState<ModelSelectionScreen> createState() =>
+      _ModelSelectionScreenState();
 }
 
 class _ModelListItem {
@@ -48,7 +49,8 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
 
   bool _canNavigate() {
     final now = DateTime.now();
-    if (_lastNavTap != null && now.difference(_lastNavTap!).inMilliseconds < 380) {
+    if (_lastNavTap != null &&
+        now.difference(_lastNavTap!).inMilliseconds < 380) {
       return false;
     }
     _lastNavTap = now;
@@ -131,13 +133,17 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                     color: context.qfTextPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Search $brandName model (e.g. Ultra, Pro, Note 13)...',
-                    prefixIcon: Icon(Icons.search_rounded, color: context.qfTextSecondary, size: 20),
+                    hintText:
+                        'Search $brandName model (e.g. Ultra, Pro, Note 13)...',
+                    prefixIcon: Icon(Icons.search_rounded,
+                        color: context.qfTextSecondary, size: 20),
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
                             tooltip: 'Clear search',
-                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            icon: Icon(Icons.clear_rounded, size: 18, color: context.qfTextSecondary),
+                            constraints: const BoxConstraints(
+                                minWidth: 48, minHeight: 48),
+                            icon: Icon(Icons.clear_rounded,
+                                size: 18, color: context.qfTextSecondary),
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() => _search = '');
@@ -160,8 +166,10 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                   ),
                   error: (_, __) => QFErrorView(
                     title: 'Could not load $brandName models',
-                    message: 'Please check your internet connection and tap retry.',
-                    onRetry: () => ref.invalidate(deviceModelsListProvider(brandId)),
+                    message:
+                        'Please check your internet connection and tap retry.',
+                    onRetry: () =>
+                        ref.invalidate(deviceModelsListProvider(brandId)),
                   ),
                   data: (models) {
                     if (models.isEmpty) {
@@ -182,14 +190,16 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                       if (seenSeries.add(s)) allSeries.add(s);
                     }
 
-                    final activeSeries = allSeries.contains(_selectedSeries) ? _selectedSeries : 'All';
+                    final activeSeries = allSeries.contains(_selectedSeries)
+                        ? _selectedSeries
+                        : 'All';
 
                     final filtered = models.where((m) {
                       final matchesSearch = _search.isEmpty ||
                           m.name.toLowerCase().contains(_search) ||
                           (m.series?.toLowerCase().contains(_search) ?? false);
-                      final matchesSeries =
-                          activeSeries == 'All' || (m.series ?? 'Other Models') == activeSeries;
+                      final matchesSeries = activeSeries == 'All' ||
+                          (m.series ?? 'Other Models') == activeSeries;
                       return matchesSearch && matchesSeries;
                     }).toList();
 
@@ -217,17 +227,22 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                               width: double.infinity,
                               decoration: BoxDecoration(
                                 color: context.qfSurface,
-                                border: Border(bottom: BorderSide(color: context.qfDivider)),
+                                border: Border(
+                                    bottom:
+                                        BorderSide(color: context.qfDivider)),
                               ),
-                              padding: const EdgeInsets.only(bottom: 12, top: 8),
+                              padding:
+                                  const EdgeInsets.only(bottom: 12, top: 8),
                               child: SizedBox(
                                 height: 48,
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
                                   physics: qfScrollPhysics,
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16),
                                   itemCount: allSeries.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 8),
                                   itemBuilder: (context, index) {
                                     final s = allSeries[index];
                                     final isSelected = s == activeSeries;
@@ -242,14 +257,20 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                       pressedScale: 0.96,
                                       focusBorderRadius: 12,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 14, vertical: 10),
                                         decoration: BoxDecoration(
                                           color: isSelected
-                                              ? (isDark ? AppColors.darkCard : AppColors.primary)
+                                              ? (isDark
+                                                  ? AppColors.darkCard
+                                                  : AppColors.primary)
                                               : context.qfSubtle,
-                                          borderRadius: BorderRadius.circular(12),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
                                           border: Border.all(
-                                            color: isSelected ? AppColors.accent : context.qfBorder,
+                                            color: isSelected
+                                                ? AppColors.accent
+                                                : context.qfBorder,
                                             width: isSelected ? 1.5 : 1,
                                           ),
                                         ),
@@ -259,8 +280,12 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                             style: TextStyle(
                                               fontFamily: 'SpaceGrotesk',
                                               fontSize: 12.5,
-                                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                              color: isSelected ? Colors.white : context.qfTextPrimary,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : context.qfTextPrimary,
                                             ),
                                           ),
                                         ),
@@ -271,7 +296,6 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                               ),
                             ),
                           ),
-
                         if (filtered.isEmpty)
                           SliverFillRemaining(
                             hasScrollBody: false,
@@ -299,7 +323,8 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                 final item = items[index];
                                 if (item.isHeader) {
                                   return Padding(
-                                    padding: EdgeInsets.only(top: index == 0 ? 2 : 16, bottom: 10),
+                                    padding: EdgeInsets.only(
+                                        top: index == 0 ? 2 : 16, bottom: 10),
                                     child: Row(
                                       children: [
                                         Container(
@@ -334,7 +359,10 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                 if (gridCols == 1) {
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: 10),
-                                    child: _buildModelCard(context, rowModels.first, draft.modelId == rowModels.first.id),
+                                    child: _buildModelCard(
+                                        context,
+                                        rowModels.first,
+                                        draft.modelId == rowModels.first.id),
                                   );
                                 }
 
@@ -355,7 +383,8 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
                                             ? _buildModelCard(
                                                 context,
                                                 rowModels[1],
-                                                draft.modelId == rowModels[1].id,
+                                                draft.modelId ==
+                                                    rowModels[1].id,
                                               )
                                             : const SizedBox.shrink(),
                                       ),
@@ -391,81 +420,85 @@ class _ModelSelectionScreenState extends ConsumerState<ModelSelectionScreen> {
       constraints: const BoxConstraints(minHeight: 94),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
-          children: [
-            _DeviceModelThumbnail(
-              imageUrl: m.imageUrl,
-              modelName: m.name,
-              isSelected: isSelected,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    m.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: context.qfTextPrimary,
-                    ),
+        children: [
+          _DeviceModelThumbnail(
+            imageUrl: m.imageUrl,
+            modelName: m.name,
+            isSelected: isSelected,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  m.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.qfTextPrimary,
                   ),
-                  const SizedBox(height: 5),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (m.releaseYear != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: context.qfSubtle,
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: context.qfBorder),
-                          ),
-                          child: Text(
-                            '${m.releaseYear}',
-                            style: AppTypography.mono(
-                              dark: isDark,
-                              color: context.qfTextPrimary,
-                              size: 10,
-                            ),
+                ),
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (m.releaseYear != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: context.qfSubtle,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: context.qfBorder),
+                        ),
+                        child: Text(
+                          '${m.releaseYear}',
+                          style: AppTypography.mono(
+                            dark: isDark,
+                            color: context.qfTextPrimary,
+                            size: 10,
                           ),
                         ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.verified_outlined, size: 13, color: context.qfSuccessText),
-                          const SizedBox(width: 4),
-                          Text(
-                            'OEM Parts Ready',
-                            style: AppTypography.mono(
-                              dark: isDark,
-                              color: context.qfSuccessText,
-                              size: 10,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ],
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.verified_outlined,
+                            size: 13, color: context.qfSuccessText),
+                        const SizedBox(width: 4),
+                        Text(
+                          'View repairs',
+                          style: AppTypography.mono(
+                            dark: isDark,
+                            color: context.qfSuccessText,
+                            size: 10,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Icon(
-              isSelected ? Icons.check_circle_rounded : Icons.arrow_forward_ios_rounded,
-              color: isSelected ? AppColors.accent : context.qfTextSecondary,
-              size: isSelected ? 22 : 15,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            isSelected
+                ? Icons.check_circle_rounded
+                : Icons.arrow_forward_ios_rounded,
+            color: isSelected ? AppColors.accent : context.qfTextSecondary,
+            size: isSelected ? 22 : 15,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -488,7 +521,8 @@ class _DeviceModelThumbnail extends StatelessWidget {
       decoration: BoxDecoration(
         color: isSelected ? AppColors.primary : context.qfSubtle,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isSelected ? AppColors.accent : context.qfBorder),
+        border:
+            Border.all(color: isSelected ? AppColors.accent : context.qfBorder),
       ),
       child: Icon(
         Icons.smartphone_rounded,
@@ -501,14 +535,17 @@ class _DeviceModelThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = imageUrl;
-    final hasRemotePhoto = url != null && url.isNotEmpty && url.startsWith('http');
+    final hasRemotePhoto =
+        url != null && url.isNotEmpty && url.startsWith('http');
 
     return Container(
       width: 68,
       height: 74,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: hasRemotePhoto ? Colors.white : (isSelected ? AppColors.primary : context.qfSubtle),
+        color: hasRemotePhoto
+            ? Colors.white
+            : (isSelected ? AppColors.primary : context.qfSubtle),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isSelected ? AppColors.accent : context.qfBorder,

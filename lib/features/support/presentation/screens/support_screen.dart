@@ -106,7 +106,7 @@ class SupportScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'CALLBACK RESPONSE < 3 MIN',
+                            'Request a callback',
                             style: TextStyle(
                               fontFamily: 'SpaceMono',
                               fontSize: 10.5,

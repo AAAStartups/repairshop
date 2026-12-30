@@ -19,7 +19,8 @@ class RepairSelectionScreen extends ConsumerStatefulWidget {
   const RepairSelectionScreen({super.key});
 
   @override
-  ConsumerState<RepairSelectionScreen> createState() => _RepairSelectionScreenState();
+  ConsumerState<RepairSelectionScreen> createState() =>
+      _RepairSelectionScreenState();
 }
 
 class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
@@ -38,7 +39,8 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
 
     ref.listen(repairServicesListProvider(modelId), (_, next) {
       next.whenData((list) {
-        final targetCat = ref.read(bookingFlowProvider).preselectedCategory?.toUpperCase();
+        final targetCat =
+            ref.read(bookingFlowProvider).preselectedCategory?.toUpperCase();
         final currentTier = ref.read(bookingFlowProvider).partTier;
         if (targetCat != null && list.isNotEmpty) {
           final match = list.firstWhere(
@@ -63,7 +65,7 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
       backgroundColor: context.qfBg,
       appBar: QFAppBar(
         title: '$brandName $modelName'.trim(),
-        subtitle: 'Configure repairs & view OEM spec rates',
+        subtitle: 'Select one or more services',
       ),
       body: SafeArea(
         top: false,
@@ -72,7 +74,7 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
             QFStepIndicator(
               currentStep: 3,
               totalSteps: 7,
-              title: 'Configure Repairs',
+              title: 'Choose repairs',
               subtitle: modelName,
             ),
 
@@ -85,7 +87,8 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
               ),
               child: QFResponsiveContainer(
                 maxWidth: 1080,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -94,14 +97,16 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                         HapticFeedback.selectionClick();
                         setState(() => _specsExpanded = !_specsExpanded);
                       },
-                      semanticLabel: 'Lab Spec Sheet, tap to toggle warranty and process details',
+                      semanticLabel:
+                          'Lab Spec Sheet, tap to toggle warranty and process details',
                       excludeChildSemantics: true,
                       child: SizedBox(
                         height: 48,
                         child: Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
                                 color: context.qfSubtle,
                                 borderRadius: BorderRadius.circular(5),
@@ -122,7 +127,8 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                                 'Multi-select issues supported • Pay after doorstep test',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption(dark: isDark).copyWith(
+                                style: AppTypography.caption(dark: isDark)
+                                    .copyWith(
                                   color: context.qfTextPrimary,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -160,12 +166,12 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                               ),
                               _SpecBadgeRow(
                                 icon: Icons.lock_outline_rounded,
-                                text: 'Zero Data Wipe (On-Device Repair)',
+                                text: 'Back up your phone before pickup',
                                 isDark: isDark,
                               ),
                               _SpecBadgeRow(
                                 icon: Icons.bolt_rounded,
-                                text: '30-Min ESD-Safe Doorstep Van',
+                                text: 'Choose a pickup window',
                                 isDark: isDark,
                               ),
                             ],
@@ -189,20 +195,23 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                   error: (_, __) => QFErrorView(
                     title: 'Could not load repair catalog',
                     message: 'Please check your connection and try again.',
-                    onRetry: () => ref.invalidate(repairServicesListProvider(modelId)),
+                    onRetry: () =>
+                        ref.invalidate(repairServicesListProvider(modelId)),
                   ),
                   data: (services) {
                     if (services.isEmpty) {
                       return QFEmptyView(
                         title: 'Custom diagnosis required',
-                        message: 'No standard preset listed for $modelName yet.',
+                        message:
+                            'No standard preset listed for $modelName yet.',
                         buttonLabel: 'Go Back',
                         onAction: () => context.pop(),
                       );
                     }
 
                     final activeTier = draft.partTier;
-                    final hasTierOptions = services.any((s) => s.supportsQualityTier);
+                    final hasTierOptions =
+                        services.any((s) => s.supportsQualityTier);
 
                     return Column(
                       children: [
@@ -214,172 +223,177 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                               isDark: isDark,
                               onSelect: (tier) {
                                 HapticFeedback.selectionClick();
-                                ref.read(bookingFlowProvider.notifier).setPartTier(tier, services);
+                                ref
+                                    .read(bookingFlowProvider.notifier)
+                                    .setPartTier(tier, services);
                               },
                             ),
                           ),
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, constraints) {
-                              final cols = constraints.maxWidth >= 780 ? 2 : 1;
-                              return GridView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                              return ListView.builder(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 12, 16, 28),
                                 physics: qfScrollPhysics,
-                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: cols,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  mainAxisExtent: cols == 1 ? 140 : 148,
-                                ),
                                 itemCount: services.length,
                                 itemBuilder: (context, index) {
                                   final service = services[index];
-                                  final isSelected = selectedIds.contains(service.id);
-                                  final tierPrice = service.priceForTier(activeTier) ?? 0;
+                                  final isSelected =
+                                      selectedIds.contains(service.id);
+                                  final tierPrice =
+                                      service.priceForTier(activeTier) ?? 0;
 
-                                  return QFBentoTile(
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      ref.read(bookingFlowProvider.notifier).toggleService(
-                                            service.id,
-                                            service.name,
-                                            tierPrice,
-                                          );
-                                    },
-                                    selected: isSelected,
-                                    semanticLabel:
-                                        '${service.name}, ${service.priceDisplayForTier(activeTier)}, ${service.warrantyForTier(activeTier)}, ${service.estimatedTime ?? '30 mins'}, ${isSelected ? 'selected' : 'not selected'}',
-                                    excludeChildSemantics: true,
-                                    borderRadius: 16,
-                                    padding: const EdgeInsets.all(14),
-                                    child: Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Container(
-                                            width: 44,
-                                            height: 44,
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? (isDark ? AppColors.darkSubtle : AppColors.primary)
-                                                  : context.qfSubtle,
-                                              borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: isSelected ? AppColors.accent : context.qfBorder,
+                                  return Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: QFBentoTile(
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          ref
+                                              .read(
+                                                  bookingFlowProvider.notifier)
+                                              .toggleService(
+                                                service.id,
+                                                service.name,
+                                                tierPrice,
+                                              );
+                                        },
+                                        selected: isSelected,
+                                        semanticLabel:
+                                            '${service.name}, ${service.priceDisplayForTier(activeTier)}, ${service.warrantyForTier(activeTier)}, ${service.estimatedTime ?? ''}, ${isSelected ? 'selected' : 'not selected'}',
+                                        excludeChildSemantics: true,
+                                        borderRadius: 16,
+                                        padding: const EdgeInsets.all(14),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              width: 44,
+                                              height: 44,
+                                              decoration: BoxDecoration(
+                                                color: isSelected
+                                                    ? (isDark
+                                                        ? AppColors.darkSubtle
+                                                        : AppColors.primary)
+                                                    : context.qfSubtle,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color: isSelected
+                                                      ? AppColors.accent
+                                                      : context.qfBorder,
+                                                ),
+                                              ),
+                                              child: Icon(
+                                                service.iconData,
+                                                color: isSelected
+                                                    ? AppColors.accent
+                                                    : context.qfTextPrimary,
+                                                size: 21,
                                               ),
                                             ),
-                                            child: Icon(
-                                              service.iconData,
-                                              color: isSelected ? AppColors.accent : context.qfTextPrimary,
-                                              size: 21,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Expanded(
-                                                      child: Text(
-                                                        service.name,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          fontFamily: 'SpaceGrotesk',
-                                                          fontSize: 15,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: context.qfTextPrimary,
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          service.name,
+                                                          style: TextStyle(
+                                                            fontFamily:
+                                                                'SpaceGrotesk',
+                                                            fontSize: 15,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: context
+                                                                .qfTextPrimary,
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    AnimatedContainer(
-                                                      duration: const Duration(milliseconds: 180),
-                                                      width: 24,
-                                                      height: 24,
-                                                      decoration: BoxDecoration(
-                                                        color: isSelected ? AppColors.accent : Colors.transparent,
-                                                        borderRadius: BorderRadius.circular(7),
-                                                        border: Border.all(
+                                                      const SizedBox(width: 8),
+                                                      AnimatedContainer(
+                                                        duration:
+                                                            const Duration(
+                                                                milliseconds:
+                                                                    180),
+                                                        width: 24,
+                                                        height: 24,
+                                                        decoration:
+                                                            BoxDecoration(
                                                           color: isSelected
                                                               ? AppColors.accent
-                                                              : context.qfAccessibleBorder,
-                                                          width: 1.6,
+                                                              : Colors
+                                                                  .transparent,
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(7),
+                                                          border: Border.all(
+                                                            color: isSelected
+                                                                ? AppColors
+                                                                    .accent
+                                                                : context
+                                                                    .qfAccessibleBorder,
+                                                            width: 1.6,
+                                                          ),
                                                         ),
+                                                        child: isSelected
+                                                            ? const Icon(
+                                                                Icons
+                                                                    .check_rounded,
+                                                                size: 16,
+                                                                color: AppColors
+                                                                    .black)
+                                                            : null,
                                                       ),
-                                                      child: isSelected
-                                                          ? const Icon(Icons.check_rounded, size: 16, color: AppColors.black)
-                                                          : null,
-                                                    ),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  service.description,
-                                                  maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontFamily: 'Inter',
-                                                    fontSize: 12,
-                                                    color: context.qfTextSecondary,
-                                                    height: 1.35,
+                                                    ],
                                                   ),
-                                                ),
-                                                const Spacer(),
-                                                Row(
-                                                  children: [
-                                                    Text(
-                                                      service.priceDisplayForTier(activeTier),
-                                                      style: AppTypography.price(dark: isDark, size: 15.5),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    service.description,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 14,
+                                                      color: context
+                                                          .qfTextSecondary,
+                                                      height: 1.35,
                                                     ),
-                                                    const SizedBox(width: 6),
-                                                    if (service.mrpDisplay != null && !service.isPriceOnInspection)
-                                                      Flexible(
-                                                        child: Text(
-                                                          service.mrpDisplay!,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                          style: AppTypography.mono(
-                                                            dark: isDark,
-                                                            color: context.qfTextSecondary,
-                                                            size: 10,
-                                                            weight: FontWeight.w400,
-                                                          ).copyWith(decoration: TextDecoration.lineThrough),
-                                                        ),
-                                                      ),
-                                                    const SizedBox(width: 6),
-                                                    Expanded(
-                                                      child: Align(
-                                                        alignment: Alignment.centerRight,
-                                                        child: Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                                          decoration: BoxDecoration(
-                                                            color: context.qfSubtle,
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            border: Border.all(color: context.qfBorder),
-                                                          ),
-                                                          child: Text(
-                                                            '${service.warrantyForTier(activeTier)} • ${service.estimatedTime ?? '30m'}',
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: AppTypography.mono(
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  Text(
+                                                      service
+                                                          .priceDisplayForTier(
+                                                              activeTier),
+                                                      style:
+                                                          AppTypography.price(
                                                               dark: isDark,
-                                                              color: context.qfTextSecondary,
-                                                              size: 9.5,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
+                                                              size: 18)),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                      [
+                                                        service.warrantyForTier(
+                                                            activeTier),
+                                                        if (service
+                                                                .estimatedTime
+                                                                ?.isNotEmpty ==
+                                                            true)
+                                                          service.estimatedTime!
+                                                      ].join(' · '),
+                                                      style: TextStyle(
+                                                          fontSize: 14,
+                                                          color: context
+                                                              .qfTextSecondary)),
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                  );
+                                          ],
+                                        ),
+                                      ));
                                 },
                               );
                             },
@@ -406,7 +420,8 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: context.qfPrimaryCtaBg,
                                 borderRadius: BorderRadius.circular(5),
@@ -425,7 +440,8 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                               draft.estimatedCost > 0
                                   ? '₹${draft.estimatedCost.toInt()} est.'
                                   : 'Price on diagnosis',
-                              style: AppTypography.price(dark: isDark, size: 19),
+                              style:
+                                  AppTypography.price(dark: isDark, size: 19),
                             ),
                           ],
                         ),
@@ -545,7 +561,8 @@ class _TierOptionTile extends StatelessWidget {
                 fontFamily: 'SpaceGrotesk',
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: selected ? context.qfPrimaryCtaFg : context.qfTextPrimary,
+                color:
+                    selected ? context.qfPrimaryCtaFg : context.qfTextPrimary,
               ),
             ),
             const SizedBox(height: 1),

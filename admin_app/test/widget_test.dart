@@ -8,7 +8,9 @@ import 'package:quickfix_admin/features/dashboard/admin_dashboard_screen.dart';
 import 'package:quickfix_admin/main.dart';
 
 void main() {
-  testWidgets('QuickFixAdminApp renders AdminLoginScreen on mobile and desktop Bento', (WidgetTester tester) async {
+  testWidgets(
+      'QuickFixAdminApp renders AdminLoginScreen on mobile and desktop Bento',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -20,7 +22,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Fixilex', findRichText: true), findsWidgets);
     expect(find.text('Admin Sign In'), findsOneWidget);
-    expect(find.text('Live Operations Command.'), findsOneWidget);
+    expect(find.text('Operations'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '+91 90000 00000');
     await tester.tap(find.text('I already have an OTP'));
     await tester.pumpAndSettle();
@@ -31,7 +33,8 @@ void main() {
     expect(find.text('Send OTP to Sign In'), findsOneWidget);
   });
 
-  test('Admin sign-in accepts Indian number formats and rejects invalid input', () {
+  test('Admin sign-in accepts Indian number formats and rejects invalid input',
+      () {
     for (final value in ['9000000000', '+91 90000-00000', '09123456789']) {
       expect(normalizeAdminPhone(value), isNotNull);
     }
@@ -41,14 +44,23 @@ void main() {
 
   test('A timeout offers code recovery and a rate limit reports the wait', () {
     final opts = RequestOptions(path: '/auth/staff/send-otp');
-    expect(adminOtpError(DioException(requestOptions: opts, type: DioExceptionType.receiveTimeout)),
+    expect(
+        adminOtpError(DioException(
+            requestOptions: opts, type: DioExceptionType.receiveTimeout)),
         contains('I already have an OTP'));
-    final limited = Response(requestOptions: opts, statusCode: 429,
-      headers: Headers.fromMap({'retry-after': ['45']}));
-    expect(adminOtpError(DioException(requestOptions: opts, response: limited)), contains('45 seconds'));
+    final limited = Response(
+        requestOptions: opts,
+        statusCode: 429,
+        headers: Headers.fromMap({
+          'retry-after': ['45']
+        }));
+    expect(adminOtpError(DioException(requestOptions: opts, response: limited)),
+        contains('45 seconds'));
   });
 
-  testWidgets('AdminDashboardScreen renders asymmetric Bento KPIs and order cards', (WidgetTester tester) async {
+  testWidgets(
+      'AdminDashboardScreen renders asymmetric Bento KPIs and order cards',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -67,22 +79,23 @@ void main() {
                 'totalCustomers': 19,
                 'totalRepairs': 420,
               }),
-          adminOrdersProvider((status: 'ALL', query: '')).overrideWith((ref) async => [
-                {
-                  'id': 'o1',
-                  'bookingNumber': 'QF-2026-88',
-                  'device': 'Samsung Galaxy S24 Ultra',
-                  'status': 'CONFIRMED',
-                  'paymentStatus': 'PENDING',
-                  'currentStageIndex': 2,
-                  'customerName': 'Meera S.',
-                  'customerPhone': '9888888888',
-                  'address': 'Koramangala',
-                  'timeSlot': '12:00 PM',
-                  'totalAmount': 6999,
-                  'services': ['Battery Replacement'],
-                },
-              ]),
+          adminOrdersProvider((status: 'ALL', query: ''))
+              .overrideWith((ref) async => [
+                    {
+                      'id': 'o1',
+                      'bookingNumber': 'QF-2026-88',
+                      'device': 'Samsung Galaxy S24 Ultra',
+                      'status': 'CONFIRMED',
+                      'paymentStatus': 'PENDING',
+                      'currentStageIndex': 2,
+                      'customerName': 'Meera S.',
+                      'customerPhone': '9888888888',
+                      'address': 'Koramangala',
+                      'timeSlot': '12:00 PM',
+                      'totalAmount': 6999,
+                      'services': ['Battery Replacement'],
+                    },
+                  ]),
           adminBrandsProvider.overrideWith((ref) async => [
                 {
                   'id': 'apple',
@@ -122,10 +135,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('LIVE OPERATIONS'), findsOneWidget);
-    expect(find.text('PAID REVENUE'), findsOneWidget);
+    expect(find.text('Live operations'), findsOneWidget);
+    expect(find.text('Paid revenue'), findsOneWidget);
     expect(find.text('Revenue, parts & earnings'), findsOneWidget);
-    expect(find.text('TOTAL ORDERS'), findsOneWidget);
+    expect(find.text('Total orders'), findsOneWidget);
     expect(find.text('Samsung Galaxy S24 Ultra'), findsOneWidget);
 
     await tester.tap(find.text('Pricing'));

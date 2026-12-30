@@ -64,7 +64,7 @@ class AppTypography {
 
   static TextStyle label({bool dark = false, Color? color}) => TextStyle(
         fontFamily: fontFamily,
-        fontSize: 12.5,
+        fontSize: 13.0,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.15,
         height: 1.3,
@@ -73,7 +73,7 @@ class AppTypography {
 
   static TextStyle caption({bool dark = false, Color? color}) => TextStyle(
         fontFamily: fontFamily,
-        fontSize: 11.5,
+        fontSize: 12.0,
         fontWeight: FontWeight.w500,
         height: 1.3,
         color: color ?? (dark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
@@ -82,7 +82,7 @@ class AppTypography {
   static TextStyle mono({
     bool dark = false,
     Color? color,
-    double size = 11.5,
+    double size = 12.0,
     FontWeight weight = FontWeight.w700,
     double letterSpacing = 0.6,
   }) =>
@@ -111,7 +111,7 @@ class AppTypography {
         color: color ?? (dark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
       );
 
-  static TextStyle button({Color? color, double size = 14.5}) => TextStyle(
+  static TextStyle button({Color? color, double size = 15.0}) => TextStyle(
         fontFamily: displayFontFamily,
         fontSize: size,
         fontWeight: FontWeight.w700,
