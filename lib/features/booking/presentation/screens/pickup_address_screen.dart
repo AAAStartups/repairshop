@@ -12,10 +12,12 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/booking_flow_controller.dart';
 
 class PickupAddressScreen extends ConsumerStatefulWidget {
-  const PickupAddressScreen({super.key});
+  const PickupAddressScreen({super.key, this.locate});
+  final Future<QuickFixLocationResult> Function()? locate;
 
   @override
-  ConsumerState<PickupAddressScreen> createState() => _PickupAddressScreenState();
+  ConsumerState<PickupAddressScreen> createState() =>
+      _PickupAddressScreenState();
 }
 
 class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
@@ -28,6 +30,7 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
   final _phoneCtrl = TextEditingController();
 
   String _addressType = 'Home';
+  QuickFixLocationResult? _location;
   bool _isLocating = false;
   bool _hasValidationErrors = false;
 
@@ -72,10 +75,14 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
 
   Future<void> _detectLiveLocation() async {
     setState(() => _isLocating = true);
-    final result = await QuickFixLocationService.getCurrentAddress();
+    final result =
+        await (widget.locate ?? QuickFixLocationService.getCurrentAddress)();
 
     if (!mounted) return;
-    setState(() => _isLocating = false);
+    setState(() {
+      _isLocating = false;
+      _location = result;
+    });
 
     if (result.isSuccess) {
       setState(() {
@@ -84,40 +91,45 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
             _flatCtrl.text.isEmpty) {
           _flatCtrl.text = result.flatOrPremises!;
         }
-        if (result.street != null && result.street!.isNotEmpty) {
-          _streetCtrl.text =
-              '${result.street}${result.subLocality != null && result.subLocality!.isNotEmpty ? ', ${result.subLocality}' : ''}';
-        }
-        if (result.city != null && result.city!.isNotEmpty) _cityCtrl.text = result.city!;
-        if (result.postalCode != null && result.postalCode!.isNotEmpty) _pincodeCtrl.text = result.postalCode!;
+        if (result.streetAndArea.isNotEmpty)
+          _streetCtrl.text = result.streetAndArea;
+        if (result.city != null && result.city!.isNotEmpty)
+          _cityCtrl.text = result.city!;
+        if (result.postalCode != null && result.postalCode!.isNotEmpty)
+          _pincodeCtrl.text = result.postalCode!;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, color: AppColors.accent, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Detected: ${result.shortDisplayLabel}${result.postalCode != null ? ' (${result.postalCode})' : ''}',
-                  style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.errorMessage ?? 'Unable to detect location automatically.'),
-          backgroundColor: context.qfErrorText,
-        ),
-      );
     }
+    if (_hasValidationErrors) _formKey.currentState?.validate();
+  }
+
+  Widget _locationStatus(QuickFixLocationResult result) {
+    final color =
+        result.isSuccess ? context.qfSuccessText : context.qfErrorText;
+    final message = result.isSuccess
+        ? 'Detected: ${result.shortDisplayLabel}${result.postalCode == null ? '' : ' (${result.postalCode})'}'
+        : result.errorMessage ??
+            'Unable to detect your location. Enter the address below.';
+    return Semantics(
+        liveRegion: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(
+                result.isSuccess
+                    ? Icons.check_circle_rounded
+                    : Icons.error_outline,
+                color: color,
+                size: 18),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Text(message,
+                    style: TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                        color: color))),
+          ]),
+        ));
   }
 
   InputDecoration _inputDec(String label, String hint, IconData icon) {
@@ -150,8 +162,10 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final stackCityPincode = textScale >= 1.35 || MediaQuery.sizeOf(context).width < 360;
-    final savedAddresses = ref.watch(savedAddressesProvider).valueOrNull ?? const [];
+    final stackCityPincode =
+        textScale >= 1.35 || MediaQuery.sizeOf(context).width < 360;
+    final savedAddresses =
+        ref.watch(savedAddressesProvider).valueOrNull ?? const [];
 
     return Scaffold(
       backgroundColor: context.qfBg,
@@ -169,7 +183,6 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
               title: 'Doorstep Address',
               subtitle: 'Technician Route',
             ),
-
             Expanded(
               child: QFResponsiveContainer(
                 maxWidth: 760,
@@ -186,13 +199,15 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                             margin: const EdgeInsets.only(bottom: 14),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: context.qfErrorText.withValues(alpha: 0.10),
+                              color:
+                                  context.qfErrorText.withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: context.qfErrorText),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.error_outline_rounded, color: context.qfErrorText, size: 18),
+                                Icon(Icons.error_outline_rounded,
+                                    color: context.qfErrorText, size: 18),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -222,14 +237,11 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                AppColors.primary.withValues(alpha: context.qfIsDark ? 0.35 : 0.08),
-                                AppColors.accent.withValues(alpha: 0.14),
-                              ],
-                            ),
+                            color: context.qfSurface,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: context.qfAccessibleBorder.withValues(alpha: 0.6)),
+                            border: Border.all(
+                                color: context.qfAccessibleBorder
+                                    .withValues(alpha: 0.6)),
                           ),
                           child: Row(
                             children: [
@@ -251,7 +263,8 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                           ),
                                         ),
                                       )
-                                    : const Icon(Icons.my_location_rounded, color: AppColors.accent, size: 22),
+                                    : const Icon(Icons.my_location_rounded,
+                                        color: AppColors.accent, size: 22),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -259,7 +272,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      _isLocating ? 'Acquiring GPS Fix...' : 'Use Current GPS Location',
+                                      _isLocating
+                                          ? 'Finding your location…'
+                                          : 'Use Current GPS Location',
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 14,
@@ -270,19 +285,22 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       _isLocating
-                                          ? 'Locking satellite coordinates and postal pincode'
-                                          : 'Approximate area only: rounded coordinates may be shared with a geocoding provider to identify your locality',
+                                          ? 'Looking up your area and PIN code'
+                                          : 'We share rounded coordinates with a geocoding provider to find your area.',
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 12,
                                         color: context.qfTextSecondary,
                                       ),
                                     ),
+                                    if (!_isLocating && _location != null)
+                                      _locationStatus(_location!),
                                   ],
                                 ),
                               ),
                               if (!_isLocating)
-                                Icon(Icons.chevron_right_rounded, color: context.qfTextPrimary),
+                                Icon(Icons.chevron_right_rounded,
+                                    color: context.qfTextPrimary),
                             ],
                           ),
                         ),
@@ -306,19 +324,24 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: savedAddresses.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 8),
                             itemBuilder: (_, idx) {
                               final addr = savedAddresses[idx];
-                              final label = (addr['label'] ?? 'Home').toString();
-                              final line1 = (addr['addressLine1'] ?? '').toString();
-                              final line2 = (addr['addressLine2'] ?? '').toString();
+                              final label =
+                                  (addr['label'] ?? 'Home').toString();
+                              final line1 =
+                                  (addr['addressLine1'] ?? '').toString();
+                              final line2 =
+                                  (addr['addressLine2'] ?? '').toString();
                               final city = (addr['city'] ?? '').toString();
                               final pin = (addr['postalCode'] ?? '').toString();
                               return QFPressable(
                                 onTap: () {
                                   setState(() {
                                     _streetCtrl.text = line1;
-                                    if (line2.isNotEmpty) _landmarkCtrl.text = line2;
+                                    if (line2.isNotEmpty)
+                                      _landmarkCtrl.text = line2;
                                     if (city.isNotEmpty) _cityCtrl.text = city;
                                     if (pin.isNotEmpty) _pincodeCtrl.text = pin;
                                     if (_addressTypes.contains(label)) {
@@ -328,12 +351,15 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                     }
                                   });
                                 },
-                                semanticLabel: 'Use saved $label address at $line1, $city',
+                                semanticLabel:
+                                    'Use saved $label address at $line1, $city',
                                 excludeChildSemantics: true,
                                 focusBorderRadius: 12,
                                 child: Container(
-                                  constraints: const BoxConstraints(minHeight: 48, maxWidth: 240),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  constraints: const BoxConstraints(
+                                      minHeight: 48, maxWidth: 240),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
                                   decoration: BoxDecoration(
                                     color: context.qfCard,
                                     borderRadius: BorderRadius.circular(12),
@@ -342,7 +368,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.bookmark_rounded, size: 16, color: context.qfAccentText),
+                                      Icon(Icons.bookmark_rounded,
+                                          size: 16,
+                                          color: context.qfAccentText),
                                       const SizedBox(width: 6),
                                       Flexible(
                                         child: Text(
@@ -397,20 +425,27 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                               children: _addressTypes.map((type) {
                                 final isActive = _addressType == type;
                                 return QFPressable(
-                                  onTap: () => setState(() => _addressType = type),
+                                  onTap: () =>
+                                      setState(() => _addressType = type),
                                   selected: isActive,
                                   semanticLabel: 'Address label: $type',
                                   excludeChildSemantics: true,
                                   pressedScale: 0.95,
                                   focusBorderRadius: 24,
                                   child: Container(
-                                    constraints: const BoxConstraints(minHeight: 44),
-                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                    constraints:
+                                        const BoxConstraints(minHeight: 44),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 18, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isActive ? AppColors.primary : context.qfSubtle,
+                                      color: isActive
+                                          ? AppColors.primary
+                                          : context.qfSubtle,
                                       borderRadius: BorderRadius.circular(24),
                                       border: Border.all(
-                                        color: isActive ? AppColors.accent : context.qfAccessibleBorder,
+                                        color: isActive
+                                            ? AppColors.accent
+                                            : context.qfAccessibleBorder,
                                       ),
                                     ),
                                     child: Text(
@@ -419,7 +454,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                         fontFamily: 'Inter',
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
-                                        color: isActive ? Colors.white : context.qfTextPrimary,
+                                        color: isActive
+                                            ? Colors.white
+                                            : context.qfTextPrimary,
                                       ),
                                     ),
                                   ),
@@ -430,7 +467,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                             TextFormField(
                               controller: _flatCtrl,
                               textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.streetAddressLine2],
+                              autofillHints: const [
+                                AutofillHints.streetAddressLine2
+                              ],
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 14,
@@ -442,13 +481,17 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                 'e.g. Flat 304, Emerald Heights',
                                 Icons.home_work_outlined,
                               ),
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter flat or house number' : null,
+                              validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? 'Enter flat or house number'
+                                  : null,
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
                               controller: _streetCtrl,
                               textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.streetAddressLine1],
+                              autofillHints: const [
+                                AutofillHints.streetAddressLine1
+                              ],
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 14,
@@ -460,7 +503,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                 'e.g. 12th Main, 4th Cross, Indiranagar',
                                 Icons.location_on_outlined,
                               ),
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter street & locality' : null,
+                              validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? 'Enter street & locality'
+                                  : null,
                             ),
                             const SizedBox(height: 14),
                             TextFormField(
@@ -483,15 +528,21 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                               TextFormField(
                                 controller: _cityCtrl,
                                 textInputAction: TextInputAction.next,
-                                autofillHints: const [AutofillHints.addressCity],
+                                autofillHints: const [
+                                  AutofillHints.addressCity
+                                ],
                                 style: TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: context.qfTextPrimary,
                                 ),
-                                decoration: _inputDec('City *', 'Bengaluru', Icons.location_city_outlined),
-                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                                decoration: _inputDec('City *', 'Bengaluru',
+                                    Icons.location_city_outlined),
+                                validator: (v) =>
+                                    (v == null || v.trim().isEmpty)
+                                        ? 'Required'
+                                        : null,
                               ),
                               const SizedBox(height: 14),
                               TextFormField(
@@ -506,9 +557,13 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                   fontWeight: FontWeight.w600,
                                   color: context.qfTextPrimary,
                                 ),
-                                decoration: _inputDec('Pincode *', '560038', Icons.pin_drop_outlined)
+                                decoration: _inputDec('Pincode *', '560038',
+                                        Icons.pin_drop_outlined)
                                     .copyWith(counterText: ''),
-                                validator: (v) => (v == null || v.trim().length != 6) ? '6 digits required' : null,
+                                validator: (v) =>
+                                    (v == null || v.trim().length != 6)
+                                        ? '6 digits required'
+                                        : null,
                               ),
                             ] else
                               Row(
@@ -518,15 +573,23 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                     child: TextFormField(
                                       controller: _cityCtrl,
                                       textInputAction: TextInputAction.next,
-                                      autofillHints: const [AutofillHints.addressCity],
+                                      autofillHints: const [
+                                        AutofillHints.addressCity
+                                      ],
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                         color: context.qfTextPrimary,
                                       ),
-                                      decoration: _inputDec('City *', 'Bengaluru', Icons.location_city_outlined),
-                                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                                      decoration: _inputDec(
+                                          'City *',
+                                          'Bengaluru',
+                                          Icons.location_city_outlined),
+                                      validator: (v) =>
+                                          (v == null || v.trim().isEmpty)
+                                              ? 'Required'
+                                              : null,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -535,7 +598,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                       controller: _pincodeCtrl,
                                       keyboardType: TextInputType.number,
                                       textInputAction: TextInputAction.next,
-                                      autofillHints: const [AutofillHints.postalCode],
+                                      autofillHints: const [
+                                        AutofillHints.postalCode
+                                      ],
                                       maxLength: 6,
                                       style: TextStyle(
                                         fontFamily: 'Inter',
@@ -543,9 +608,13 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                         fontWeight: FontWeight.w600,
                                         color: context.qfTextPrimary,
                                       ),
-                                      decoration: _inputDec('Pincode *', '560038', Icons.pin_drop_outlined)
+                                      decoration: _inputDec('Pincode *',
+                                              '560038', Icons.pin_drop_outlined)
                                           .copyWith(counterText: ''),
-                                      validator: (v) => (v == null || v.trim().length != 6) ? '6 digits required' : null,
+                                      validator: (v) =>
+                                          (v == null || v.trim().length != 6)
+                                              ? '6 digits required'
+                                              : null,
                                     ),
                                   ),
                                 ],
@@ -555,7 +624,9 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                               controller: _phoneCtrl,
                               keyboardType: TextInputType.phone,
                               textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.telephoneNumberNational],
+                              autofillHints: const [
+                                AutofillHints.telephoneNumberNational
+                              ],
                               onFieldSubmitted: (_) => _submit(),
                               style: TextStyle(
                                 fontFamily: 'Inter',
@@ -568,7 +639,10 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                                 '9876543210',
                                 Icons.phone_android_rounded,
                               ),
-                              validator: (v) => (v == null || v.trim().length < 10) ? 'Enter 10-digit number' : null,
+                              validator: (v) =>
+                                  (v == null || v.trim().length < 10)
+                                      ? 'Enter 10-digit number'
+                                      : null,
                             ),
                           ],
                         ),
@@ -579,11 +653,11 @@ class _PickupAddressScreenState extends ConsumerState<PickupAddressScreen> {
                 ),
               ),
             ),
-
             QFFlowBottomBar(
               maxWidth: 760,
               child: QFButton(
                 label: 'Continue to Slot Selection',
+                variant: QFButtonVariant.accent,
                 suffixIcon: Icons.arrow_forward_rounded,
                 onPressed: _submit,
               ),

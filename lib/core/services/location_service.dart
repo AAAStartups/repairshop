@@ -34,10 +34,18 @@ class QuickFixLocationResult {
     this.hubName,
   });
 
+  String get streetAndArea {
+    final seen = <String>{};
+    return [street ?? '', subLocality ?? '']
+        .expand((part) => part.split(','))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty && seen.add(part.toLowerCase()))
+        .join(', ');
+  }
+
   String get fullAddressText {
     final parts = [
-      if (street != null && street!.isNotEmpty) street,
-      if (subLocality != null && subLocality!.isNotEmpty) subLocality,
+      if (streetAndArea.isNotEmpty) streetAndArea,
       if (city != null && city!.isNotEmpty) city,
       if (postalCode != null && postalCode!.isNotEmpty) postalCode,
     ];

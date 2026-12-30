@@ -1,3 +1,4 @@
+import 'package:quickfix/core/services/location_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -235,6 +236,29 @@ void main() {
       expect(find.text('Find a booking'), findsOneWidget);
       expect(find.text('Sign in to track your repairs'), findsOneWidget);
       expect(find.text('Sign In to View Orders'), findsOneWidget);
+    });
+
+    testWidgets('GPS status stays inline and preserves the pickup action',
+        (tester) async {
+      await pumpAndVerifyScreenA11y(
+          tester,
+          PickupAddressScreen(
+              locate: () async => const QuickFixLocationResult(
+                    isSuccess: true,
+                    street: 'Main Road, North Bengaluru',
+                    subLocality: 'north bengaluru ',
+                    city: 'Bengaluru',
+                    postalCode: '560090',
+                  )));
+      await tester.tap(find.text('Use Current GPS Location'));
+      await tester.pumpAndSettle();
+      final status = find.textContaining('Detected:');
+      final action = find.text('Continue to Slot Selection');
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Main Road, North Bengaluru'), findsOneWidget);
+      expect(tester.getBottomLeft(status).dy,
+          lessThan(tester.getTopLeft(action).dy));
+      expect(action.hitTestable(), findsOneWidget);
     });
 
     testWidgets(
