@@ -4,6 +4,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/network/api_client.dart';
 
+String? normalizeAdminPhone(String raw) {
+  final digits = raw.replaceAll(RegExp(r'[\s()\-]'), '');
+  return RegExp(r'^(?:\+?91|0)?([6-9]\d{9})$').firstMatch(digits)?.group(1);
+}
+
+String adminOtpError(DioException error, {bool verifying = false}) {
+  final status = error.response?.statusCode;
+  if (status == 429) {
+    final wait = int.tryParse(error.response?.headers.value('retry-after') ?? '');
+    return wait == null
+        ? 'Too many requests. Wait a few minutes before trying again.'
+        : 'Too many requests. Try again in $wait seconds.';
+  }
+  if (status == 400 || status == 401) {
+    return verifying ? 'Invalid or expired code. Enter the latest 6-digit OTP.' : 'Check the mobile number and try again.';
+  }
+  if (status == 403) return 'The sign-in request was blocked. Open the official admin site and retry.';
+  if (status != null && status >= 500) return 'The sign-in service is temporarily unavailable. Try again shortly.';
+  if (status == null) {
+    return verifying
+        ? 'Could not reach the sign-in service. Check your connection and retry the same code.'
+        : 'No response from the sign-in service. If a code arrived, choose “I already have an OTP”. Otherwise check your connection and retry.';
+  }
+  return 'Sign-in request failed (HTTP $status). Refresh the page and retry.';
+}
+
 class AdminUser {
   final String id;
   final String phoneNumber;
@@ -122,18 +148,31 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
     }
   }
 
-  Future<bool> sendOtp(String phone) async {
-    final trimmed = phone.trim();
-    if (trimmed.replaceAll(RegExp(r'\D'), '').length < 10) {
-      state = state.copyWith(error: 'Please enter a valid 10-digit registered admin phone.');
-      return false;
+  String? _phone(String input) {
+    final phone = normalizeAdminPhone(input);
+    if (phone == null) {
+      state = state.copyWith(error: 'Enter a 10-digit Indian mobile number, with or without +91.');
     }
+    return phone;
+  }
+
+  void enterExistingCode(String input) {
+    if (state.isLoading) return;
+    final phone = _phone(input);
+    if (phone == null) return;
+    state = state.copyWith(otpSent: true, pendingPhone: phone, clearError: true);
+  }
+
+  Future<bool> sendOtp(String phone) async {
+    if (state.isLoading || state.otpSent) return false;
+    final trimmed = _phone(phone);
+    if (trimmed == null) return false;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final res = await _client.post('/auth/staff/send-otp', data: {
         'phoneNumber': trimmed,
         'portal': 'ADMIN',
-      });
+      }, options: Options(receiveTimeout: const Duration(seconds: 35)));
       if (res.statusCode == 200 && res.data is Map && res.data['success'] == true) {
         state = state.copyWith(
           isLoading: false,
@@ -142,29 +181,20 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
         );
         return true;
       }
-      state = state.copyWith(
-        isLoading: false,
-        error: 'If this number is registered for staff access, an OTP has been sent.',
-      );
-      return false;
+      state = state.copyWith(isLoading: false, error: 'Unexpected response. Refresh the page and try again.');
     } on DioException catch (e) {
-      if (e.response?.statusCode == 403) {
-        // Uniform response: do not reveal whether the number is registered.
-        state = state.copyWith(isLoading: false, otpSent: true, pendingPhone: trimmed, error: 'If this number is registered for staff access, an OTP has been sent.');
-        return true;
-      }
-      state = state.copyWith(isLoading: false, error: 'Unable to send OTP. Please try again.');
-      return false;
+      state = state.copyWith(isLoading: false, error: adminOtpError(e));
     } catch (_) {
-      state = state.copyWith(isLoading: false, error: 'Unable to send OTP.');
-      return false;
+      state = state.copyWith(isLoading: false, error: 'Could not start sign-in. Refresh the page and try again.');
     }
+    return false;
   }
 
   Future<bool> verifyOtp(String otp) async {
     final phone = state.pendingPhone;
     if (phone == null) return false;
-    if (otp.trim().length < 6) {
+    if (state.isLoading) return false;
+    if (!RegExp(r'^\d{6}$').hasMatch(otp.trim())) {
       state = state.copyWith(error: 'Enter the 6-digit OTP.');
       return false;
     }
@@ -203,8 +233,8 @@ class AdminAuthController extends StateNotifier<AdminAuthState> {
         error: 'Invalid or expired OTP. Please try again.',
       );
       return false;
-    } on DioException catch (_) {
-      state = state.copyWith(isLoading: false, error: 'Invalid or expired OTP. Please try again.');
+    } on DioException catch (e) {
+      state = state.copyWith(isLoading: false, error: adminOtpError(e, verifying: true));
       return false;
     } catch (_) {
       state = state.copyWith(isLoading: false, error: 'Verification failed.');

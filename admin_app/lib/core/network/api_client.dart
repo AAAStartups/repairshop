@@ -79,6 +79,11 @@ class AdminApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          // OTP requests are public. A stale session or unavailable browser
+          // storage must not stop the request or attach an old bearer token.
+          if (options.path == '/auth/staff/send-otp' || options.path == '/auth/staff/verify-otp') {
+            return handler.next(options);
+          }
           final token = await _readToken();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';

@@ -128,15 +128,24 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                                   ref.read(adminAuthProvider.notifier).sendOtp(_phoneCtrl.text);
                                 },
                         ),
+                        TextButton(
+                          onPressed: auth.isLoading ? null : () {
+                            _otpCtrl.clear();
+                            ref.read(adminAuthProvider.notifier).enterExistingCode(_phoneCtrl.text);
+                          },
+                          child: const Text('I already have an OTP'),
+                        ),
                       ] else ...[
                         Text(
-                          'Enter the 6-digit OTP sent to your registered number',
+                          'Enter the latest 6-digit admin OTP. Codes expire after 5 minutes.',
                           style: AppTypography.bodyMedium(dark: isDark),
                         ),
                         const SizedBox(height: 12),
                         TextField(
                           controller: _otpCtrl,
                           keyboardType: TextInputType.number,
+                          autofillHints: const [AutofillHints.oneTimeCode],
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           maxLength: 6,
                           style: AppTypography.mono(
                             dark: isDark,
@@ -163,7 +172,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed: () {
+                          onPressed: auth.isLoading ? null : () {
                             _otpCtrl.clear();
                             ref.read(adminAuthProvider.notifier).resetOtpStep();
                           },

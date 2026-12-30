@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+import 'package:quickfix_admin/features/auth/admin_auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,31 @@ void main() {
     expect(find.textContaining('Fixilex', findRichText: true), findsWidgets);
     expect(find.text('Admin Sign In'), findsOneWidget);
     expect(find.text('Live Operations Command.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '+91 90000 00000');
+    await tester.tap(find.text('I already have an OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verify & Enter Console'), findsOneWidget);
+    expect(find.text('Send OTP to Sign In'), findsNothing);
+    await tester.tap(find.text('Use different phone number'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send OTP to Sign In'), findsOneWidget);
+  });
+
+  test('Admin sign-in accepts Indian number formats and rejects invalid input', () {
+    for (final value in ['9000000000', '+91 90000-00000', '09123456789']) {
+      expect(normalizeAdminPhone(value), isNotNull);
+    }
+    expect(normalizeAdminPhone('9000000000abc'), isNull);
+    expect(normalizeAdminPhone('0000000000'), isNull);
+  });
+
+  test('A timeout offers code recovery and a rate limit reports the wait', () {
+    final opts = RequestOptions(path: '/auth/staff/send-otp');
+    expect(adminOtpError(DioException(requestOptions: opts, type: DioExceptionType.receiveTimeout)),
+        contains('I already have an OTP'));
+    final limited = Response(requestOptions: opts, statusCode: 429,
+      headers: Headers.fromMap({'retry-after': ['45']}));
+    expect(adminOtpError(DioException(requestOptions: opts, response: limited)), contains('45 seconds'));
   });
 
   testWidgets('AdminDashboardScreen renders asymmetric Bento KPIs and order cards', (WidgetTester tester) async {
