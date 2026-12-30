@@ -64,7 +64,7 @@ class RepairServiceModel {
     if (partTier.toUpperCase() == 'COMPATIBLE' && supportsQualityTier) {
       return '90d Grade-A';
     }
-    return warrantyPeriod ?? '180d OEM';
+    return warrantyPeriod ?? 'See service terms';
   }
 
   String get priceDisplay {

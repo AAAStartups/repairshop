@@ -89,8 +89,9 @@ class WarrantyCertificateScreen extends ConsumerWidget {
   Widget _certificate(BuildContext context, Map<String, dynamic> w) {
     final serial = w['serial']?.toString() ?? '';
     final booking = w['bookingNumber']?.toString() ?? orderId;
-    final device = (w['deviceName'] ?? w['device'])?.toString();
+    final device = (w['deviceLabel'] ?? w['deviceName'] ?? w['device'])?.toString();
     final issued = _fmtDate(w['issuedAt']);
+    final items = (w['items'] as List? ?? const []).whereType<Map>();
     final expires = _fmtDate(w['expiresAt']);
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -116,7 +117,11 @@ class WarrantyCertificateScreen extends ConsumerWidget {
               _row(context, 'BOOKING NUMBER', booking),
               if (device != null && device.isNotEmpty) _row(context, 'DEVICE', device),
               if (issued.isNotEmpty) _row(context, 'ISSUED', issued),
-              if (expires.isNotEmpty) _row(context, 'VALID UNTIL', expires),
+              for (final item in items)
+                _row(context, item['title'].toString(),
+                    item['durationDays'] == 0 ? 'No warranty' :
+                    "${item['durationDays']} days · Valid until ${_fmtDate(item['expiresAt'])}"),
+              if (items.isEmpty && expires.isNotEmpty) _row(context, 'VALID UNTIL', expires),
             ],
           ),
         ),

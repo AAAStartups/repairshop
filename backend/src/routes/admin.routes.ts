@@ -291,10 +291,6 @@ const updateOrderStatusSchema = z
     status: z.enum(ALLOWED_ORDER_STATUSES).optional(),
     paymentStatus: z.enum(["PENDING", "PAID", "PARTIAL", "REFUNDED"]).optional(),
     advancePaid: z.number().min(0).optional(),
-    // Required when an admin completes payment (variance is audited).
-    paymentAmount: z.number().min(0).max(1000000).optional(),
-    paymentMethod: z.enum(["CASH", "UPI", "CARD"]).optional(),
-    customerConfirmed: z.boolean().optional(),
   })
   .refine(
     (d) => d.status !== undefined || d.paymentStatus !== undefined || d.advancePaid !== undefined,
@@ -346,13 +342,6 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
         message: "advancePaid cannot exceed the booking total",
       });
     }
-    if (data.paymentAmount !== undefined && data.paymentAmount > booking.totalAmount + 0.01) {
-      return res.status(400).json({
-        success: false,
-        message: "paymentAmount cannot exceed the booking total",
-      });
-    }
-
     if (data.status && data.status !== booking.status) {
       const allowed = ALLOWED_STATUS_TRANSITIONS[booking.status] ?? [];
       if (!allowed.includes(data.status)) {
@@ -363,13 +352,11 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
       }
     }
 
-    const completingPayment =
-      data.status === "PAYMENT_COMPLETED" || data.paymentStatus === "PAID";
-    const effectivePaymentStatus =
-      data.paymentStatus ??
-      (data.status === "PAYMENT_COMPLETED" && booking.paymentStatus === "PENDING"
-        ? "PAID"
-        : undefined);
+    if (data.status === "PAYMENT_COMPLETED" || data.paymentStatus === "PAID") {
+      return res.status(409).json({ success: false,
+        message: "Use Advance Stage after the customer confirms payment." });
+    }
+    const effectivePaymentStatus = data.paymentStatus;
 
     if (
       effectivePaymentStatus &&
@@ -382,24 +369,7 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
       });
     }
 
-    // Completing payment as admin needs the same evidence as technician
-    // advance (amount + method + customer confirmation), unless payment
-    // was already recorded as PAID. Admin variance is allowed but audited.
-    const alreadyPaid = booking.paymentStatus === "PAID" && booking.paymentAmount !== null;
-    if (completingPayment && !alreadyPaid) {
-      const amount = data.paymentAmount ?? data.advancePaid;
-      if (amount === undefined || !data.paymentMethod || data.customerConfirmed !== true) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Payment amount, payment method, and customer confirmation are required to complete payment.",
-        });
-      }
-    }
-
     const now = new Date();
-    const isFirstCompletion =
-      data.status === "PAYMENT_COMPLETED" && booking.status !== "PAYMENT_COMPLETED";
     const outcome = await prisma.$transaction(async (tx) => {
       const result = await tx.booking.updateMany({
         where: { id: booking.id, status: booking.status },
@@ -407,20 +377,6 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
           ...(data.status ? { status: data.status } : {}),
           ...(effectivePaymentStatus ? { paymentStatus: effectivePaymentStatus } : {}),
           ...(data.advancePaid !== undefined ? { advancePaid: data.advancePaid } : {}),
-          ...(completingPayment && !alreadyPaid
-            ? {
-                paymentAmount: data.paymentAmount ?? data.advancePaid,
-                paymentMethod: data.paymentMethod,
-                paymentConfirmedAt: now,
-                advancePaid:
-                  data.advancePaid ??
-                  Math.min(
-                    booking.totalAmount,
-                    booking.advancePaid + (data.paymentAmount ?? 0)
-                  ),
-              }
-            : {}),
-          ...(data.status === "PAYMENT_COMPLETED" ? { completedAt: now } : {}),
           lastActorId: req.user!.userId,
           lastActorRole: req.user!.role,
         },
@@ -437,33 +393,6 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
             metadata: { action: "admin_cancel" } as never,
           },
         });
-      } else if (data.status === "PAYMENT_COMPLETED") {
-        await tx.orderTimelineEvent.updateMany({
-          where: { bookingId: booking.id },
-          data: { isCompleted: true, isCurrent: false },
-        });
-        await tx.orderTimelineEvent.updateMany({
-          where: { bookingId: booking.id, stageIndex: 12 },
-          data: {
-            isCompleted: true,
-            isCurrent: true,
-            timestamp: now,
-            actorId: req.user!.userId,
-            actorRole: req.user!.role,
-            metadata: {
-              action: "admin_payment_completed",
-              paymentAmount: data.paymentAmount ?? data.advancePaid ?? booking.paymentAmount,
-              paymentMethod: data.paymentMethod ?? booking.paymentMethod,
-              customerConfirmed: data.customerConfirmed ?? alreadyPaid,
-            } as never,
-          },
-        });
-        if (isFirstCompletion && booking.assignedTechId) {
-          await tx.technician.update({
-            where: { id: booking.assignedTechId },
-            data: { totalJobs: { increment: 1 } },
-          });
-        }
       } else if (data.status) {
         const target = booking.timelineEvents.find((e) => e.stageCode === data.status);
         if (target) {
@@ -502,7 +431,7 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
     await writeAuditLog({
       actorId: req.user!.userId,
       actorRole: req.user!.role,
-      action: completingPayment ? "admin.order.payment" : "admin.order.status",
+      action: "admin.order.status",
       entity: "Booking",
       entityId: booking.id,
       metadata: {
@@ -511,8 +440,6 @@ adminRouter.patch("/orders/:id/status", async (req: AuthenticatedRequest, res: R
         fromPaymentStatus: booking.paymentStatus,
         toPaymentStatus: effectivePaymentStatus ?? booking.paymentStatus,
         ...(data.advancePaid !== undefined ? { advancePaid: data.advancePaid } : {}),
-        ...(data.paymentAmount !== undefined ? { paymentAmount: data.paymentAmount } : {}),
-        ...(data.paymentMethod ? { paymentMethod: data.paymentMethod } : {}),
       },
     });
 

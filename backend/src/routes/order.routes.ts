@@ -135,6 +135,7 @@ orderRouter.get(
           deviceImages,
           services: b.repairItems.map((r) => r.repairService.title),
           totalAmount: b.totalAmount,
+          amountDue: amountOutstanding(b),
           status: b.status,
           currentStageIndex: stageIdx,
           currentStageCode: currentEvent?.stageCode || "BOOKING_CONFIRMED",
@@ -327,10 +328,6 @@ orderRouter.get("/:id/track", authenticate, trackLimiter, async (req: Authentica
     }
 
     const currentStage = booking.timelineEvents.find((t) => t.isCurrent) || booking.timelineEvents[0];
-    const warrantyDays =
-      booking.repairItems.length > 0
-        ? Math.max(...booking.repairItems.map((r) => r.warrantyDays))
-        : 180;
     const completedAndPaid = isCompletedAndPaid(booking);
 
     return res.json({
@@ -341,7 +338,14 @@ orderRouter.get("/:id/track", authenticate, trackLimiter, async (req: Authentica
         device: `${booking.deviceModel.brand.name} ${booking.deviceModel.name}`,
         totalAmount: booking.totalAmount,
         advancePaid: booking.advancePaid,
+        amountDue: amountOutstanding(booking),
         paymentStatus: booking.paymentStatus,
+        ...(booking.status === "DELIVERED_AND_VERIFIED" && booking.userId === req.user!.userId
+          ? { paymentAcknowledged: Boolean(await prisma.auditLog.findFirst({
+              where: { ...confirmationKey(booking), metadata: { path: ["amount"],
+                equals: amountOutstanding(booking) } },
+              select: { id: true },
+            })) } : {}),
         status: booking.status,
         address: `${booking.address.addressLine1}, ${booking.address.city}`,
         timeSlot: booking.timeSlot,
@@ -375,9 +379,8 @@ orderRouter.get("/:id/track", authenticate, trackLimiter, async (req: Authentica
           ? {
               warrantyCertificate: {
                 serial: warrantySerial(booking),
-                durationDays: warrantyDays,
-                title: `${warrantyDays}-Day Fixilex ${warrantyDays >= 180 ? "Diamond" : "Care"} Warranty`,
-                coverage: "All replaced panels, batteries, and charging boards.",
+                title: "Fixilex repair warranty",
+                coverage: booking.repairItems.map(i => `${i.repairService.title}: ${i.warrantyDays} days`).join(", "),
               },
             }
           : {}),
@@ -403,7 +406,7 @@ orderRouter.get("/:id/warranty", authenticate, trackLimiter, async (req: Authent
       where: { OR: [{ id }, { bookingNumber: id.toUpperCase() }] },
       include: {
         deviceModel: { include: { brand: true } },
-        repairItems: true,
+        repairItems: { include: { repairService: true } },
       },
     });
     if (!booking || (req.user!.role !== "ADMIN" && booking.userId !== req.user!.userId)) {
@@ -416,27 +419,59 @@ orderRouter.get("/:id/warranty", authenticate, trackLimiter, async (req: Authent
         message: "Warranty is not available for this order yet",
       });
     }
-    const warrantyDays =
-      booking.repairItems.length > 0
-        ? Math.max(...booking.repairItems.map((r) => r.warrantyDays))
-        : 180;
     const issuedAt = booking.completedAt ?? booking.paymentConfirmedAt ?? booking.updatedAt;
-    const expiresAt = new Date(issuedAt.getTime() + warrantyDays * 24 * 60 * 60 * 1000);
+    const items = booking.repairItems.map(item => ({
+      title: item.repairService.title,
+      durationDays: item.warrantyDays,
+      expiresAt: new Date(issuedAt.getTime() + item.warrantyDays * 86400000),
+    }));
+    const uniform = items.length > 0 && items.every(i => i.durationDays === items[0].durationDays);
     return res.json({
       success: true,
       warranty: {
         serial: warrantySerial(booking),
         bookingNumber: booking.bookingNumber,
         issuedAt,
-        expiresAt,
+        items,
+        ...(uniform ? { expiresAt: items[0].expiresAt, durationDays: items[0].durationDays } : {}),
         deviceLabel: `${booking.deviceModel.brand.name} ${booking.deviceModel.name}`,
-        durationDays: warrantyDays,
+
       },
     });
   } catch (error) {
     return handleRouteError(res, error, "warranty");
   }
 });
+
+function amountOutstanding(booking: { totalAmount: number; advancePaid: number }) {
+  return Math.max(0, Math.round(booking.totalAmount * 100) - Math.round(booking.advancePaid * 100)) / 100;
+}
+
+const confirmationKey = (booking: { id: string; userId: string }) => ({
+  actorId: booking.userId, actorRole: "CUSTOMER", action: "payment.confirm",
+  entity: "Booking", entityId: booking.id,
+});
+
+orderRouter.post("/:id/confirm-payment", authenticate, requireRole("CUSTOMER"), trackLimiter,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { amount } = z.object({ amount: z.number().nonnegative() }).parse(req.body);
+      const { id } = req.params;
+      const booking = await prisma.booking.findFirst({
+        where: { userId: req.user!.userId, OR: [{ id }, { bookingNumber: id.toUpperCase() }] },
+      });
+      if (!booking) return res.status(404).json({ success: false, message: "Order not found" });
+      if (booking.status !== "DELIVERED_AND_VERIFIED" || !["PENDING", "PARTIAL"].includes(booking.paymentStatus) ||
+          amount !== amountOutstanding(booking)) {
+        return res.status(409).json({ success: false, message: "Refresh the order and check the amount due." });
+      }
+      // Persist the owner's acknowledgement before returning success. Never rely on a staff flag.
+      await prisma.auditLog.create({ data: { ...confirmationKey(booking), metadata: { amount } } });
+      return res.json({ success: true });
+    } catch (error) {
+      return handleRouteError(res, error, "confirm payment");
+    }
+  });
 
 const advanceStageSchema = z.object({
   sealCode: z.string().trim().min(1).max(40).optional(),
@@ -448,14 +483,13 @@ const advanceStageSchema = z.object({
   // Required to enter the final PAYMENT_COMPLETED / PAID stage.
   paymentAmount: z.number().min(0).max(1000000).optional(),
   paymentMethod: z.enum(["CASH", "UPI", "CARD"]).optional(),
-  customerConfirmed: z.boolean().optional(),
 });
 
 // Stage evidence requirements (next stage -> required field):
 //  PICKUP_INSPECTION: checklist/checklistSummary
 //  DEVICE_SEALED: sealId/sealCode
 //  DELIVERED_AND_VERIFIED: checklist/checklistSummary
-//  PAYMENT_COMPLETED: paymentAmount + paymentMethod + customerConfirmed=true
+//  PAYMENT_COMPLETED: paymentAmount + paymentMethod + owner acknowledgement
 const CHECKLIST_REQUIRED_STAGES = new Set(["PICKUP_INSPECTION", "DELIVERED_AND_VERIFIED"]);
 const SEAL_REQUIRED_STAGES = new Set(["DEVICE_SEALED"]);
 
@@ -559,34 +593,32 @@ orderRouter.post(
       }
 
       let paymentAmount: number | null = null;
+      let confirmationId: string | undefined;
       if (isFinalStage) {
         if (
           body.paymentAmount === undefined ||
-          !body.paymentMethod ||
-          body.customerConfirmed !== true
+          !body.paymentMethod
         ) {
           return res.status(400).json({
             success: false,
             message:
-              "Payment amount, payment method, and customer confirmation are required to complete payment.",
+              "Payment amount and method are required to complete payment.",
           });
         }
         paymentAmount = body.paymentAmount;
-        const amountDue = Math.max(0, booking.totalAmount - booking.advancePaid);
-        // Technicians must collect exactly the amount due; only ADMIN may
-        // record a variance (audited below).
-        if (req.user!.role !== "ADMIN" && Math.abs(paymentAmount - amountDue) > 0.01) {
-          return res.status(400).json({
-            success: false,
-            message: "Payment amount must equal the amount due. Contact operations for any variance.",
-          });
+        const amountDue = amountOutstanding(booking);
+        if (!["PENDING", "PARTIAL"].includes(booking.paymentStatus) || paymentAmount !== amountDue) {
+          return res.status(400).json({ success: false, message: "Payment must equal the amount due." });
         }
-        if (paymentAmount > booking.totalAmount + 0.01) {
-          return res.status(400).json({
-            success: false,
-            message: "Payment amount cannot exceed the booking total.",
-          });
+        const confirmation = await prisma.auditLog.findFirst({
+          where: { ...confirmationKey(booking), metadata: { path: ["amount"], equals: paymentAmount } },
+          select: { id: true },
+        });
+        if (!confirmation) {
+          return res.status(409).json({ success: false,
+            message: "Ask the customer to confirm payment and handover on their tracking screen first." });
         }
+        confirmationId = confirmation.id;
       }
 
       const verificationParts = [
@@ -610,6 +642,8 @@ orderRouter.post(
           where: {
             id: booking.id,
             status: booking.status,
+            paymentStatus: booking.paymentStatus,
+            advancePaid: booking.advancePaid,
             ...(req.user!.role === "TECHNICIAN" ? { assignedTechId: myTech!.id } : {}),
           },
           data: {
@@ -654,7 +688,7 @@ orderRouter.post(
                 ? {
                     paymentAmount,
                     paymentMethod: body.paymentMethod,
-                    customerConfirmed: true,
+                    customerConfirmationId: confirmationId,
                   }
                 : {}),
             } as never,

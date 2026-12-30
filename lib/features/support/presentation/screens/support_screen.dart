@@ -34,7 +34,7 @@ class SupportScreen extends StatelessWidget {
       'a': 'Most common repairs (display, battery, charging ports) are completed within 2 to 4 hours. Logic board chip-level diagnostics take 24 to 48 hours with live status updates at every stage.',
     },
     {
-      'q': 'What is covered under the 180-Day Fixilex Guarantee?',
+      'q': 'What is covered under the Fixilex Guarantee?',
       'a': 'All replacement parts installed by Fixilex carry up to a 180-day guarantee against manufacturing defects, touch responsiveness issues, or premature degradation at zero cost.',
     },
     {

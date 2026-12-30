@@ -50,13 +50,22 @@ class TrackingRepository {
     return null;
   }
 
+  Future<bool> confirmPayment(String id, num amount) async {
+    try {
+      final res = await _client.post('/orders/${Uri.encodeComponent(id)}/confirm-payment',
+          data: {'amount': amount});
+      return res.data['success'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> advanceStage(
     String orderId, {
     String? sealCode,
     String? checklistSummary,
     double? paymentAmount,
     String? paymentMethod,
-    bool? customerConfirmed,
   }) async {
     try {
       final res = await _client.post(
@@ -67,7 +76,6 @@ class TrackingRepository {
             'checklistSummary': checklistSummary.trim(),
           if (paymentAmount != null) 'paymentAmount': paymentAmount,
           if (paymentMethod != null) 'paymentMethod': paymentMethod,
-          if (customerConfirmed != null) 'customerConfirmed': customerConfirmed,
         },
       );
       return res.statusCode == 200 && res.data['success'] == true;

@@ -155,7 +155,7 @@ class _RepairSelectionScreenState extends ConsumerState<RepairSelectionScreen> {
                             children: [
                               _SpecBadgeRow(
                                 icon: Icons.verified_user_outlined,
-                                text: '180-Day Part & Labor Warranty',
+                                text: 'Warranty by repair',
                                 isDark: isDark,
                               ),
                               _SpecBadgeRow(
@@ -476,7 +476,7 @@ class _PartTierSelector extends StatelessWidget {
           Expanded(
             child: _TierOptionTile(
               title: 'OEM Original',
-              subtitle: '180d Warranty',
+              subtitle: 'Service terms',
               selected: isOem,
               isDark: isDark,
               onTap: () => onSelect('OEM'),

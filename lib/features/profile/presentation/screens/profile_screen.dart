@@ -481,7 +481,7 @@ class ProfileScreen extends ConsumerWidget {
       {'id': 'personal', 'icon': Icons.person_outline_rounded, 'title': 'Edit Member Profile', 'badge': null},
       {'id': 'addresses', 'icon': Icons.bookmark_outline_rounded, 'title': 'Saved Pickup Addresses', 'badge': '${savedAddresses.length}'},
       {'id': 'orders', 'icon': Icons.receipt_long_rounded, 'title': 'Invoices & Repair History', 'badge': '${bookings.length}'},
-      {'id': 'warranty', 'icon': Icons.verified_user_outlined, 'title': '180-Day Warranty Policy', 'badge': 'Active'},
+      {'id': 'warranty', 'icon': Icons.verified_user_outlined, 'title': 'Warranty Policy', 'badge': 'Active'},
       {'id': 'support', 'icon': Icons.headset_mic_rounded, 'title': 'Dedicated Concierge Support', 'badge': '24/7 Priority'},
       {'id': 'security', 'icon': Icons.security_rounded, 'title': 'Data Privacy & Zero-Wipe Security', 'badge': null},
       {'id': 'terms', 'icon': Icons.description_outlined, 'title': 'Terms of Service', 'badge': null},
@@ -705,7 +705,7 @@ class ProfileScreen extends ConsumerWidget {
                                   case 'warranty':
                                     _showInfoSheet(
                                       context,
-                                      title: '180-Day Fixilex Warranty',
+                                      title: 'Fixilex Warranty',
                                       body: 'Every replacement component is protected for up to 180 days against manufacturing defects and touch calibration failures with free doorstep pickup.',
                                     );
                                     break;

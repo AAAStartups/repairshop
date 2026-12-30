@@ -277,17 +277,6 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
       });
     }
 
-    // Per-user active-booking cap (fake-booking / dispatch spam control).
-    const activeCount = await prisma.booking.count({
-      where: { userId, status: { notIn: ACTIVE_STATUSES_EXCLUDED } },
-    });
-    if (activeCount >= MAX_ACTIVE_BOOKINGS_PER_USER) {
-      return res.status(409).json({
-        success: false,
-        message: `You already have ${MAX_ACTIVE_BOOKINGS_PER_USER} active bookings. Please complete or cancel one before booking again.`,
-      });
-    }
-
     const uniqueRepairIds = Array.from(new Set(data.repairServiceIds));
 
     const device = await prisma.deviceModel.findFirst({
@@ -331,40 +320,38 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
     });
 
     const totalAmount = pricedRepairs.reduce((acc, curr) => acc + curr.priceAtBooking, 0);
-    const tierNote =
-      data.partTier === "COMPATIBLE"
-        ? "Grade-A Compatible Parts (90-Day Warranty)"
-        : "OEM Original Parts (180-Day Warranty)";
-    const combinedNotes = [data.problemNotes?.trim(), tierNote]
-      .filter((p) => p && p.length > 0)
-      .join(" | ");
-
-    // Load-aware assignment: least active jobs first, rating as tie-break.
-    // If no active technician exists the booking stays unassigned for claim.
-    const candidates = await prisma.technician.findMany({
-      where: { isActive: true },
-      take: 100,
-      select: {
-        id: true,
-        fullName: true,
-        rating: true,
-        _count: {
-          select: {
-            bookings: { where: { status: { notIn: ACTIVE_STATUSES_EXCLUDED } } },
-          },
-        },
-      },
-    });
-    candidates.sort(
-      (a, b) => a._count.bookings - b._count.bookings || b.rating - a.rating
-    );
-    const technician = candidates[0] ?? null;
+    const tierNote = pricedRepairs.map(({ repair, warrantyDays }) =>
+      `${repair.title}: ${warrantyDays} days`
+    ).join(", ");
+    const combinedNotes = [data.problemNotes?.trim(), `${data.partTier} request. Warranty: ${tierNote}`]
+      .filter(Boolean).join(" | ");
 
     let createdBooking: any = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const bookingNumber = generateBookingNumber();
       try {
         createdBooking = await prisma.$transaction(async (tx) => {
+          // Serialize submissions for one customer before reading the active count.
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+          if (clientRequestId) {
+            const existing = await tx.booking.findFirst({
+              where: { userId, clientRequestId }, include: bookingInclude,
+            });
+            if (existing) return { replay: existing };
+          }
+          const count = await tx.booking.count({
+            where: { userId, status: { notIn: ACTIVE_STATUSES_EXCLUDED } },
+          });
+          if (count >= MAX_ACTIVE_BOOKINGS_PER_USER) return null;
+
+          const [technician] = await tx.$queryRaw<{ id: string; fullName: string }[]>`
+            SELECT t.id, t."fullName" FROM "Technician" t
+            LEFT JOIN "Booking" b ON b."assignedTechId" = t.id
+              AND b.status NOT IN ('CANCELLED', 'PAYMENT_COMPLETED')
+            WHERE t."isActive"
+            GROUP BY t.id
+            ORDER BY count(b.id), t.rating DESC, t.id
+            LIMIT 1`;
           const address = await tx.address.create({
             data: {
               userId,
@@ -425,6 +412,14 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
             include: bookingInclude,
           });
         });
+        if (!createdBooking) {
+          return res.status(409).json({ success: false,
+            message: `You already have ${MAX_ACTIVE_BOOKINGS_PER_USER} active bookings. Complete or cancel one first.` });
+        }
+        if (createdBooking.replay) {
+          return res.status(200).json({ success: true, message: "Booking already created",
+            booking: formatCreatedBooking(createdBooking.replay) });
+        }
         break;
       } catch (err: any) {
         if (err?.code === "P2002") {
@@ -455,7 +450,7 @@ bookingRouter.post("/", authenticate, bookingCreateLimiter, async (req: Authenti
       action: "booking.create",
       entity: "Booking",
       entityId: createdBooking.id,
-      metadata: { assigned: Boolean(technician), totalAmount },
+      metadata: { assigned: Boolean(createdBooking.assignedTechId), totalAmount },
     });
 
     return res.status(201).json({

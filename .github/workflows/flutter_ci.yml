@@ -26,10 +26,7 @@
 name: Fixilex Multi-App CI
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
+  workflow_call:
   pull_request:
     branches: [main]
     paths-ignore:
@@ -78,6 +75,18 @@ jobs:
     name: Backend Typecheck, Prisma, Audit & Worker Dry-Run
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: fixilex_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d fixilex_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: ./backend
@@ -114,10 +123,11 @@ jobs:
       - name: TypeScript Compile Check
         run: npm run build
 
-      # Runs backend tests as soon as a test script exists in package.json;
-      # a no-op until then (backend tests are a release-checklist item).
-      - name: Backend Tests (if present)
-        run: npm test --if-present
+      - name: Backend unit and PostgreSQL integration tests
+        run: |
+          npm test
+          npx prisma db push --skip-generate
+          node --test integration/orders.test.mjs
 
       - name: Cloudflare Worker Bundle Dry-Run (wrangler pinned exactly)
         run: |
@@ -145,7 +155,7 @@ jobs:
           cache: true
 
       - name: Install Dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze Code
         run: flutter analyze --no-fatal-infos
@@ -193,7 +203,7 @@ jobs:
           cache-key: flutter-:${{ runner.os }}:-${{ matrix.app.slug }}-:${{ hashFiles('**/pubspec.lock') }}
 
       - name: Install Dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze Code
         run: flutter analyze --no-fatal-infos

@@ -457,16 +457,45 @@ void main() {
               'bookingNumber': 'QF-89421',
               'deviceName': 'iPhone 16 Pro',
               'issuedAt': '2026-12-20T10:00:00Z',
-              'expiresAt': '2027-06-18T10:00:00Z',
+              'items': [
+                {'title': 'Water damage', 'durationDays': 60, 'expiresAt': '2027-02-18T10:00:00Z'},
+                {'title': 'Screen', 'durationDays': 180, 'expiresAt': '2027-06-18T10:00:00Z'},
+              ],
             },
           ),
         ],
       );
       expect(find.text('Fixilex Warranty Certificate'), findsOneWidget);
       expect(find.text('Server verified'), findsOneWidget);
+      expect(find.textContaining('60 days · Valid until'), findsOneWidget);
+      expect(find.textContaining('180 days · Valid until'), findsOneWidget);
       expect(find.text('FXW-QF-89421-ABCD1234'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Copy Serial'), 200);
       expect(find.text('Copy Serial'), findsOneWidget);
+    });
+
+    testWidgets('Delivered order requests explicit customer acknowledgement', (tester) async {
+      await pumpAndVerifyScreenA11y(
+        tester,
+        const RepairTrackingScreen(orderId: 'QF-89421'),
+        overrides: [
+          orderTrackingProvider('QF-89421').overrideWith((ref) async => {
+            'status': 'DELIVERED_AND_VERIFIED',
+            'currentStageIndex': 11,
+            'amountDue': 123.45,
+          }),
+        ],
+      );
+      final confirm = find.text('Confirm payment and return');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('₹123.45'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(confirm, findsOneWidget);
     });
 
     testWidgets('RepairTrackingScreen 4-phase lifecycle passes WCAG guidelines', (tester) async {

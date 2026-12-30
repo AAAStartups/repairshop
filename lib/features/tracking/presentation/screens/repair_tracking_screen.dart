@@ -115,8 +115,7 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
       final status = (current?['status'] ?? '').toString().toUpperCase();
       if (stage < 12 &&
           status != 'CANCELLED' &&
-          status != 'PAYMENT_COMPLETED' &&
-          status != 'DELIVERED_AND_VERIFIED') {
+          status != 'PAYMENT_COMPLETED') {
         ref.invalidate(orderTrackingProvider(widget.orderId));
         if (mounted) setState(() => _lastSynced = DateTime.now());
       }
@@ -263,10 +262,11 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
     final statusUpper = (order['status'] ?? '').toString().toUpperCase();
     final isCancelled = statusUpper == 'CANCELLED';
     final isCompleted = statusUpper == 'PAYMENT_COMPLETED' ||
-        statusUpper == 'DELIVERED_AND_VERIFIED' ||
         statusUpper == 'DELIVERED' ||
         statusUpper == 'COMPLETED';
     final paymentStatus = (order['paymentStatus'] ?? 'PENDING').toString().toUpperCase();
+    final due = order['amountDue'] as num? ?? ((order['totalAmount'] as num? ?? 0) -
+        (order['advancePaid'] as num? ?? 0)).clamp(0, double.infinity);
     final amountNum = (order['totalAmount'] as num?)?.toInt() ?? 0;
     final totalAmount = amountNum > 0 ? '₹$amountNum' : 'Quote Pending';
     final device = (order['device'] ?? order['deviceName'] ?? 'Device').toString();
@@ -458,51 +458,63 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const ExcludeSemantics(
-                              child: Icon(Icons.phone_iphone_rounded, color: AppColors.accent, size: 18),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                device,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontFamily: 'SpaceGrotesk',
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                            Row(
+                              children: [
+                                const ExcludeSemantics(
+                                  child: Icon(Icons.phone_iphone_rounded, color: AppColors.accent, size: 18),
                                 ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                              margin: const EdgeInsets.only(right: 8),
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
-                              ),
-                              child: Text(
-                                paymentStatus == 'PAID' ? 'PAID' : 'PAY POST-CHECK',
-                                style: const TextStyle(
-                                  fontFamily: 'SpaceMono',
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.accent,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    device,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                            Text(
-                              totalAmount,
-                              style: const TextStyle(
-                                fontFamily: 'SpaceMono',
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  margin: const EdgeInsets.only(right: 8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accent.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.45)),
+                                  ),
+                                  child: Text(
+                                    paymentStatus == 'PAID' ? 'PAID' : 'PAY POST-CHECK',
+                                    style: const TextStyle(
+                                      fontFamily: 'SpaceMono',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.accent,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  totalAmount,
+                                  style: const TextStyle(
+                                    fontFamily: 'SpaceMono',
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -599,6 +611,37 @@ class _RepairTrackingScreenState extends ConsumerState<RepairTrackingScreen>
 
               const SizedBox(height: 14),
 
+              if (statusUpper == 'DELIVERED_AND_VERIFIED') ...[
+                if (order['paymentAcknowledged'] == true)
+                  const Text('Payment confirmed. Waiting for staff to close the order.')
+                else
+                  QFButton(
+                    label: 'Confirm payment and return',
+                    onPressed: () async {
+                      final accepted = await showDialog<bool>(
+                        context: context,
+                        builder: (dialog) => AlertDialog(
+                          title: const Text('Confirm handover'),
+                          content: Text('Only confirm if you received your device and paid ₹${due.toStringAsFixed(2)} for order ${widget.orderId}.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+                            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('I confirm')),
+                          ],
+                        ),
+                      );
+                      if (!mounted || accepted != true) return;
+                      final ok = await ref.read(trackingRepositoryProvider).confirmPayment(widget.orderId, due);
+                      if (!mounted) return;
+                      ref.invalidate(orderTrackingProvider(widget.orderId));
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Confirmation failed. Check the order and retry.')),
+                        );
+                      }
+                    },
+                  ),
+                const SizedBox(height: 14),
+              ],
               // Customer Action Bar
               if (isCancelled)
                 Row(

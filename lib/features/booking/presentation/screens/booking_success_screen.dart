@@ -123,7 +123,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> with Single
                         const SizedBox(height: 14),
                         const _InfoRow(label: 'Advance Payment', value: '₹0 (Pay after repair)'),
                         const SizedBox(height: 14),
-                        const _InfoRow(label: 'Warranty Protection', value: '180 Days Included'),
+                        const _InfoRow(label: 'Warranty Protection', value: 'Varies by repair'),
                       ],
                     ),
                   ),

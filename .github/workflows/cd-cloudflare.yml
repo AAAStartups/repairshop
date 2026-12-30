@@ -24,6 +24,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/flutter_ci.yml
+
   changes:
     name: Detect Changed Services
     runs-on: ubuntu-latest
@@ -60,7 +63,7 @@ jobs:
 
   deploy-backend:
     name: Deploy API Worker (kaptonlab-api)
-    needs: changes
+    needs: [changes, verify]
     if: >-
       (github.event_name == 'push' && needs.changes.outputs.backend == 'true') ||
       (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'backend'))
@@ -107,7 +110,7 @@ jobs:
 
   deploy-customer-web:
     name: Deploy Customer App (kaptonlab.pages.dev)
-    needs: changes
+    needs: [changes, verify]
     if: >-
       (github.event_name == 'push' && needs.changes.outputs.customer == 'true') ||
       (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'customer'))
@@ -136,7 +139,7 @@ jobs:
 
       - name: Test & Build Customer Web Wasm
         run: |
-          flutter pub get
+          flutter pub get --enforce-lockfile
           flutter test --no-pub
           flutter build web --release --wasm --base-href / --no-pub
 
@@ -153,7 +156,7 @@ jobs:
 
   deploy-tech-web:
     name: Deploy Technician App (kaptonlab-pro.pages.dev)
-    needs: changes
+    needs: [changes, verify]
     if: >-
       (github.event_name == 'push' && needs.changes.outputs.technician == 'true') ||
       (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'technician'))
@@ -184,7 +187,7 @@ jobs:
       - name: Build Technician Web
         working-directory: ./technician_app
         run: |
-          flutter pub get
+          flutter pub get --enforce-lockfile
           flutter analyze --no-fatal-infos
           flutter build web --release --base-href / --no-pub
 
@@ -201,7 +204,7 @@ jobs:
 
   deploy-admin-web:
     name: Deploy Admin Console (kaptonlab-ops.pages.dev)
-    needs: changes
+    needs: [changes, verify]
     if: >-
       (github.event_name == 'push' && needs.changes.outputs.admin == 'true') ||
       (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'admin'))
@@ -232,7 +235,7 @@ jobs:
       - name: Build Admin Web
         working-directory: ./admin_app
         run: |
-          flutter pub get
+          flutter pub get --enforce-lockfile
           flutter analyze --no-fatal-infos
           flutter build web --release --base-href / --no-pub
 

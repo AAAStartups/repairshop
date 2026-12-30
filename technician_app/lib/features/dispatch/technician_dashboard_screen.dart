@@ -88,7 +88,6 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
     String? checklistSummary,
     double? paymentAmount,
     String? paymentMethod,
-    bool? customerConfirmed,
   }) async {
     if (_advancingIds.contains(bookingNumber)) return;
     setState(() => _advancingIds.add(bookingNumber));
@@ -102,7 +101,6 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
             'checklistSummary': checklistSummary.trim(),
           if (paymentAmount != null) 'paymentAmount': paymentAmount,
           if (paymentMethod != null) 'paymentMethod': paymentMethod,
-          if (customerConfirmed != null) 'customerConfirmed': customerConfirmed,
         },
       );
       if (mounted) {
@@ -129,7 +127,9 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not advance stage. Check connection.'), backgroundColor: AppColors.error),
+          SnackBar(content: Text(paymentAmount == null
+              ? 'Could not advance stage. Check connection.'
+              : 'Payment was not recorded. Check customer confirmation and refresh.'), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -253,14 +253,13 @@ class _TechnicianDashboardScreenState extends ConsumerState<TechnicianDashboardS
                             job: job,
                             isAdvancing: _advancingIds.contains(bn),
                             onClaim: () => _claimJob(bn),
-                            onAdvance: ({sealCode, checklistSummary, paymentAmount, paymentMethod, customerConfirmed}) =>
+                            onAdvance: ({sealCode, checklistSummary, paymentAmount, paymentMethod}) =>
                                 _advanceStage(
                               bn,
                               sealCode: sealCode,
                               checklistSummary: checklistSummary,
                               paymentAmount: paymentAmount,
                               paymentMethod: paymentMethod,
-                              customerConfirmed: customerConfirmed,
                             ),
                           );
                         }).toList(),
@@ -502,7 +501,6 @@ class _DispatchJobCard extends StatefulWidget {
     String? checklistSummary,
     double? paymentAmount,
     String? paymentMethod,
-    bool? customerConfirmed,
   }) onAdvance;
   final Future<void> Function() onClaim;
 
@@ -541,16 +539,15 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
     super.dispose();
   }
 
-  Future<({double amount, String method})?> _confirmFinalPayment(int total) async {
-    final amountCtrl = TextEditingController(text: total > 0 ? '$total' : '');
+  Future<({double amount, String method})?> _confirmFinalPayment(num total) async {
     var method = 'UPI';
     var confirmed = false;
     final result = await showDialog<({double amount, String method})>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
-          final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
-          final canSubmit = confirmed && amount > 0;
+          final amount = total.toDouble();
+          final canSubmit = confirmed;
           return AlertDialog(
             title: const Text('Confirm payment'),
             content: Column(
@@ -559,15 +556,10 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               children: [
                 const Text('Collect payment from the customer, then confirm.'),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Payment amount (₹)'),
-                  onChanged: (_) => setLocal(() {}),
-                ),
+                Text('Amount due: ₹${total.toStringAsFixed(2)}'),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: method,
+                  initialValue: method,
                   decoration: const InputDecoration(labelText: 'Payment method'),
                   items: const [
                     DropdownMenuItem(value: 'CASH', child: Text('Cash')),
@@ -580,7 +572,7 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
                   contentPadding: EdgeInsets.zero,
                   value: confirmed,
                   onChanged: (v) => setLocal(() => confirmed = v ?? false),
-                  title: const Text('Customer confirmed payment & handover'),
+                  title: const Text('I received payment and returned the device. The customer must also confirm in the tracking app.'),
                 ),
               ],
             ),
@@ -597,7 +589,6 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
         },
       ),
     );
-    amountCtrl.dispose();
     return result;
   }
 
@@ -638,8 +629,9 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
     final services = (job['services'] as List?)?.join(' + ') ?? 'Repair';
     final notes = job['problemNotes']?.toString();
     final timeline = (job['timeline'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-    final needsSeal = stageIdx == 5;
-    final needsChecklist = stageIdx == 4 || stageIdx == 9;
+    // Evidence is submitted when entering the next stage.
+    final needsSeal = stageIdx == 4;
+    final needsChecklist = stageIdx == 3 || stageIdx == 10;
 
     return QFBentoTile(
       tone: QFBentoTone.elevated,
@@ -823,6 +815,8 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
             const SizedBox(height: 12),
             TextField(
               controller: _sealCtrl,
+              maxLength: 40,
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Tamper-Proof Pouch Seal Code',
                 hintText: 'e.g. SEAL-BLR-8821',
@@ -872,7 +866,9 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
               label: 'Advance → $nextStageTitle',
               variant: QFButtonVariant.accent,
               isLoading: widget.isAdvancing,
-              onPressed: widget.isAdvancing
+              onPressed: widget.isAdvancing ||
+                      (needsSeal && _sealCtrl.text.trim().isEmpty) ||
+                      (needsChecklist && !_checks.every((checked) => checked))
                   ? null
                   : () async {
                       HapticFeedback.mediumImpact();
@@ -880,20 +876,17 @@ class _DispatchJobCardState extends State<_DispatchJobCard> {
                       final isFinalStage = stageIdx >= 11;
                       double? paymentAmount;
                       String? paymentMethod;
-                      bool? customerConfirmed;
                       if (isFinalStage) {
-                        final payment = await _confirmFinalPayment(amount);
+                        final payment = await _confirmFinalPayment((job['amountDue'] as num?) ?? amount);
                         if (payment == null) return;
                         paymentAmount = payment.amount;
                         paymentMethod = payment.method;
-                        customerConfirmed = true;
                       }
                       await widget.onAdvance(
-                        sealCode: _sealCtrl.text,
+                        sealCode: needsSeal ? _sealCtrl.text.trim() : null,
                         checklistSummary: needsChecklist ? '$count/3 QC verified' : null,
                         paymentAmount: paymentAmount,
                         paymentMethod: paymentMethod,
-                        customerConfirmed: customerConfirmed,
                       );
                     },
             ),

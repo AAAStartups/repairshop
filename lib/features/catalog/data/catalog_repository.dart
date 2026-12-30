@@ -153,12 +153,9 @@ class CatalogRepository {
   }
 
   String _formatWarrantyPeriod(dynamic rawDays) {
-    final days = (rawDays as num?)?.toInt() ?? 180;
+    if (rawDays is! num) return 'See service terms';
+    final days = rawDays.toInt();
     if (days <= 0) return 'No part warranty';
-    if (days >= 30 && days % 30 == 0) {
-      final months = days ~/ 30;
-      return '$months ${months == 1 ? 'month' : 'months'}';
-    }
     return '$days days';
   }
 

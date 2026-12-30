@@ -134,7 +134,7 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'OEM CERTIFIED • 180-DAY FIXILEX WARRANTY',
+                        'COVERAGE VARIES BY REPAIR',
                         style: TextStyle(
                           fontFamily: 'SpaceMono',
                           fontSize: 11,
@@ -210,8 +210,8 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                                     ),
                                     child: Text(
                                       draft.partTier == 'COMPATIBLE'
-                                          ? 'GRADE-A COMPATIBLE • 90-DAY WARRANTY'
-                                          : 'OEM ORIGINAL • 180-DAY WARRANTY',
+                                          ? 'GRADE-A COMPATIBLE'
+                                          : 'OEM ORIGINAL',
                                       style: AppTypography.mono(
                                         dark: isDark,
                                         color: context.qfAccentText,
@@ -423,7 +423,7 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
                         ),
                         const SizedBox(height: 8),
                         _BillRow(
-                          label: '180-Day Protection Warranty',
+                          label: 'Repair-specific coverage',
                           value: 'INCLUDED',
                           valueColor: context.qfAccentText,
                         ),

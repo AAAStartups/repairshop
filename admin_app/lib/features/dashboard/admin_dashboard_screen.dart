@@ -277,31 +277,52 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Future<void> _advanceOrder(Map<String, dynamic> o) async {
     final stageIdx = (o['currentStageIndex'] as num?)?.toInt() ?? 1;
-    Map<String, dynamic>? payment;
+    Map<String, dynamic>? evidence;
+    if (stageIdx == 3 || stageIdx == 4 || stageIdx == 10) {
+      final seal = stageIdx == 4;
+      var value = '';
+      final input = await showDialog<String>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            title: Text(seal ? 'Record seal' : 'Record inspection'),
+            content: TextField(
+              maxLength: seal ? 40 : 500,
+              decoration: InputDecoration(labelText: seal ? 'Pouch seal code' : 'Checklist summary'),
+              onChanged: (text) => update(() => value = text.trim()),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: value.isEmpty ? null : () => Navigator.pop(dialog, value),
+                child: const Text('Advance'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || input == null) return;
+      evidence = {if (seal) 'sealCode': input else 'checklistSummary': input};
+    }
     if (stageIdx >= 11) {
-      final total = ((o['totalAmount'] as num?) ?? 0).toDouble();
-      final amountCtrl = TextEditingController(text: total > 0 ? total.toInt().toString() : '');
+      final total = ((((o['totalAmount'] as num?) ?? 0) * 100).round() -
+          (((o['advancePaid'] as num?) ?? 0) * 100).round()) / 100;
       var method = 'UPI';
       var confirmed = false;
-      payment = await showDialog<Map<String, dynamic>>(
+      evidence = await showDialog<Map<String, dynamic>>(
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setLocal) {
-            final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+            final amount = total.toDouble();
             return AlertDialog(
               title: const Text('Confirm payment'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextField(
-                    controller: amountCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Payment amount (₹)'),
-                    onChanged: (_) => setLocal(() {}),
-                  ),
+                  Text('Amount due: ₹${total.toStringAsFixed(2)}'),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: method,
+                    initialValue: method,
                     decoration: const InputDecoration(labelText: 'Payment method'),
                     items: const [
                       DropdownMenuItem(value: 'CASH', child: Text('Cash')),
@@ -314,18 +335,17 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     contentPadding: EdgeInsets.zero,
                     value: confirmed,
                     onChanged: (v) => setLocal(() => confirmed = v ?? false),
-                    title: const Text('Customer confirmed payment & handover'),
+                    title: const Text('I received payment and returned the device. The customer must also confirm in the tracking app.'),
                   ),
                 ],
               ),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
-                  onPressed: (confirmed && amount > 0)
+                  onPressed: (confirmed)
                       ? () => Navigator.pop(ctx, {
                             'paymentAmount': amount,
                             'paymentMethod': method,
-                            'customerConfirmed': true,
                           })
                       : null,
                   child: const Text('Mark Paid & Complete'),
@@ -335,13 +355,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           },
         ),
       );
-      amountCtrl.dispose();
-      if (payment == null) return;
+      if (!mounted || evidence == null) return;
     }
     await _runAdminRequest(
       () => ref.read(adminApiClientProvider).post(
             '/orders/${o['bookingNumber']}/advance-stage',
-            data: payment,
+            data: evidence,
           ),
       successMessage: 'Advanced #${o['bookingNumber']}',
       errorPrefix: 'Could not advance stage',
@@ -718,7 +737,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 spacing: 12,
                 children: orders.map((o) {
                   final tech = o['technician'] as Map<String, dynamic>?;
-                  final isPaid = o['paymentStatus'] == 'PAID';
                   final isCancelled = o['status'] == 'CANCELLED';
                   final isCompleted = o['status'] == 'PAYMENT_COMPLETED';
                   final stageIdx = (o['currentStageIndex'] as num?)?.toInt() ?? 1;
@@ -854,16 +872,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 },
                                 icon: const Icon(Icons.fast_forward_rounded, size: 16),
                                 label: const Text('Advance Stage'),
-                              ),
-                            if (!isPaid && !isCancelled)
-                              OutlinedButton.icon(
-                                onPressed: () => _updateOrderStatus(
-                                  o,
-                                  paymentStatus: 'PAID',
-                                  advancePaid: ((o['totalAmount'] as num?) ?? 0).toDouble(),
-                                ),
-                                icon: const Icon(Icons.payments_rounded, size: 16),
-                                label: const Text('Mark Paid'),
                               ),
                             if (!isCancelled && !isCompleted)
                               TextButton.icon(

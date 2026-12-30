@@ -295,7 +295,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             border: Border.all(color: context.qfBorder),
                           ),
                           child: Text(
-                            '₹0 Advance • 180-Day Warranty',
+                            '₹0 Advance • Warranty by repair',
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
@@ -1048,7 +1048,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             tone: QFBentoTone.elevated,
             borderRadius: 16,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-            child: _GuaranteeColumn(title: '180 Days', subtitle: 'Parts warranty', isDark: isDark),
+            child: _GuaranteeColumn(title: 'Up to 180d', subtitle: 'Parts warranty', isDark: isDark),
           ),
         ),
         const SizedBox(width: 10),
