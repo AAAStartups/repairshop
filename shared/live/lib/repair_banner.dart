@@ -8,7 +8,9 @@ class RepairBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth > 600;
-        final art = box.maxWidth * (wide ? 0.36 : .31);
+        final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
+        final art =
+            largeText && !wide ? 0.0 : box.maxWidth * (wide ? 0.36 : .31);
         return Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -16,15 +18,16 @@ class RepairBanner extends StatelessWidget {
                 gradient: const LinearGradient(
                     colors: [Color(0xff121318), Color(0xff24262d)])),
             child: Stack(alignment: Alignment.centerRight, children: [
-              Positioned(
-                  right: 0,
-                  width: art,
-                  top: 0,
-                  bottom: 0,
-                  child: const CustomPaint(painter: _Assembly())),
+              if (art > 0)
+                Positioned(
+                    right: 0,
+                    width: art,
+                    top: 0,
+                    bottom: 0,
+                    child: const CustomPaint(painter: _Assembly())),
               Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      wide ? 36 : 20, wide ? 34 : 24, art, wide ? 34 : 24),
+                  padding: EdgeInsets.fromLTRB(wide ? 36 : 20, wide ? 34 : 24,
+                      art == 0 ? 20 : art, wide ? 34 : 24),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

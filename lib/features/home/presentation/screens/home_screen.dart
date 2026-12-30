@@ -1006,14 +1006,12 @@ class _HoverTileSurface extends StatefulWidget {
   final double borderRadius;
   final EdgeInsetsGeometry padding;
   final BoxConstraints? constraints;
-  final Color? backgroundColor;
 
   const _HoverTileSurface({
     required this.child,
     this.borderRadius = 16,
     this.padding = const EdgeInsets.all(14),
     this.constraints,
-    this.backgroundColor,
   });
 
   @override
@@ -1044,7 +1042,7 @@ class _HoverTileSurfaceState extends State<_HoverTileSurface> {
         constraints: widget.constraints,
         padding: widget.padding,
         decoration: BoxDecoration(
-          color: widget.backgroundColor ?? context.qfCard,
+          color: context.qfCard,
           borderRadius: BorderRadius.circular(widget.borderRadius),
           border: Border.all(
             color: _hovered
