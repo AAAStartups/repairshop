@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
@@ -53,11 +54,11 @@ Page<void> _qfPage(
 }
 
 final appRouter = GoRouter(
-  initialLocation: '/splash',
+  initialLocation: kIsWeb ? '/home' : '/splash',
   routes: [
     GoRoute(
       path: '/',
-      redirect: (_, __) => '/splash',
+      redirect: (_, __) => kIsWeb ? '/home' : '/splash',
     ),
     GoRoute(
       path: '/splash',

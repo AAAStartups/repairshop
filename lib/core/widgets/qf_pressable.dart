@@ -32,7 +32,8 @@ class QFPressable extends StatefulWidget {
   State<QFPressable> createState() => _QFPressableState();
 }
 
-class _QFPressableState extends State<QFPressable> with SingleTickerProviderStateMixin {
+class _QFPressableState extends State<QFPressable>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   bool _isFocused = false;
@@ -43,6 +44,7 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
     _controller = AnimationController(
       vsync: this,
       duration: widget.duration,
+      reverseDuration: const Duration(milliseconds: 165),
       lowerBound: 0.0,
       upperBound: 1.0,
     );
@@ -60,11 +62,14 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
 
   void _onTapDown(TapDownDetails details) {
     if (widget.onTap != null && !MediaQuery.disableAnimationsOf(context)) {
-      HapticFeedback.lightImpact();
       _controller.forward();
-    } else if (widget.onTap != null) {
-      HapticFeedback.lightImpact();
     }
+  }
+
+  void _activate() {
+    if (widget.onTap == null) return;
+    HapticFeedback.selectionClick();
+    widget.onTap!();
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -94,15 +99,13 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(widget.focusBorderRadius),
-          border: _isFocused
-              ? Border.all(color: focusColor, width: 2)
-              : null,
+          border: _isFocused ? Border.all(color: focusColor, width: 2) : null,
         ),
         child: GestureDetector(
           onTapDown: _onTapDown,
           onTapUp: _onTapUp,
           onTapCancel: _onTapCancel,
-          onTap: widget.onTap,
+          onTap: isEnabled ? _activate : null,
           behavior: HitTestBehavior.opaque,
           child: reduceMotion
               ? widget.child
@@ -130,7 +133,8 @@ class _QFPressableState extends State<QFPressable> with SingleTickerProviderStat
       label: widget.semanticLabel,
       child: FocusableActionDetector(
         enabled: isEnabled,
-        mouseCursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        mouseCursor:
+            isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         shortcuts: const <ShortcutActivator, Intent>{
           SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
           SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),

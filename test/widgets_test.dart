@@ -422,6 +422,11 @@ void main() {
         -250,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.drag(
+          find.byType(CustomScrollView).first, const Offset(0, -510));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(TextField)).dy, lessThan(40));
       await tester.enterText(find.byType(TextField), 'apple');
       await tester.pump(const Duration(milliseconds: 220));
       await tester.pump();
@@ -591,8 +596,7 @@ void main() {
       expect(find.text('Dispatch & Pickup'), findsOneWidget);
     });
 
-    testWidgets(
-        'SplashScreen renders precision hardware emblem and cancels timers on dispose',
+    testWidgets('SplashScreen renders the brand and cancels timers on dispose',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -609,8 +613,8 @@ void main() {
       );
 
       await tester.pump(const Duration(milliseconds: 60));
-      expect(find.text('Precision Doorstep Device Care'), findsOneWidget);
-      expect(find.byType(CustomPaint), findsWidgets);
+      expect(find.text('Phone repair at your door'), findsOneWidget);
+      expect(find.text('Fixilex'), findsOneWidget);
     });
 
     testWidgets(

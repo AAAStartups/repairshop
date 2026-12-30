@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/widgets/kapton_logo.dart';
 import '../../../catalog/data/catalog_repository.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -14,7 +13,8 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProviderStateMixin {
+class _SplashScreenState extends ConsumerState<SplashScreen>
+    with TickerProviderStateMixin {
   late final AnimationController _entranceController;
   late final AnimationController _exitController;
   late final Animation<double> _inScale;
@@ -41,10 +41,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   void initState() {
     super.initState();
 
-    // 1. Logo entrance (0ms -> 600ms)
+    // 1. Logo entrance (0ms -> 420ms)
     _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 420),
     );
     _inScale = Tween<double>(begin: 0.80, end: 1.0).animate(
       CurvedAnimation(parent: _entranceController, curve: Curves.easeOutBack),
@@ -53,10 +53,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
       CurvedAnimation(parent: _entranceController, curve: Curves.easeOut),
     );
 
-    // 2. App-open zoom/fade exit (1680ms -> 2000ms)
+    // 2. App-open zoom/fade exit (780ms -> 1000ms)
     _exitController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 220),
     );
     _outScale = Tween<double>(begin: 1.0, end: 1.12).animate(
       CurvedAnimation(parent: _exitController, curve: Curves.easeInCubic),
@@ -72,13 +72,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
       ),
     );
 
     _entranceController.forward();
 
-    // Background warmup while logo animates for 2 seconds
+    // Background warmup while logo animates during launch
     _warmupTimer = Timer(const Duration(milliseconds: 80), () {
       if (!mounted) return;
       ref.read(popularRepairsProvider);
@@ -89,13 +89,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
       }
     });
 
-    // Smooth app-open zoom transition starting at 1.68s
-    _exitTimer = Timer(const Duration(milliseconds: 1680), () {
+    // Smooth app-open zoom transition starting at 0.78s
+    _exitTimer = Timer(const Duration(milliseconds: 780), () {
       if (mounted) _exitController.forward();
     });
 
-    // Navigate to Home at 2.0s
-    _launchTimer = Timer(const Duration(milliseconds: 2000), () {
+    // Navigate to Home at 1.0s
+    _launchTimer = Timer(const Duration(milliseconds: 1000), () {
       if (mounted) context.go('/home');
     });
   }
@@ -115,34 +115,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.accent,
       body: SafeArea(
         child: Stack(
           children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, -0.14),
-                      radius: 0.85,
-                      colors: [
-                        AppColors.accent.withValues(alpha: 0.13),
-                        AppColors.darkBackground,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 28),
                 child: AnimatedBuilder(
-                  animation: Listenable.merge([_entranceController, _exitController]),
+                  animation:
+                      Listenable.merge([_entranceController, _exitController]),
                   builder: (context, child) {
-                    final scale = reduceMotion ? 1.0 : _inScale.value * _outScale.value;
-                    final opacity = reduceMotion ? 1.0 : (_inFade.value * _outFade.value).clamp(0.0, 1.0);
+                    final scale =
+                        reduceMotion ? 1.0 : _inScale.value * _outScale.value;
+                    final opacity = reduceMotion
+                        ? 1.0
+                        : (_inFade.value * _outFade.value).clamp(0.0, 1.0);
                     return Opacity(
                       opacity: opacity,
                       child: Transform.scale(
@@ -154,36 +142,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.accent.withValues(alpha: 0.18),
-                              blurRadius: 42,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        child: const KaptonLogoMark(size: 116),
-                      ),
-                      const SizedBox(height: 26),
                       Semantics(
-                        header: true,
-                        child: const KaptonWordmark(fontSize: 40, dark: true),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Precision Doorstep Device Care',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.darkTextSecondary,
-                        ),
-                      ),
+                          header: true,
+                          child: const Text('Fixilex',
+                              style: TextStyle(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -3,
+                                  fontSize: 60,
+                                  height: 1.1,
+                                  color: AppColors.black))),
+                      const SizedBox(height: 10),
+                      const Text('Phone repair at your door',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.black)),
                     ],
                   ),
                 ),
