@@ -116,7 +116,7 @@ void main() {
         postalCode: '400050',
       );
       expect(loc.fullAddressText,
-          equals('Bandra West, Bandra West, Mumbai, 400050'));
+          equals('Bandra West, Mumbai, 400050'));
       expect(loc.shortDisplayLabel, equals('Bandra West, Mumbai'));
       expect(loc.isServiceable, isTrue);
 
